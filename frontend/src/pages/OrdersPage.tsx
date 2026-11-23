@@ -12,15 +12,18 @@ import { CashReceivedDialog } from '../features/pos/CashReceivedDialog'
 import { CustomerSelector } from '../features/pos/CustomerSelector'
 import { PaymentPanel } from '../features/pos/PaymentPanel'
 import { PaymentReceipt } from '../features/pos/PaymentReceipt'
+import { MiscCollectionDialog } from '../features/pos/MiscCollectionDialog'
 import { PosItemSearch } from '../features/pos/PosItemSearch'
+import { PosShortcutDirectory } from '../features/pos/PosShortcutDirectory'
 import { PosStationInventoryDialog } from '../features/pos/PosStationInventoryDialog'
 import { PosTransactionsDialog } from '../features/pos/PosTransactionsDialog'
 import { SeniorDiscountDialog } from '../features/pos/SeniorDiscountDialog'
+import { CashierReportDialog } from '../features/reports/CashierReportDialog'
 import { AppIcons, iconSize, iconStroke } from '../lib/icons'
-import { addOneToQuantity, cartTotalCents, formatPesoCents, formatPosQuantity, formatQuantity, moneyToCents, normalizeQuantity, quantityToHundredths, seniorDiscountCents, validateCartQuantity, validateManualQuantity } from '../lib/posCalculations'
+import { cartTotalCents, formatPesoCents, formatPosQuantity, formatQuantity, moneyToCents, normalizeQuantity, quantityToHundredths, seniorDiscountCents, validateCartQuantity, validateManualQuantity } from '../lib/posCalculations'
 import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
-import { checkoutOrder, loadPosItems } from '../services/posService'
-import type { CartItem, CheckoutOrder, PosItem, PosItemList, SeniorDiscount } from '../types/pos'
+import { checkoutOrder, loadPosItems, loadPosShortcuts } from '../services/posService'
+import type { CartItem, CheckoutOrder, MiscOrderDetails, PosItem, PosItemList, SeniorDiscount } from '../types/pos'
 import type { Customer } from '../types/customer'
 import './orders-page.css'
 import '../features/pos/header-actions.css'
@@ -50,6 +53,10 @@ export function OrdersPage() {
   const [discountDialogOpen, setDiscountDialogOpen] = useState(false)
   const [seniorDiscount, setSeniorDiscount] = useState<SeniorDiscount | null>(null)
   const [stationInventoryOpen, setStationInventoryOpen] = useState(false)
+  const [shortcutDirectoryOpen, setShortcutDirectoryOpen] = useState(false)
+  const [miscCollectionOpen, setMiscCollectionOpen] = useState(false)
+  const [miscDetails, setMiscDetails] = useState<MiscOrderDetails | null>(null)
+  const [cashierReportOpen, setCashierReportOpen] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
   const [cashDialogOpen, setCashDialogOpen] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit'>('cash')
@@ -98,15 +105,36 @@ export function OrdersPage() {
   }, [cart.length, seniorDiscount])
 
   function addItem(item: PosItem): boolean {
+    return addItemQuantity(item, '1')
+  }
+
+  function addItemQuantity(item: PosItem, requestedQuantity: string): boolean {
     const existing = cart.find((cartItem) => cartItem.itemId === item.id)
-    const nextQuantity = existing ? addOneToQuantity(existing.quantity) : '1.00'
-    if (!nextQuantity) { showToast('Unable to update quantity.', 'info'); return false }
+    const requested = quantityToHundredths(requestedQuantity)
+    const current = existing ? quantityToHundredths(existing.quantity) : 0n
+    if (requested === null || requested <= 0n || current === null) { showToast('Quantity must be positive and use no more than two decimal places.', 'warning'); return false }
+    const combined = current + requested
+    const nextQuantity = formatPosQuantity(`${combined / 100n}.${(combined % 100n).toString().padStart(2, '0')}`)
     const validationError = validateCartQuantity(nextQuantity, item.available_quantity)
     if (validationError) { showToast(validationError, 'info'); return false }
     setCart(existing
       ? cart.map((cartItem) => cartItem.itemId === item.id ? { ...cartItem, quantity: nextQuantity, availableQuantity: item.available_quantity } : cartItem)
       : [...cart, { itemId: item.id, itemCode: item.item_code, name: item.name, unit: item.unit, unitPrice: item.price, quantity: nextQuantity, availableQuantity: item.available_quantity }])
     setSearchInput(''); setSearch(''); setPage(1)
+    return true
+  }
+
+  async function executeShortcutCommand(value: string): Promise<boolean> {
+    if (!/^\d+(?:\*[\d.]*)?$/.test(value)) return false
+    const match = value.match(/^(\d{1,10})(?:\*(\d{1,9}(?:\.\d{1,2})?))?$/)
+    const quantity = match?.[2] ?? '1'
+    if (!match || quantityToHundredths(quantity) === null || quantityToHundredths(quantity) === 0n) { showToast('Use shortcut*quantity, for example 1*3. Quantity must be positive and use no more than two decimal places.', 'warning'); return true }
+    try {
+      const items = await loadPosShortcuts(match[1])
+      const item = items.find((candidate) => candidate.pos_shortcut === Number(match[1]))
+      if (!item) { showToast(`No sellable Item uses POS Shortcut ${match[1]}.`, 'warning'); return true }
+      addItemQuantity(item, quantity)
+    } catch (failure) { showToast(getUserFacingApiMessage(failure), 'warning') }
     return true
   }
 
@@ -196,15 +224,19 @@ export function OrdersPage() {
   useEffect(() => {
     function onShortcut(event: KeyboardEvent): void {
       const discountShortcut = event.ctrlKey && event.key.toLowerCase() === 'd'
-      if (discountShortcut) event.preventDefault()
-      if (editing || quantityPickerOpen || newOrderOpen || exitOpen || cashDialogOpen || customerSelectorOpen || discountDialogOpen || orTransactionsOpen || transactionsOpen || stationInventoryOpen || completedOrder || processingPayment) return
+      const directoryShortcut = event.altKey && event.key.toLowerCase() === 'z'
+      if (discountShortcut || directoryShortcut) event.preventDefault()
+      if (editing || quantityPickerOpen || newOrderOpen || exitOpen || cashDialogOpen || customerSelectorOpen || discountDialogOpen || orTransactionsOpen || transactionsOpen || stationInventoryOpen || shortcutDirectoryOpen || miscCollectionOpen || cashierReportOpen || completedOrder || processingPayment) return
       if (discountShortcut) { openDiscount(); return }
+      if (directoryShortcut) { setShortcutDirectoryOpen(true); return }
       if (event.key === 'F3') { event.preventDefault(); openCashDialog() }
       if (event.key === 'F4') { event.preventDefault(); openCreditDialog() }
       if (event.key === 'F6') { event.preventDefault(); openOrTransactions() }
       if (event.key === 'F7') { event.preventDefault(); openTransactions() }
+      if (event.key === 'F8') { event.preventDefault(); setMiscCollectionOpen(true) }
       if (event.key === 'F9') { event.preventDefault(); chooseQuantity() }
       if (event.key === 'F10') { event.preventDefault(); startNewOrder() }
+      if (event.key === 'F11') { event.preventDefault(); setCashierReportOpen(true) }
       if (event.key === 'F12') { event.preventDefault(); setStationInventoryOpen(true) }
       if (event.key === 'Escape') { event.preventDefault(); exitPos() }
     }
@@ -213,7 +245,7 @@ export function OrdersPage() {
   })
 
   function clearCart(): void {
-    setCart([]); setCashReceived(''); setPaymentMethod('cash'); setSelectedCustomer(null); setSeniorDiscount(null); setPaymentError(null); setEditing(null); setQuantityPickerOpen(false); setNewOrderOpen(false); showToast('New order ready.', 'info')
+    setCart([]); setCashReceived(''); setPaymentMethod('cash'); setSelectedCustomer(null); setSeniorDiscount(null); setMiscDetails(null); setPaymentError(null); setEditing(null); setQuantityPickerOpen(false); setNewOrderOpen(false); showToast('New order ready.', 'info')
   }
 
   async function pay(): Promise<void> {
@@ -222,8 +254,8 @@ export function OrdersPage() {
     if (paymentMethod === 'credit' && !selectedCustomer) { setPaymentError('Select a Customer for Credit / Utang.'); setCustomerSelectorOpen(true); return }
     setProcessingPayment(true); setPaymentError(null)
     try {
-      const order = await checkoutOrder(cart, paymentMethod, cashReceived, selectedCustomer?.id ?? null, seniorDiscount)
-      setCompletedOrder(order); setCart([]); setCashReceived(''); setPaymentMethod('cash'); setSelectedCustomer(null); setSeniorDiscount(null)
+      const order = await checkoutOrder(cart, paymentMethod, cashReceived, selectedCustomer?.id ?? null, seniorDiscount, miscDetails)
+      setCompletedOrder(order); setCart([]); setCashReceived(''); setPaymentMethod('cash'); setSelectedCustomer(null); setSeniorDiscount(null); setMiscDetails(null)
       if (order.paymentMethod === 'cash' && !drawerRequestedOrders.current.has(order.orderNumber)) {
         drawerRequestedOrders.current.add(order.orderNumber)
         void window.electronAPI.openCashDrawer().then((result) => {
@@ -261,10 +293,10 @@ export function OrdersPage() {
   return <section className="page pos-page">
     <header className="pos-masthead"><div className="pos-masthead__brand"><img src={logo} alt="CMU HomeStay" /><div><p className="pos-masthead__eyebrow">POINT OF SALE AND INVENTORY SYSTEM</p><h1>CMU HomeStay</h1></div></div><div className="pos-masthead__identity"><span>Station: <strong>{stationName}</strong></span><span>User: <strong>{currentUser?.name ?? 'Unknown user'}</strong></span></div></header>
     <div className="pos-layout">
-      <div className="pos-left-column"><section className="pos-panel pos-inventory"><div className="pos-panel__heading"><div><h2>Available Items</h2><p>{list.total} item{list.total === 1 ? '' : 's'} assigned to this Station</p></div></div><PosItemSearch inline value={searchInput} search={search} list={list} loading={loading} error={error} suspended={Boolean(editing || quantityPickerOpen || newOrderOpen || exitOpen || cashDialogOpen || customerSelectorOpen || discountDialogOpen || orTransactionsOpen || transactionsOpen || stationInventoryOpen || completedOrder || processingPayment)} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} onPageChange={setPage} onAdd={addItem} /></section></div>
-      <section className="pos-right-column"><div className="pos-transaction-top"><div><span className="pos-transaction-top__label">Transaction Number</span><strong>Assigned after payment</strong></div><div><span className="pos-transaction-top__label">Customer</span><strong>{paymentMethod === 'credit' ? selectedCustomer?.name ?? 'Select Customer' : 'Walk-in'}</strong></div></div><section className="pos-panel pos-order"><div className="pos-panel__heading"><div><h2>Current Order</h2><p>{cart.length} item{cart.length === 1 ? '' : 's'} in cart</p></div></div><div className="pos-order__table"><CurrentOrderTable items={cart} onEdit={openQuantityEditor} onRemove={(itemId) => setCart((current) => current.filter((item) => item.itemId !== itemId))} /></div></section><PaymentPanel subtotal={formatPesoCents(subtotal)} discount={formatPesoCents(discount)} total={formatPesoCents(total)} cashReceived={cashReceived} change={changeCents === null ? '—' : formatPesoCents(changeCents)} paymentMethod={paymentMethod} customer={selectedCustomer} onCashSelect={openCashDialog} onCreditSelect={openCreditDialog} error={paymentError ?? (cashNeedsCorrection ? 'Cash Received is below the current total. Press F3 to update it.' : null)} processing={processingPayment} disabled={cart.length === 0} onPay={() => void pay()} /></section>
+      <div className="pos-left-column"><section className="pos-panel pos-inventory"><div className="pos-panel__heading"><div><h2>Available Items</h2><p>{list.total} item{list.total === 1 ? '' : 's'} assigned to this Station</p></div></div><PosItemSearch inline value={searchInput} search={search} list={list} loading={loading} error={error} suspended={Boolean(editing || quantityPickerOpen || newOrderOpen || exitOpen || cashDialogOpen || customerSelectorOpen || discountDialogOpen || orTransactionsOpen || transactionsOpen || stationInventoryOpen || shortcutDirectoryOpen || miscCollectionOpen || cashierReportOpen || completedOrder || processingPayment)} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} onPageChange={setPage} onAdd={addItem} onCommand={executeShortcutCommand} /></section></div>
+      <section className="pos-right-column"><div className="pos-transaction-top"><div><span className="pos-transaction-top__label">Transaction Number</span><strong>Assigned after payment</strong></div><div><span className="pos-transaction-top__label">Customer</span><strong>{paymentMethod === 'credit' ? selectedCustomer?.name ?? 'Select Customer' : 'Walk-in'}</strong></div></div><section className="pos-panel pos-order"><div className="pos-panel__heading"><div><h2>{miscDetails ? 'Current MISC Order' : 'Current Order'}</h2><p>{miscDetails ? `MISC · ${miscDetails.payerName}` : `${cart.length} item${cart.length === 1 ? '' : 's'} in cart`}</p></div></div><div className="pos-order__table"><CurrentOrderTable items={cart} onEdit={openQuantityEditor} onRemove={(itemId) => setCart((current) => current.filter((item) => item.itemId !== itemId))} /></div></section><PaymentPanel subtotal={formatPesoCents(subtotal)} discount={formatPesoCents(discount)} total={formatPesoCents(total)} cashReceived={cashReceived} change={changeCents === null ? '—' : formatPesoCents(changeCents)} paymentMethod={paymentMethod} customer={selectedCustomer} isMisc={miscDetails !== null} onCashSelect={openCashDialog} onCreditSelect={openCreditDialog} error={paymentError ?? (cashNeedsCorrection ? 'Cash Received is below the current total. Press F3 to update it.' : null)} processing={processingPayment} disabled={cart.length === 0} onPay={() => void pay()} /></section>
     </div>
-    <footer className="pos-action-strip"><time className="pos-action-strip__clock" dateTime={now.toISOString()}>{currentTime}</time><div className="pos-action-strip__shortcuts"><button type="button" onClick={openDiscount} disabled={processingPayment}>Ctrl+D · Apply Discount</button><button type="button" onClick={openOrTransactions} disabled={processingPayment}>F6 · O.R Transactions</button><button type="button" onClick={openTransactions} disabled={processingPayment}>F7 · Current Station Transactions</button><button type="button" onClick={chooseQuantity} disabled={processingPayment}>F9 · Qty</button><button type="button" onClick={startNewOrder} disabled={processingPayment}>F10 · New Order</button><button type="button" onClick={() => setStationInventoryOpen(true)} disabled={processingPayment}>F12 · Station Inventory</button></div><button type="button" className="pos-action-strip__exit" onClick={exitPos} disabled={processingPayment}>Esc · Exit POS</button></footer>
+    <footer className="pos-action-strip"><time className="pos-action-strip__clock" dateTime={now.toISOString()}>{currentTime}</time><div className="pos-action-strip__shortcuts"><button type="button" onClick={openDiscount} disabled={processingPayment}>Ctrl+D · Apply Discount</button><button type="button" onClick={() => setShortcutDirectoryOpen(true)} disabled={processingPayment}>Alt+Z · Shortcuts</button><button type="button" onClick={openOrTransactions} disabled={processingPayment}>F6 · O.R Transactions</button><button type="button" onClick={openTransactions} disabled={processingPayment}>F7 · Current Station Transactions</button><button type="button" onClick={() => setMiscCollectionOpen(true)} disabled={processingPayment}>F8 · MISC</button><button type="button" onClick={chooseQuantity} disabled={processingPayment}>F9 · Qty</button><button type="button" onClick={startNewOrder} disabled={processingPayment}>F10 · New Order</button><button type="button" onClick={() => setCashierReportOpen(true)} disabled={processingPayment}>F11 · Cashier Report</button><button type="button" onClick={() => setStationInventoryOpen(true)} disabled={processingPayment}>F12 · Station Inventory</button></div><button type="button" className="pos-action-strip__exit" onClick={exitPos} disabled={processingPayment}>Esc · Exit POS</button></footer>
     <Modal open={editing !== null} title="Change Quantity" onClose={() => setEditing(null)} actions={<Button onClick={updateQuantity} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>Update Quantity</Button>}><div className="pos-quantity-dialog">
       <div className="modal-summary__grid">
         <div className="modal-summary__field"><span>Item</span><strong>{editing?.name}</strong></div>
@@ -285,8 +317,11 @@ export function OrdersPage() {
     <SeniorDiscountDialog open={discountDialogOpen} subtotalCents={subtotal} value={seniorDiscount} onClose={() => setDiscountDialogOpen(false)} onApply={(value) => { setSeniorDiscount(value); setDiscountDialogOpen(false); setPaymentError(null) }} onRemove={() => { setSeniorDiscount(null); setDiscountDialogOpen(false); setPaymentError(null) }} />
     <CustomerSelector open={customerSelectorOpen} selected={selectedCustomer} onClose={closeCustomerSelector} onSelect={(customer) => { setSelectedCustomer(customer); setPaymentMethod('credit'); setCashReceived(''); setPaymentError(customer ? null : 'Select a Customer before submitting Credit / Utang.'); setCustomerSelectorOpen(false) }} />
     <PosTransactionsDialog open={orTransactionsOpen} stationId={stationId} mode="or" onClose={() => setOrTransactionsOpen(false)} />
-    <PosTransactionsDialog open={transactionsOpen} stationId={stationId} onClose={() => setTransactionsOpen(false)} />
+    <PosTransactionsDialog open={transactionsOpen} stationId={stationId} onClose={() => setTransactionsOpen(false)} onInventoryChanged={loadItems} />
     <PosStationInventoryDialog open={stationInventoryOpen} onClose={() => setStationInventoryOpen(false)} />
+    <PosShortcutDirectory open={shortcutDirectoryOpen} onClose={() => setShortcutDirectoryOpen(false)} onAdd={addItem} />
+    <MiscCollectionDialog open={miscCollectionOpen} value={miscDetails} onClose={() => setMiscCollectionOpen(false)} onApply={(details) => { setMiscDetails(details); setMiscCollectionOpen(false); setPaymentError(null) }} onClear={() => { setMiscDetails(null); setMiscCollectionOpen(false); setPaymentError(null) }} />
+    <CashierReportDialog open={cashierReportOpen} stationId={stationId} onClose={() => setCashierReportOpen(false)} />
     <Modal open={completedOrder !== null} title="Receipt Preview" onClose={() => { if (!printing) setCompletedOrder(null) }} actions={<Button onClick={() => void printReceipt()} disabled={printing} icon={<AppIcons.print size={iconSize} strokeWidth={iconStroke} />}>{printing ? 'Printing...' : 'Print Receipt'}</Button>}>{completedOrder ? <PaymentReceipt order={completedOrder} /> : null}</Modal>
   </section>
 }

@@ -14,3 +14,21 @@
 .transaction-detail__totals div:first-child { color: var(--color-brand-green); font-size: 15px; }
 @media(max-width:1100px){.transaction-filters{grid-template-columns:1fr 1fr}.transaction-search{grid-column:1/-1}}
 @media(max-width:700px){.transaction-filters{grid-template-columns:1fr}.transaction-search{grid-column:auto}.transaction-detail{min-width:0}.transaction-detail__meta{grid-template-columns:1fr}}
+.transaction-void-actions { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.transaction-void-actions__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.transaction-void-actions__heading h3, .transaction-void-actions__heading p { margin: 0; }
+.transaction-void-actions__heading p { margin-top: var(--space-1); color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
+.transaction-void-selection { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.transaction-void-selection__row { display: grid; grid-template-columns: 64px minmax(160px, 1fr) 120px 120px 140px; align-items: center; gap: var(--space-3); padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); }
+.transaction-void-selection__header { background: var(--color-bg-subtle); font-weight: 600; }
+.transaction-void-selection__row .ui-input { width: 88px; height: 30px; min-width: 0; justify-self: start; padding-block: 3px; }
+.transaction-void-selection__actions { display: grid; grid-template-columns: 64px minmax(160px, 1fr) 120px 120px 140px; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.transaction-void-selection__actions > button { grid-column: 5; width: 140px; justify-self: start; }
+.transaction-void-dialog { display: grid; gap: var(--space-3); }
+.transaction-void-dialog > p { margin: 0; }
+.transaction-void-dialog__summary { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.transaction-void-dialog__summary-header, .transaction-void-dialog__summary-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--space-3); align-items: center; padding: var(--space-2) var(--space-3); }
+.transaction-void-dialog__summary-header { background: var(--color-bg-subtle); font-weight: 600; }
+.transaction-void-dialog__summary-row { border-top: 1px solid var(--color-border); }
+.transaction-void-dialog__summary-header > :last-child, .transaction-void-dialog__summary-row > :last-child { text-align: right; }
+.transaction-void-dialog__reason { min-height: 72px; resize: vertical; }

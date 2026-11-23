@@ -9,7 +9,7 @@ export type ModalProps = {
   children: ReactNode
   onClose: () => void
   actions?: ReactNode
-  size?: 'default' | 'large'
+  size?: 'default' | 'large' | 'wide'
   initialFocusRef?: RefObject<HTMLElement | null>
 }
 
@@ -35,6 +35,10 @@ export function Modal({ open, title, children, onClose, actions, size = 'default
 
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
+        const openDialogs = document.querySelectorAll<HTMLElement>('.ui-modal__dialog')
+        if (openDialogs[openDialogs.length - 1] !== dialogRef.current) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
         onCloseRef.current()
       }
     }
@@ -61,7 +65,7 @@ export function Modal({ open, title, children, onClose, actions, size = 'default
       />
       <div
         ref={dialogRef}
-        className={`ui-modal__dialog${size === 'large' ? ' ui-modal__dialog--large' : ''}`}
+        className={`ui-modal__dialog${size === 'large' ? ' ui-modal__dialog--large' : size === 'wide' ? ' ui-modal__dialog--wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

@@ -4,6 +4,10 @@
 # University HomeStay POS
 ## Product Requirements Document
 
+> Phase 10.25 status (2026-11-17): POS F8 converts the current item cart into an audited MISC Order without disturbing it. MISC reuses normal Cash/Credit checkout, discounts, stock, O.R, and printing while remaining separate from regular Product Sales reporting. POS F11 and the Admin/Accounting Cashier Report show a Manila-aware, Station-scoped regular Product Sale table for every cashier with Item Code, Item Name, net Qty with Unit, historical Price, net Amount, and actual Product Total.
+
+> Phase 10.24 status (2026-11-16): POS transaction controls include permanent Non-VAT checkout, one identified Senior per discounted sale, reasoned full/partial voids with audited inventory restoration, and optional Item shortcuts with an Alt+Z directory. Phase 10.25 replaces the original standalone MISC receipt path with Order-classified MISC checkout. Refund payout and reversal workflows remain deferred.
+
 > Phase 10.23H.5 status (2026-10-26): The implemented POS protects quantity integrity with a two-decimal limit across inventory workflows, caps batch writes at 100 rows, and uses the internal Item Reorder Point for Low Stock across Dashboard, Station Inventory, and POS. Product Management neither displays nor accepts this threshold; editing belongs to a future dedicated Stock Threshold configuration UI. Password changes invalidate the affected User's sessions, desktop access tokens expire after 12 hours, the system prevents removal of the final Admin and preserves Users with history, Sales Excel export is memory-bounded, and the Login slideshow uses a flicker-free crossfade while respecting reduced motion.
 
 > User lifecycle status (2026-10-26): User Management no longer deletes accounts. Admins deactivate/reactivate Users, inactive accounts cannot authenticate, deactivation revokes sessions, and historical operational identity is preserved.
@@ -16,7 +20,7 @@
 
 > Phase 10.22A status (2026-10-21): Sales Report is an Admin-only historical reporting page sourced from completed Orders. It supports predefined Manila periods, inclusive Custom Range, Station, Payment Method, Search, full-filter summary metrics, 10/20/50/100 pagination, and read-only snapshot detail. The five metrics are Total Sales, Transactions, Cash Sales, Credit / Utang sales, and Senior Discounts. It does not modify operational data or provide export, charts, settlement, O.R assignment, or inventory reconciliation.
 
-> Phase 10.21 status (2026-10-21): University HomeStay currently operates as **Non-VAT**. Admin controls a centralized reference VAT rate, but VAT calculation remains inactive and customer totals do not change. Normal new sales show persisted **VAT Exempt Sales (X)** and **Amount Due** on HTML/physical receipts and transaction details. Historical tax context is stored with each new Order. Full VAT operation and product-level tax classification remain future work, and the VAT Exempt Sales basis for Senior Discount transactions awaits stakeholder confirmation.
+> Historical Phase 10.21 status (superseded by Phase 10.24): Tax Configuration originally held an inactive reference rate. Current checkout is permanently Non-VAT, has no active tax controls, and persists final Amount Due as VAT Exempt Sales for regular and Senior-discounted Orders.
 
 > Current scope decision (2026-10-09): Consignee Management and Consignment Account Management are removed from the product after business reconciliation found no current use. User Management remains essential, and Customer Management continues to support Credit / Utang. The older Consignee and Consignment sections are historical discovery evidence, not current requirements. Any future return must begin with a newly confirmed workflow and scope.
 

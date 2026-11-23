@@ -27,6 +27,8 @@ export function AccountingDashboardPage() {
     ['Paid Credit', summary.paidCredit],
     ['Collections Today', money.format(Number(summary.collectionsToday))],
     ['Collections This Month', money.format(Number(summary.collectionsThisMonth))],
+    ['MISC Orders Today', money.format(Number(summary.miscCollectionsToday))],
+    ['MISC Orders This Month', money.format(Number(summary.miscCollectionsThisMonth))],
     ['Total Active Customers', summary.totalCustomers],
     ['Customers With Outstanding Balance', summary.customersWithOutstandingBalance]
   ]

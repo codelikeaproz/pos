@@ -65,7 +65,7 @@ export function TransactionsPage() {
   const filtered = Boolean(search || fromDate || toDate || stationId)
 
   return <section className="page transactions-page">
-    <header className="page__header"><div><h1 className="page__title">Transaction History</h1><p className="page__description">View completed, read-only sales transactions.</p></div></header>
+    <header className="page__header"><div><h1 className="page__title">Transaction History</h1><p className="page__description">Review completed sales and record full or partial Voids.</p></div></header>
     <div className="transaction-filters">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search order number, cashier, or Station..." label="Search transactions" className="transaction-search" />
       <div><Label htmlFor="from-date">From</Label><Input id="from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div>

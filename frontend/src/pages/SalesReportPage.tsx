@@ -64,13 +64,16 @@ export function SalesReportPage() {
   const columns: TableColumn<OrderHistoryRow>[] = [
     { key: 'date', header: 'Date', render: (row) => formatManilaDateTime(row.orderedAt) },
     { key: 'order', header: 'Order No.', render: (row) => row.orderNumber },
+    { key: 'type', header: 'Type', render: (row) => row.transactionType === 'MISC' ? 'MISC' : 'Product Sale' },
     { key: 'customer', header: 'Customer', render: (row) => row.customer?.name ?? 'Walk-in' },
     { key: 'mop', header: 'MOP', render: (row) => row.paymentMethod === 'credit' ? 'Credit / Utang' : 'Cash' },
     { key: 'station', header: 'Station', render: (row) => row.station.name },
     { key: 'cashier', header: 'Cashier', render: (row) => row.cashier.name },
     { key: 'discount', header: 'Discount', align: 'right', render: (row) => formatPrice(row.discountAmount) },
-    { key: 'total', header: 'Total', align: 'right', render: (row) => formatPrice(row.totalAmount) },
-    { key: 'view', header: 'View', align: 'center', render: (row) => <Button variant="outline" className="table-icon-action" icon={<AppIcons.view size={18} strokeWidth={iconStroke} />} aria-label={`View ${row.orderNumber}`} title={`View ${row.orderNumber}`} onClick={() => void view(row)} /> }
+    { key: 'status', header: 'Status', render: (row) => row.status.replaceAll('_', ' ') },
+    { key: 'void', header: 'Void', align: 'right', render: (row) => formatPrice(row.voidAmount) },
+    { key: 'total', header: 'Amount', align: 'right', render: (row) => formatPrice(row.netAmount) },
+    { key: 'view', header: 'View', align: 'center', render: (row) => <Button variant="outline" className="table-icon-action" icon={<AppIcons.view size={18} strokeWidth={iconStroke} />} aria-label={`View ${row.orderNumber ?? row.orNumber}`} title={`View ${row.orderNumber ?? row.orNumber}`} onClick={() => void view(row)} /> }
   ]
   const summary = data?.summary
 
@@ -85,7 +88,7 @@ export function SalesReportPage() {
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
     <div className="sales-report__summary" aria-busy={loading}>{[
-      ['Total Sales', formatPrice(summary?.totalSales ?? '0')], ['Transactions', summary?.transactions ?? 0], ['Cash Sales', formatPrice(summary?.cashSales ?? '0')], ['Credit / Utang', formatPrice(summary?.creditSales ?? '0')], ['Senior Discounts', formatPrice(summary?.seniorDiscounts ?? '0')]
+      ['Product Sales', formatPrice(summary?.productSales ?? '0')], ['MISC', formatPrice(summary?.miscSales ?? '0')], ['Total Sales', formatPrice(summary?.totalSales ?? '0')], ['Void Sales', formatPrice(summary?.voidSales ?? '0')], ['Transactions', summary?.transactions ?? 0], ['Credit / Utang', formatPrice(summary?.creditSales ?? '0')], ['Senior Discounts', formatPrice(summary?.seniorDiscounts ?? '0')]
     ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
     <section className="sales-report__transactions">
       <div className="sales-report__transactions-head"><div><h2>Sales Transactions</h2><p>{data?.orders.meta.total ?? 0} transaction{data?.orders.meta.total === 1 ? '' : 's'}</p></div><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order, Customer, Cashier, or Station..." label="Search sales transactions" /></div>

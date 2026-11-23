@@ -113,14 +113,20 @@ class OrTransactionApiTest extends TestCase
         [$first, $second, $firstCashier, $secondCashier] = $this->contexts();
         $own = $this->order($first, $firstCashier, 'ORD20261005000004', '2026-10-05 04:00:00');
         $other = $this->order($second, $secondCashier, 'ORD20261005000005', '2026-10-05 05:00:00');
+        $sameStationCashier = User::factory()->endUser()->create(['name' => 'Same Station Cashier', 'station_id' => $first->id]);
+        $sameStationOther = $this->order($first, $sameStationCashier, 'ORD20261005000006', '2026-10-05 06:00:00');
 
         Sanctum::actingAs($firstCashier);
         $this->getJson('/api/pos/or-transactions')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->id);
+        $this->getJson('/api/orders')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->id);
         $this->getJson("/api/pos/or-transactions/{$own->id}")->assertOk();
         $this->getJson("/api/pos/or-transactions/{$other->id}")->assertNotFound();
+        $this->getJson("/api/pos/or-transactions/{$sameStationOther->id}")->assertNotFound();
+        $this->getJson("/api/orders/{$sameStationOther->id}")->assertNotFound();
+        $this->postJson("/api/orders/{$sameStationOther->id}/void", ['reason' => 'Not my Order'])->assertNotFound();
 
         Sanctum::actingAs(User::factory()->admin()->create(['station_id' => $first->id]));
-        $this->getJson('/api/pos/or-transactions')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->id);
+        $this->getJson('/api/pos/or-transactions')->assertOk()->assertJsonCount(2, 'data');
 
         Sanctum::actingAs(User::factory()->endUser()->create(['station_id' => null]));
         $this->getJson('/api/pos/or-transactions')->assertConflict();

@@ -1,0 +1,19 @@
+.cashier-report { display: grid; gap: var(--space-4); min-width: 0; }
+.cashier-report__filters { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: var(--space-2); align-items: end; }
+.cashier-report__filters--fixed-station { grid-template-columns: minmax(220px, 1fr) 245px 245px; }
+.cashier-report__filters > div { display: grid; gap: var(--space-1); }
+.cashier-report__empty { margin: 0; padding: var(--space-4); border: 1px solid var(--color-border); background: var(--color-bg-surface); color: var(--color-text-secondary); }
+.cashier-report__document { display: grid; gap: var(--space-5); padding: var(--space-4); border: 1px solid var(--color-border); background: var(--color-bg-surface); }
+.cashier-report__document-header { display: flex; align-items: start; justify-content: space-between; gap: var(--space-4); border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-3); }
+.cashier-report__document-header p { display: grid; gap: var(--space-1); margin: 0; }
+.cashier-report__document-header span { color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
+.cashier-report__document-header strong { font-weight: 400; }
+.cashier-report__document-header h2 { margin: 0; color: var(--color-brand-green); font-size: var(--font-size-section); font-weight: 400; text-align: right; }
+.cashier-report__cashier { display: grid; gap: var(--space-2); }
+.cashier-report__cashier h3 { margin: 0; color: var(--color-brand-green); font-size: var(--font-size-section); font-weight: 400; }
+.cashier-report__cashier .ui-table { min-width: 680px; font-size: var(--font-size-secondary); }
+.cashier-report__cashier .ui-table :is(th, td):nth-child(4), .cashier-report__cashier .ui-table :is(th, td):nth-child(5) { text-align: right; }
+.cashier-report__total { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-4); justify-self: stretch; width: 100%; box-sizing: border-box; border-top: 1px solid var(--color-border); padding: var(--space-2) 10px 0; color: var(--color-text); font-size: var(--font-size-secondary); }
+.cashier-report__total strong { font-weight: 400; }
+@media (max-width: 900px) { .cashier-report__filters, .cashier-report__filters--fixed-station { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .cashier-report__filters { grid-template-columns: 1fr; } .cashier-report__document-header { display: grid; } .cashier-report__document-header h2 { text-align: left; } }

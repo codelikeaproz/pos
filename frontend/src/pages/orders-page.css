@@ -57,6 +57,22 @@
 .pos-new-order-warning { display: flex; gap: var(--space-3); align-items: flex-start; }
 .pos-new-order-warning svg { flex-shrink: 0; color: var(--color-warning); }
 .pos-new-order-warning p { margin: 0; }
+.pos-shortcut-directory { display: grid; gap: var(--space-3); }
+.pos-shortcut-directory__table { max-height: 420px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.pos-shortcut-directory__row { display: grid; grid-template-columns: 80px minmax(150px, 1fr) 100px 70px 100px minmax(180px, max-content); align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); border: 0; border-bottom: 1px solid var(--color-border); background: #fff; color: var(--color-text); font: inherit; text-align: left; }
+button.pos-shortcut-directory__row { cursor: pointer; }
+button.pos-shortcut-directory__row:hover, button.pos-shortcut-directory__row:focus-visible { background: var(--color-bg-subtle); outline: 2px solid var(--color-brand-green); outline-offset: -2px; }
+.pos-shortcut-directory__row span { min-width: 0; }
+.pos-shortcut-directory__row > :last-child { white-space: nowrap; }
+.pos-shortcut-directory__header { position: sticky; top: 0; z-index: 1; background: var(--color-bg-subtle); font-weight: 700; }
+.pos-shortcut-directory__table > p { margin: 0; padding: var(--space-5); color: var(--color-text-secondary); text-align: center; }
+.misc-collection-form { display: grid; gap: var(--space-4); }
+.misc-receipt-preview { display: grid; gap: var(--space-2); text-align: center; }
+.misc-receipt-preview h3, .misc-receipt-preview p { margin: 0; }
+.misc-receipt-preview dl { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; text-align: left; }
+.misc-receipt-preview dl div { display: grid; grid-template-columns: 120px 1fr; gap: var(--space-3); }
+.misc-receipt-preview dt { color: var(--color-text-secondary); }
+.misc-receipt-preview dd { margin: 0; font-weight: 600; }
 @media (min-width: 1151px) {
   .app-shell__content:has(.pos-page) { overflow: hidden; }
   .pos-page { height: 100%; min-height: 0; overflow: hidden; }

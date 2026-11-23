@@ -10,9 +10,11 @@ import { CustomerManagementPage } from '../pages/CustomerManagementPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { AccountingDashboardPage } from '../pages/AccountingDashboardPage'
 import { CashierHomePage } from '../pages/CashierHomePage'
+import { CashierReportPage } from '../pages/CashierReportPage'
 import { EmployeesPage } from '../pages/EmployeesPage'
 import { ItemsPage } from '../pages/ItemsPage'
 import { MonthlyEndInventoryPage } from '../pages/MonthlyEndInventoryPage'
+import { MiscCollectionsPage } from '../pages/MiscCollectionsPage'
 import { ItemDeliveriesPage } from '../pages/ItemDeliveriesPage'
 import { OrdersPage } from '../pages/OrdersPage'
 import { OrTransactionsPage } from '../pages/OrTransactionsPage'
@@ -25,7 +27,6 @@ import { StationsPage } from '../pages/StationsPage'
 import { StationInventoryPage } from '../pages/StationInventoryPage'
 import { SpoilagesPage } from '../pages/SpoilagesPage'
 import { TransactionsPage } from '../pages/TransactionsPage'
-import { TaxConfigurationPage } from '../pages/TaxConfigurationPage'
 
 export const appRoutes: RouteObject[] = [
   {
@@ -48,7 +49,6 @@ export const appRoutes: RouteObject[] = [
               { path: 'items', element: <ItemsPage /> },
               { path: 'monthly-end-inventory', element: <MonthlyEndInventoryPage /> },
               { path: 'prices', element: <PricesPage /> },
-              { path: 'tax-configuration', element: <TaxConfigurationPage /> },
               { path: 'privilege', element: <PrivilegesPage /> },
               { path: 'privilege-assignment', element: <PrivilegeAssignmentsPage /> },
               { path: 'stations', element: <StationsPage /> },
@@ -61,7 +61,9 @@ export const appRoutes: RouteObject[] = [
             { path: 'accounting-dashboard', element: <AccountingDashboardPage /> },
             { path: 'sale-remittance', element: <SaleRemittancesPage /> },
             { path: 'sales-report', element: <SalesReportPage /> },
+            { path: 'cashier-report', element: <CashierReportPage /> },
             { path: 'or-transactions', element: <OrTransactionsPage /> },
+            { path: 'misc-collections', element: <MiscCollectionsPage /> },
             { path: 'credit-monitoring', element: <CreditMonitoringPage /> },
             { path: 'customer-management', element: <CustomerManagementPage /> }
           ] },

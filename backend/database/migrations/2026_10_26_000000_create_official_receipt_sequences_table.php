@@ -13,6 +13,7 @@ return new class extends Migration
             $table->date('sequence_date')->primary();
             $table->unsignedInteger('last_number')->default(0);
         });
+
     }
 
     public function down(): void

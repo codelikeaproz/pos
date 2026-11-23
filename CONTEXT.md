@@ -1,6 +1,6 @@
 # University HomeStay POS Context Router
 
-Current phase: Phase 10.23A adds the Accounting system role, normalized Customers, Customer credit limits, immutable Credit payments, derived outstanding balances, and automatic daily O.R Numbers.
+Current baseline: Phases 10.24 and 10.25 are implemented and stakeholder-accepted after manual logic testing. F8 classifies the current item cart as a MISC Order with required audit details, the normal Cash/Credit checkout, stock deduction, discount, shared O.R, and MISC receipt wording. F11 and the Admin/Accounting Cashier Report show net regular Product Sales grouped by cashier; MISC stays excluded from Cashier Report but appears as its own category in Sales Report/export. Phase 10.23A Accounting/Credit remains active.
 
 Use this file to choose the smallest relevant context set. Do not load every POS Memory document unless the task crosses domains.
 
@@ -37,6 +37,8 @@ Graphify accelerates discovery. Verify actual source and tests before changing c
 | Sidebar, profile, or User Management | `POS Memory/phases/10.23UI-sidebar-profile/CONTEXT.md` | Current-user resource, user schema/forms, navigation configuration, and route guards |
 | Authentication or User integrity | `POS Memory/references/authentication.md`, `POS Memory/phases/10.23H-security-data-integrity/CONTEXT.md` | Auth controllers, User Management, Sanctum config, historical foreign keys, and tests |
 | Accounting, Customers, or Credit payments | `POS Memory/references/accounting.md`, `POS Memory/references/customers.md`, `POS Memory/references/credit-payments.md`, `POS Memory/phases/10.23A-accounting-credit/CONTEXT.md` | Roles, Customers, Credit Orders/payments, checkout limits, O.R numbers, reports, and tests |
+| POS voids, shortcuts, or permanent Non-VAT behavior | `POS Memory/phases/10.24-pos-transaction-controls/Phase 10.24 POS Transaction Controls Context.md` | Checkout, void service, reports, printing, schema, and tests |
+| MISC Orders or Cashier Report | `POS Memory/phases/10.25-misc-cashier-report/CONTEXT.md` | Order classification, MISC audit fields, Cash/Credit, stock, reports, POS F8/F11, and tests |
 | New or postponed feature | `POS Memory/references/deferred.md` | Current user scope and relevant canonical rules |
 
 ## Graphify use

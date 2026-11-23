@@ -22,8 +22,8 @@ class ReportExportService
     {
         $path = $this->path('sales-report');
         $options = new Options;
-        $options->mergeCells(0, 1, 8, 1);
-        $options->mergeCells(0, 2, 8, 2);
+        $options->mergeCells(0, 1, 10, 1);
+        $options->mergeCells(0, 2, 10, 2);
         $writer = new Writer($options);
         $writer->openToFile($path);
         $sheet = $writer->getCurrentSheet()->setName('Sales Report');
@@ -48,30 +48,33 @@ class ReportExportService
         $money = $this->moneyStyle();
         foreach ([
             ['Total Sales', (float) $summary->total_sales, $money],
+            ['Product Sales', (float) $summary->product_sales, $money],
+            ['MISC', (float) $summary->misc_sales, $money],
+            ['Void Sales', (float) $summary->void_sales, $money],
             ['Transactions', (int) $summary->transactions, null],
-            ['Cash Sales', (float) $summary->cash_sales, $money],
             ['Credit / Utang', (float) $summary->credit_sales, $money],
             ['Senior Discounts', (float) $summary->senior_discounts, $money],
         ] as [$label, $value, $style]) {
             $writer->addRow(Row::fromValuesWithStyles([$label, $value], null, [0 => $this->labelStyle(), 1 => $style ?? new Style]));
         }
         $writer->addRow(Row::fromValues([]));
-        $headerRow = 15 + ($context['search'] === '' ? 0 : 1);
-        $writer->addRow(Row::fromValues(['Date', 'Time', 'Order Number', 'Customer', 'Payment Method', 'Station', 'Cashier', 'Senior Discount', 'Total Amount'], $this->headerStyle()));
+        $headerRow = 18 + ($context['search'] === '' ? 0 : 1);
+        $writer->addRow(Row::fromValues(['Date', 'Time', 'Order Number', 'Type', 'Customer', 'Payment Method', 'Station', 'Cashier', 'Status', 'Void Amount', 'Amount'], $this->headerStyle()));
         $hasOrders = false;
         foreach ($orders as $order) {
             $hasOrders = true;
             $orderedAt = CarbonImmutable::instance($order->ordered_at)->setTimezone('Asia/Manila');
             $writer->addRow(Row::fromValuesWithStyles([
-                $orderedAt, $orderedAt, $order->order_number, $order->customer?->display_name ?? 'Walk-in',
-                $order->payment_method === 'credit' ? 'Credit / Utang' : 'Cash', $order->station->name,
-                $order->cashier->name, (float) $order->discount_amount, (float) $order->total_amount,
-            ], null, [0 => $this->dateStyle(), 1 => $this->timeStyle(), 7 => $money, 8 => $money]));
+                $orderedAt, $orderedAt, $order->order_number, $order->transaction_type === 'MISC' ? 'MISC' : 'Product Sale',
+                $order->customer?->display_name ?? 'Walk-in', $order->payment_method === 'credit' ? 'Credit / Utang' : 'Cash',
+                $order->station->name, $order->cashier->name, str_replace('_', ' ', $order->status),
+                (float) $order->voidAmount(), (float) $order->netAmount(),
+            ], null, [0 => $this->dateStyle(), 1 => $this->timeStyle(), 9 => $money, 10 => $money]));
         }
         if (! $hasOrders) {
             $writer->addRow(Row::fromValues(['No sales transactions found for the selected filters.']));
         }
-        $sheet->setAutoFilter(new AutoFilter(0, $headerRow, 8, max($headerRow, $headerRow + $orderCount)));
+        $sheet->setAutoFilter(new AutoFilter(0, $headerRow, 10, max($headerRow, $headerRow + $orderCount)));
         $sheet->setSheetView((new SheetView)->setFreezeRow($headerRow + 1));
         $writer->close();
 

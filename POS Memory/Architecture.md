@@ -1,6 +1,22 @@
 # University HomeStay POS
 ## Architecture
 
+### Phase 10.25 — MISC Payment and Cashier Report (2026-11-17)
+
+MISC is an Order classification, not a second transaction aggregate. `orders.transaction_type = MISC` stores the Station/cashier snapshots inherited by every Order plus required `misc_reference_number`, `misc_payer_name`, and `misc_description`. The existing atomic checkout owns Item snapshots, Senior discount, Cash or Credit, stock deduction, inventory movements, daily O.R allocation, and receipt data. Regular Sales reports filter `transaction_type = SALE`; MISC history reads the same immutable Order resources.
+
+`CashierReportController` reads immutable Order, Order Item, and void rows for a Manila period and one Station. Cashiers are always scoped to their assigned Station; Admin/Accounting select a Station. One response groups net Item quantity and amount by historical actor, Item snapshot, Unit, and Unit Price, and returns each cashier's actual net Product total after voids and Order discounts. MISC stays in its separate reporting workflow and is excluded from Cashier Report rows and totals.
+
+React reuses `CashierReportView` in the Admin/Accounting page and the POS F11 modal. F8 opens an audit-details dialog without clearing the cart; applying it changes the current cart heading and checkout classification to MISC. Admin/Accounting receive a read-only MISC Orders page rather than a second creation path.
+
+### Phase 10.24 — POS Transaction Controls and Legacy Workflow Refinement (2026-11-16)
+
+Checkout remains the only sale writer. It now uses a fixed Non-VAT policy, stores independent Customer/Senior counts plus one optional Senior identity directly on `orders`, allocates O.R Numbers through `OfficialReceiptNumberService`, and keeps Item/stock writes atomic. Senior count is not bounded by Customer count; the calculated discount is capped at Subtotal. The legacy Tax Setting table and historical Order snapshots remain readable, but active Tax routes/UI and checkout configuration reads are removed.
+
+`OrderVoidService` owns full and partial void transactions. It locks the Order, Order Items, existing void rows, and Station stock; appends `order_item_voids`; restores stock; and emits positive `VOID` Inventory Movements. The original Order, Item snapshots, and O.R are retained. Credit-payment, remittance, repeated/excessive, and partial Senior-discount voids are rejected.
+
+`items.pos_shortcut` supports Station-scoped `shortcut*quantity` POS entry, bare-shortcut quantity-one entry, and the Alt+Z directory. `orders.transaction_type` separates normal Sales from item-based MISC Orders while both reuse checkout and the locked daily O.R sequence. Cash MISC Orders appear in Sale Remittance with a MISC label; Credit MISC Orders participate in Customer debt and Credit Monitoring. MISC remains excluded from Product Sales and Cashier Report totals.
+
 ### Phase 10.23H — Security, Data Integrity, and Code Health (2026-10-26)
 
 Inventory quantities now have one end-to-end two-decimal contract across validation, fixed-point calculations, model serialization, API resources, frontend inputs, reports, and tests. Values with a third fractional digit are rejected instead of being silently rounded by MySQL. Batch write endpoints cap submitted rows at 100. `items.reorder_point` remains active internally with default `10.00`; Product Management does not expose it, while backend Low Stock classification uses it across Stations.
@@ -41,7 +57,9 @@ The Admin-only `/sales-report` page and `GET /api/reports/sales` endpoint provid
 
 Both endpoints use Sanctum and Admin middleware. The report creates no tables and performs no writes to Orders, inventory, movements, remittance, Tax Configuration, or Credit state. Credit / Utang means recorded Credit sales, not an Accounting Office balance. Existing nullable tax snapshots and the Senior Discount pending-accounting-rule presentation are preserved.
 
-### Phase 10.21 — Non-VAT / Tax Foundation (2026-10-21)
+### Phase 10.21 — Non-VAT / Tax Foundation (historical; superseded by Phase 10.24)
+
+This section records the original Phase 10.21 design. Phase 10.24 is authoritative: Tax Configuration is inactive, checkout is permanently Non-VAT, and legacy settings/snapshots remain only for history.
 
 University HomeStay currently operates as `NON_VAT`. A singleton `tax_settings` record holds the Admin-controlled status, future reference VAT rate, responsible User, and timestamps. The default is `NON_VAT` with `12.00`; the configured rate is never charged while Non-VAT. `VAT_REGISTERED` exists only as a reserved database enum value and cannot be activated through the API or UI.
 
@@ -133,13 +151,13 @@ Senior Citizen discount is an Order-level adjustment inside the existing protect
 
 The React calculation is preview-only and uses integer cents. Cart or Price changes recalculate the preview from the current subtotal and saved counts. Inventory deduction and SALE movement quantities remain based only on sold quantities.
 
-### Phase 10.19 O.R Transactions (2026-10-05)
+### Phase 10.19 O.R Transactions, superseded by Phase 10.23A numbering (2026-10-05)
 
-O.R Transactions are a read-only representation of completed POS Orders. They do not use a separate business table: `orders` remains the transaction header and `order_items` preserves historical Item snapshots. The UI displays `orders.order_number` as Order Number and reserves a separate O.R Number field for the future Accounting Office integration; no O.R value is fabricated or persisted locally.
+O.R Transactions are a read-only representation of completed POS Orders. They do not use a separate business header table: `orders` remains the transaction header, `orders.or_number` stores the customer-facing O.R Number, and `order_items` preserves historical Item snapshots. `official_receipt_sequences` owns only the locked daily counter used during atomic checkout.
 
 The standalone Admin page and POS F6 dialog share the same Order resources and query rules. Both include Cash and Credit / Utang Orders, support Customer, Station, Cashier, and Order-number search, use inclusive Asia/Manila calendar-date boundaries, and paginate at 10 records. The Admin page may view all Stations or filter one Station. POS F6 always derives its Station scope from the authenticated User and rejects cross-Station detail access, including for an Admin operating POS.
 
-O.R Transactions never create or alter Orders, inventory, Inventory Movements, payment data, Customer assignments, remittance state, or Credit settlement. Credit Monitoring remains the Credit / Utang monitoring view; Sale Remittance remains the Cash-only remittance workflow. Physical receipt printing remains deferred.
+O.R Transactions never create or alter Orders, inventory, Inventory Movements, payment data, Customer assignments, remittance state, or Credit settlement. Credit Monitoring owns Credit / Utang balances and immutable payments; Sale Remittance remains the Cash-only remittance workflow. Physical receipt printing follows the current Electron printing boundary and still requires final hardware validation.
 
 ### Phase 10.18.1 Product and inventory boundary cleanup (2026-10-05)
 

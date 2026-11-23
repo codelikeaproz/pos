@@ -12,11 +12,15 @@ type ReceiptItem = {
   subtotal: string
 }
 
-export type ReceiptPrintData = {
+type SaleReceiptPrintData = {
+  transactionType: 'SALE' | 'MISC'
   orderNumber: string
   orNumber: string
   orderedAt: string
   paymentMethod: 'cash' | 'credit'
+  miscReferenceNumber: string | null
+  miscPayerName: string | null
+  miscDescription: string | null
   subtotalAmount: string
   discountAmount: string
   taxStatusSnapshot: 'NON_VAT' | null
@@ -25,6 +29,11 @@ export type ReceiptPrintData = {
   totalAmount: string
   customerCount: number | null
   seniorCount: number | null
+  seniorName: string | null
+  seniorIdNumber: string | null
+  status?: 'COMPLETED' | 'PARTIALLY_VOIDED' | 'VOIDED'
+  voidAmount?: string
+  netAmount?: string
   cashReceived: string | null
   changeAmount: string | null
   station: { name: string }
@@ -32,6 +41,8 @@ export type ReceiptPrintData = {
   customer: { name: string } | null
   items: ReceiptItem[]
 }
+
+export type ReceiptPrintData = SaleReceiptPrintData
 
 export type PrintResult = { status: 'success' | 'cancelled' | 'error'; message: string }
 
@@ -65,20 +76,29 @@ function parseReceipt(value: unknown): ReceiptPrintData | null {
   const cashier = party(order.cashier)
   const customer = party(order.customer)
   const parsed = {
+    transactionType: order.transactionType === 'MISC' ? 'MISC' as const : 'SALE' as const,
     orderNumber: text(order.orderNumber, 100), orNumber: text(order.orNumber, 100), orderedAt: text(order.orderedAt, 50), paymentMethod,
+    miscReferenceNumber: order.miscReferenceNumber === null || order.miscReferenceNumber === undefined ? null : text(order.miscReferenceNumber, 100),
+    miscPayerName: order.miscPayerName === null || order.miscPayerName === undefined ? null : text(order.miscPayerName),
+    miscDescription: order.miscDescription === null || order.miscDescription === undefined ? null : text(order.miscDescription, 500),
     subtotalAmount: text(order.subtotalAmount, 30), discountAmount: text(order.discountAmount, 30), totalAmount: text(order.totalAmount, 30),
     taxStatusSnapshot: order.taxStatusSnapshot === 'NON_VAT' ? 'NON_VAT' as const : null,
     vatRateSnapshot: order.vatRateSnapshot === null || order.vatRateSnapshot === undefined ? null : text(order.vatRateSnapshot, 30),
     vatExemptSales: order.vatExemptSales === null || order.vatExemptSales === undefined ? null : text(order.vatExemptSales, 30),
     customerCount: Number.isInteger(order.customerCount) ? order.customerCount as number : null,
     seniorCount: Number.isInteger(order.seniorCount) ? order.seniorCount as number : null,
+    seniorName: order.seniorName === null || order.seniorName === undefined ? null : text(order.seniorName),
+    seniorIdNumber: order.seniorIdNumber === null || order.seniorIdNumber === undefined ? null : text(order.seniorIdNumber, 100),
+    status: order.status === 'VOIDED' || order.status === 'PARTIALLY_VOIDED' ? order.status : 'COMPLETED' as const,
+    voidAmount: order.voidAmount === undefined ? '0.00' : text(order.voidAmount, 30),
+    netAmount: order.netAmount === undefined ? text(order.totalAmount, 30) : text(order.netAmount, 30),
     cashReceived: order.cashReceived === null ? null : text(order.cashReceived, 30),
     changeAmount: order.changeAmount === null ? null : text(order.changeAmount, 30), station, cashier, customer,
     items: items.filter((item): item is ReceiptItem => item !== null)
   }
-  const amounts = [parsed.subtotalAmount, parsed.discountAmount, parsed.totalAmount, ...(parsed.vatRateSnapshot === null ? [] : [parsed.vatRateSnapshot]), ...(parsed.vatExemptSales === null ? [] : [parsed.vatExemptSales]), ...(paymentMethod === 'cash' ? [parsed.cashReceived, parsed.changeAmount] : [])]
-  if (!parsed.orderNumber || !/^OR#\d{14}$/.test(parsed.orNumber) || !Date.parse(parsed.orderedAt) || !paymentMethod || !station || !cashier || (paymentMethod === 'credit' && !customer) || parsed.items.length !== items.length || parsed.items.length === 0 || amounts.some((amount) => !amount || !decimal(amount))) return null
-  return parsed as ReceiptPrintData
+  const amounts = [parsed.subtotalAmount, parsed.discountAmount, parsed.totalAmount, parsed.voidAmount, parsed.netAmount, ...(parsed.vatRateSnapshot === null ? [] : [parsed.vatRateSnapshot]), ...(parsed.vatExemptSales === null ? [] : [parsed.vatExemptSales]), ...(paymentMethod === 'cash' ? [parsed.cashReceived, parsed.changeAmount] : [])]
+  if (!parsed.orderNumber || !/^OR#\d{14}$/.test(parsed.orNumber) || !Date.parse(parsed.orderedAt) || !paymentMethod || !station || !cashier || (paymentMethod === 'credit' && !customer) || parsed.items.length !== items.length || parsed.items.length === 0 || amounts.some((amount) => !amount || !decimal(amount)) || (Number(parsed.discountAmount) > 0 && (!parsed.seniorName || !parsed.seniorIdNumber)) || (parsed.transactionType === 'MISC' && (!parsed.miscReferenceNumber || !parsed.miscPayerName || !parsed.miscDescription))) return null
+  return parsed as SaleReceiptPrintData
 }
 
 export function formatPrintReceipt(order: ReceiptPrintData): string {
@@ -90,10 +110,13 @@ export function formatPrintReceipt(order: ReceiptPrintData): string {
     center('UNIVERSITY HOMESTAY'),
     center('MUSUAN PEAK'),
     center('MUSUAN, MARAMAG, BUKIDNON'),
-    center('TIN: 621-400-000'), '',
+    center('TIN: 621-400-000'), center('NON-VAT'), '',
+    center(order.transactionType === 'MISC' ? 'MISC RECEIPT' : 'SALE RECEIPT'), '',
+    ...(order.status === 'VOIDED' ? [center('*** VOIDED ***'), ''] : order.status === 'PARTIALLY_VOIDED' ? [center('** PARTIALLY VOIDED **'), ''] : []),
     ...wrap(`O.R No. : ${order.orNumber}`), ...wrap(`Order   : ${order.orderNumber}`), ...wrap(`Station : ${order.station.name}`),
     ...wrap(`Date    : ${new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.orderedAt))}`),
     ...wrap(`Cashier : ${order.cashier.name}`), ...wrap(`Customer: ${order.customer?.name ?? 'Walk-in'}`),
+    ...(order.transactionType === 'MISC' ? [...wrap(`Ref No. : ${order.miscReferenceNumber}`), ...wrap(`Payer   : ${order.miscPayerName}`), ...wrap(`Details : ${order.miscDescription}`)] : []),
     `Payment : ${order.paymentMethod === 'credit' ? 'CREDIT / UTANG' : 'CASH'}`, rule
   ]
   for (const item of order.items) {
@@ -101,10 +124,12 @@ export function formatPrintReceipt(order: ReceiptPrintData): string {
   }
   output.push(rule, line('Subtotal', money(order.subtotalAmount)))
   if (Number(order.discountAmount) > 0) {
-    output.push(line('Senior Discount', `-${money(order.discountAmount)}`), line('Customers', String(order.customerCount ?? 0)), line('Senior Citizens', String(order.seniorCount ?? 0)))
+    output.push(...wrap(`Senior: ${order.seniorName}`), ...wrap(`Senior ID: ${order.seniorIdNumber}`), line('Senior Discount', `-${money(order.discountAmount)}`), line('Customers', String(order.customerCount ?? 0)))
   }
-  output.push(line('TOTAL', money(order.totalAmount)))
-  output.push(line('VAT Exempt Sales (X)', order.vatExemptSales === null ? order.taxStatusSnapshot ? 'Pending rule' : 'Unavailable' : money(order.vatExemptSales)), line('Amount Due', money(order.totalAmount)))
+  output.push(line(order.transactionType === 'MISC' ? 'MISCELLANEOUS' : 'GROSS TOTAL', money(order.totalAmount)))
+  if (Number(order.voidAmount) > 0) output.push(line('Void Amount', `-${money(order.voidAmount!)}`))
+  output.push(line('NET TOTAL', money(order.netAmount ?? order.totalAmount)))
+  output.push(line('NON-VAT Sales', money(order.vatExemptSales ?? order.netAmount ?? order.totalAmount)), line('Amount Due', money(order.netAmount ?? order.totalAmount)))
   if (order.paymentMethod === 'cash') output.push(line('Cash Received', money(order.cashReceived!)), line('Change', money(order.changeAmount!)))
   output.push(rule, '', 'Thank you for your purchase!'.padStart((RECEIPT_COLUMNS + 28) / 2), '', '')
   return output.join('\n')

@@ -71,9 +71,10 @@ export function cartTotalCents(items: Array<{ unitPrice: string; quantity: strin
 }
 
 export function seniorDiscountCents(subtotalCents: bigint, customerCount: number, seniorCount: number): bigint {
-  if (!Number.isInteger(customerCount) || !Number.isInteger(seniorCount) || customerCount < 1 || seniorCount < 1 || seniorCount > customerCount) return 0n
+  if (!Number.isInteger(customerCount) || !Number.isInteger(seniorCount) || customerCount < 1 || seniorCount < 1) return 0n
   const denominator = BigInt(customerCount) * 5n
-  return (subtotalCents * BigInt(seniorCount) + denominator / 2n) / denominator
+  const discount = (subtotalCents * BigInt(seniorCount) + denominator / 2n) / denominator
+  return discount > subtotalCents ? subtotalCents : discount
 }
 
 export function formatPesoCents(cents: bigint): string {

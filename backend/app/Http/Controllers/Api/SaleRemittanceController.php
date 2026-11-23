@@ -22,7 +22,7 @@ class SaleRemittanceController extends Controller
             'status_sort' => ['nullable', 'in:asc,desc'],
         ]);
         $search = trim($validated['search'] ?? '');
-        $orders = Order::query()->where('payment_method', 'cash')
+        $orders = Order::query()->where('payment_method', 'cash')->where('status', '!=', 'VOIDED')->withSum('itemVoids', 'amount')
             ->with(['customer', 'station', 'cashier', 'remittedBy'])
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('order_number', 'like', "%{$search}%")
@@ -54,7 +54,10 @@ class SaleRemittanceController extends Controller
             $totalCents = $orders->sum(function (Order $order) {
                 [$whole, $fraction] = array_pad(explode('.', $order->total_amount, 2), 2, '');
 
-                return (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
+                $gross = (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
+                [$voidWhole, $voidFraction] = array_pad(explode('.', $order->voidAmount(), 2), 2, '');
+
+                return $gross - ((int) $voidWhole * 100 + (int) str_pad($voidFraction, 2, '0'));
             });
             $remittedAt = now();
             Order::query()->whereIn('id', $ids)->update(['remitted_at' => $remittedAt, 'remitted_by_id' => $request->user()->id]);

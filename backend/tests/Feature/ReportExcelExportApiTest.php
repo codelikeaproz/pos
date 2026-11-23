@@ -50,8 +50,9 @@ class ReportExcelExportApiTest extends TestCase
         $this->assertSame(25, count($rows) - $header - 1);
         $this->assertContains(['Total Sales', 250], $rows);
         $this->assertContains(['Transactions', 25], $rows);
-        $this->assertSame('Excel Customer', $rows[$header + 1][3]);
-        $this->assertSame(10, $rows[$header + 1][8]);
+        $this->assertSame('Product Sale', $rows[$header + 1][3]);
+        $this->assertSame('Excel Customer', $rows[$header + 1][4]);
+        $this->assertSame(10, $rows[$header + 1][10]);
         $this->assertSame($before, [Order::query()->count(), InventoryMovement::query()->count()]);
         Date::setTestNow();
     }

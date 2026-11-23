@@ -18,7 +18,7 @@ import './pos-dialogs.css'
 
 const EMPTY: OrderHistoryList = { orders: [], currentPage: 1, lastPage: 1, total: 0 }
 
-export function PosTransactionsDialog({ open, stationId, mode = 'station', onClose }: { open: boolean; stationId: number; mode?: 'station' | 'or'; onClose: () => void }) {
+export function PosTransactionsDialog({ open, stationId, mode = 'station', onClose, onInventoryChanged }: { open: boolean; stationId: number; mode?: 'station' | 'or'; onClose: () => void; onInventoryChanged?: () => void | Promise<void> }) {
   const isOr = mode === 'or'
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -63,9 +63,9 @@ export function PosTransactionsDialog({ open, stationId, mode = 'station', onClo
     ? <OrTransactionTable orders={list.orders} emptyMessage="No O.R transactions found." customerSort={customerSort} onCustomerSort={(value) => { setCustomerSort(value); setPage(1) }} onView={(order) => void view(order)} />
     : <TransactionTable orders={list.orders} emptyMessage="No Station transactions found." showDateRemitted onView={(order) => void view(order)} />
 
-  return <Modal open={open} title={showingDetail ? (isOr ? 'O.R Transaction Details' : 'Order Details') : (isOr ? 'O.R Transactions' : 'Station Transactions')} size="large" onClose={close} actions={showingDetail ? <Button variant="outline" onClick={back}>Back to Transactions</Button> : undefined}>
-    {showingDetail ? detailLoading ? <LoadingState label="Loading Order details…" /> : detail ? <OrderDetailView order={detail} showOrNumber={isOr} /> : null : <div className="pos-dialog-content">
-      <p className="pos-dialog-content__note">Read-only {isOr ? 'O.R transactions' : 'sales'} from the current Station.</p>
+  return <Modal open={open} title={showingDetail ? (isOr ? 'O.R Transaction Details' : 'Order Details') : (isOr ? 'O.R Transactions' : 'Station Transactions')} size="wide" onClose={close} actions={showingDetail ? <Button variant="outline" onClick={back}>Back to Transactions</Button> : undefined}>
+    {showingDetail ? detailLoading ? <LoadingState label="Loading Order details…" /> : detail ? <OrderDetailView order={detail} showOrNumber={isOr} onOrderUpdated={isOr ? undefined : (updated) => { setDetail(updated); setList((current) => ({ ...current, orders: current.orders.map((row) => row.id === updated.id ? { ...row, status: updated.status, voidAmount: updated.voidAmount, netAmount: updated.netAmount } : row) })); void onInventoryChanged?.() }} /> : null : <div className={`pos-dialog-content pos-dialog-content--${isOr ? 'or' : 'station'}`}>
+      <p className="pos-dialog-content__note">{isOr ? 'O.R transactions' : 'Sales and Void controls'} from the current Station.</p>
       <div className="pos-dialog-content__filters"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => setSearchInput('')} placeholder={isOr ? 'Search Order number, Customer, Station, or Cashier...' : 'Search Order number or Cashier...'} label={isOr ? 'Search O.R transactions' : 'Search Station transactions'} /><div><Label htmlFor={`pos-${mode}-from`}>From</Label><Input id={`pos-${mode}-from`} type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div><div><Label htmlFor={`pos-${mode}-to`}>To</Label><Input id={`pos-${mode}-to`} type="date" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} /></div></div>
       {error ? <Alert tone="warning">{error}</Alert> : null}
       {loading ? <LoadingState label={`Loading ${isOr ? 'O.R' : 'Station'} transactions…`} /> : <><p className="pos-dialog-content__note">{list.total} transaction{list.total === 1 ? '' : 's'}</p>{table}<Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Transaction" onPageChange={setPage} /></>}

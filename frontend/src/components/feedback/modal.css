@@ -35,6 +35,10 @@
   width: min(100%, 1040px);
 }
 
+.ui-modal__dialog--wide {
+  width: min(100%, 1280px);
+}
+
 .ui-modal__header {
   display: flex;
   align-items: center;

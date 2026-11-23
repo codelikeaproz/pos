@@ -133,12 +133,12 @@ class PosCheckoutApiTest extends TestCase
             ->assertJsonPath('order.subtotalAmount', '60.00')
             ->assertJsonPath('order.totalAmount', '60.00')
             ->assertJsonPath('order.taxStatusSnapshot', 'NON_VAT')
-            ->assertJsonPath('order.vatRateSnapshot', '15.00')
+            ->assertJsonPath('order.vatRateSnapshot', null)
             ->assertJsonPath('order.vatExemptSales', '60.00')
             ->assertJsonPath('order.cashReceived', '100.00')
             ->assertJsonPath('order.changeAmount', '40.00');
 
-        $this->assertDatabaseHas('orders', ['tax_status_snapshot' => 'NON_VAT', 'vat_rate_snapshot' => '15.00', 'vat_exempt_sales' => '60.00', 'total_amount' => '60.00']);
+        $this->assertDatabaseHas('orders', ['tax_status_snapshot' => 'NON_VAT', 'vat_rate_snapshot' => null, 'vat_exempt_sales' => '60.00', 'total_amount' => '60.00']);
     }
 
     public function test_credit_checkout_uses_same_stock_and_price_path_and_appears_in_monitoring(): void
@@ -156,7 +156,7 @@ class PosCheckoutApiTest extends TestCase
             ->assertJsonPath('order.cashReceived', null)
             ->assertJsonPath('order.changeAmount', null)
             ->assertJsonPath('order.taxStatusSnapshot', 'NON_VAT')
-            ->assertJsonPath('order.vatRateSnapshot', '12.00')
+            ->assertJsonPath('order.vatRateSnapshot', null)
             ->assertJsonPath('order.vatExemptSales', '37.50')
             ->assertJsonPath('order.items.0.subtotal', '37.50');
         $this->assertSame($customer->id, Order::query()->firstOrFail()->customer_id);
@@ -221,7 +221,7 @@ class PosCheckoutApiTest extends TestCase
         [$user, , $item, $stock] = $this->context();
         $customer = Customer::query()->create(['name' => 'Maria Cruz', 'address' => 'Maramag']);
         Sanctum::actingAs($user);
-        $base = ['items' => [['itemId' => $item->id, 'quantity' => '6.00', 'expectedUnitPrice' => '25.00']], 'paymentMethod' => 'credit', 'customerId' => $customer->id, 'customerCount' => 2, 'seniorCount' => 1];
+        $base = ['items' => [['itemId' => $item->id, 'quantity' => '6.00', 'expectedUnitPrice' => '25.00']], 'paymentMethod' => 'credit', 'customerId' => $customer->id, 'customerCount' => 2, 'seniorCount' => 1, 'seniorName' => 'Senior Customer', 'seniorIdNumber' => 'SC-001'];
         $this->postJson('/api/pos/checkout', $base)->assertUnprocessable()->assertJsonValidationErrors('items');
         $base['items'][0]['quantity'] = '1.00';
         $item->prices()->update(['is_active' => false]);
@@ -255,6 +255,7 @@ class PosCheckoutApiTest extends TestCase
         $discountedPayload = [
             'items' => [['itemId' => $item->id, 'quantity' => '1.00', 'expectedUnitPrice' => '400.00']],
             'paymentMethod' => 'cash', 'customerCount' => 5, 'seniorCount' => 1,
+            'seniorName' => 'Juan Dela Cruz', 'seniorIdNumber' => 'SC-001',
         ];
         $this->postJson('/api/pos/checkout', $discountedPayload + ['cashReceived' => '383.99'])
             ->assertUnprocessable()->assertJsonValidationErrors('cashReceived');
@@ -262,12 +263,13 @@ class PosCheckoutApiTest extends TestCase
         $this->postJson('/api/pos/checkout', [
             'items' => [['itemId' => $item->id, 'quantity' => '1.00', 'expectedUnitPrice' => '400.00']],
             'paymentMethod' => 'cash', 'cashReceived' => '400.00', 'customerCount' => 5, 'seniorCount' => 1,
+            'seniorName' => 'Juan Dela Cruz', 'seniorIdNumber' => 'SC-001',
             'subtotalAmount' => '400.00', 'discountAmount' => '300.00', 'totalAmount' => '100.00',
         ])->assertCreated()
             ->assertJsonPath('order.customerCount', 5)->assertJsonPath('order.seniorCount', 1)
             ->assertJsonPath('order.subtotalAmount', '400.00')->assertJsonPath('order.discountAmount', '16.00')
             ->assertJsonPath('order.totalAmount', '384.00')->assertJsonPath('order.changeAmount', '16.00')
-            ->assertJsonPath('order.taxStatusSnapshot', 'NON_VAT')->assertJsonPath('order.vatExemptSales', null)
+            ->assertJsonPath('order.taxStatusSnapshot', 'NON_VAT')->assertJsonPath('order.vatExemptSales', '384.00')
             ->assertJsonPath('order.items.0.unitPrice', '400.00')->assertJsonPath('order.items.0.subtotal', '400.00');
 
         $this->assertSame('4.00', $stock->fresh()->quantity);
@@ -276,14 +278,14 @@ class PosCheckoutApiTest extends TestCase
         $this->getJson('/api/sale-remittances')->assertOk()->assertJsonPath('data.0.totalAmount', '384.00');
     }
 
-    public function test_multiple_and_all_senior_discounts_and_rounding_are_deterministic(): void
+    public function test_single_senior_discount_rounding_is_deterministic(): void
     {
         [$user, , $item] = $this->context();
         Sanctum::actingAs($user);
 
         foreach ([
-            ['price' => '1000.00', 'customers' => 5, 'seniors' => 2, 'discount' => '80.00', 'total' => '920.00'],
-            ['price' => '100.00', 'customers' => 5, 'seniors' => 5, 'discount' => '20.00', 'total' => '80.00'],
+            ['price' => '1000.00', 'customers' => 5, 'seniors' => 1, 'discount' => '40.00', 'total' => '960.00'],
+            ['price' => '100.00', 'customers' => 1, 'seniors' => 1, 'discount' => '20.00', 'total' => '80.00'],
             ['price' => '100.00', 'customers' => 3, 'seniors' => 1, 'discount' => '6.67', 'total' => '93.33'],
         ] as $case) {
             $item->prices()->update(['amount' => $case['price']]);
@@ -291,6 +293,7 @@ class PosCheckoutApiTest extends TestCase
                 'items' => [['itemId' => $item->id, 'quantity' => '1.00', 'expectedUnitPrice' => $case['price']]],
                 'paymentMethod' => 'cash', 'cashReceived' => $case['price'],
                 'customerCount' => $case['customers'], 'seniorCount' => $case['seniors'],
+                'seniorName' => 'Senior Customer', 'seniorIdNumber' => 'SC-001',
             ])->assertCreated()->assertJsonPath('order.discountAmount', $case['discount'])->assertJsonPath('order.totalAmount', $case['total']);
         }
     }
@@ -306,10 +309,10 @@ class PosCheckoutApiTest extends TestCase
 
         $order = Order::query()->findOrFail($orderId);
         $this->assertSame('NON_VAT', $order->tax_status_snapshot);
-        $this->assertSame('12.00', $order->vat_rate_snapshot);
+        $this->assertNull($order->vat_rate_snapshot);
         $this->assertSame('25.00', $order->vat_exempt_sales);
         $this->getJson("/api/orders/{$orderId}")->assertOk()
-            ->assertJsonPath('order.vatRateSnapshot', '12.00')
+            ->assertJsonPath('order.vatRateSnapshot', null)
             ->assertJsonPath('order.vatExemptSales', '25.00');
     }
 
@@ -317,14 +320,15 @@ class PosCheckoutApiTest extends TestCase
     {
         [$user, , $item] = $this->context();
         Sanctum::actingAs($user);
-        $base = ['items' => [['itemId' => $item->id, 'quantity' => '1.00', 'expectedUnitPrice' => '25.00']], 'paymentMethod' => 'cash', 'cashReceived' => '25.00'];
+        $base = ['items' => [['itemId' => $item->id, 'quantity' => '1.00', 'expectedUnitPrice' => '25.00']], 'paymentMethod' => 'cash', 'cashReceived' => '25.00', 'seniorName' => 'Senior Customer', 'seniorIdNumber' => 'SC-001'];
 
-        foreach ([[0, 1], [-1, 1], [3.5, 1], [3, 0], [3, -1], [3, 1.5], [3, 4]] as [$customers, $seniors]) {
+        foreach ([[0, 1], [-1, 1], [3.5, 1], [3, 0], [3, -1], [3, 1.5]] as [$customers, $seniors]) {
             $this->postJson('/api/pos/checkout', $base + ['customerCount' => $customers, 'seniorCount' => $seniors])->assertUnprocessable();
         }
+        $this->postJson('/api/pos/checkout', array_merge($base, ['customerCount' => 3, 'seniorCount' => 4]))->assertCreated();
         $this->postJson('/api/pos/checkout', $base + ['customerCount' => 3])->assertUnprocessable()->assertJsonValidationErrors('seniorCount');
         $this->postJson('/api/pos/checkout', $base + ['seniorCount' => 1])->assertUnprocessable()->assertJsonValidationErrors('customerCount');
-        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('orders', 1);
     }
 
     public function test_credit_discount_flows_to_monitoring_remittance_and_or_history(): void
@@ -336,17 +340,18 @@ class PosCheckoutApiTest extends TestCase
 
         $response = $this->postJson('/api/pos/checkout', [
             'items' => [['itemId' => $item->id, 'quantity' => '1.00', 'expectedUnitPrice' => '1000.00']],
-            'paymentMethod' => 'credit', 'customerId' => $customer->id, 'customerCount' => 5, 'seniorCount' => 2,
-        ])->assertCreated()->assertJsonPath('order.subtotalAmount', '1000.00')->assertJsonPath('order.discountAmount', '80.00')
-            ->assertJsonPath('order.totalAmount', '920.00')->assertJsonPath('order.cashReceived', null);
+            'paymentMethod' => 'credit', 'customerId' => $customer->id, 'customerCount' => 5, 'seniorCount' => 1,
+            'seniorName' => 'Senior Customer', 'seniorIdNumber' => 'SC-001',
+        ])->assertCreated()->assertJsonPath('order.subtotalAmount', '1000.00')->assertJsonPath('order.discountAmount', '40.00')
+            ->assertJsonPath('order.totalAmount', '960.00')->assertJsonPath('order.cashReceived', null);
 
         $this->assertSame('4.00', $stock->fresh()->quantity);
         Sanctum::actingAs(User::factory()->admin()->create());
-        $this->getJson('/api/credit-monitoring')->assertOk()->assertJsonPath('data.0.totalAmount', '920.00');
-        $this->getJson('/api/or-transactions')->assertOk()->assertJsonPath('data.0.totalAmount', '920.00');
+        $this->getJson('/api/credit-monitoring')->assertOk()->assertJsonPath('data.0.totalAmount', '960.00');
+        $this->getJson('/api/or-transactions')->assertOk()->assertJsonPath('data.0.totalAmount', '960.00');
         $this->getJson('/api/or-transactions/'.$response->json('order.id'))->assertOk()
-            ->assertJsonPath('order.subtotalAmount', '1000.00')->assertJsonPath('order.discountAmount', '80.00')
-            ->assertJsonPath('order.customerCount', 5)->assertJsonPath('order.seniorCount', 2);
+            ->assertJsonPath('order.subtotalAmount', '1000.00')->assertJsonPath('order.discountAmount', '40.00')
+            ->assertJsonPath('order.customerCount', 5)->assertJsonPath('order.seniorCount', 1);
     }
 
     public function test_order_item_failure_rolls_back_order_and_inventory(): void

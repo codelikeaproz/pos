@@ -41,3 +41,15 @@ export async function loadOrTransactionDetail(orderId: number, signal?: AbortSig
 export async function loadPosOrTransactionDetail(orderId: number, signal?: AbortSignal): Promise<OrderDetail> {
   return (await apiRequest<{ order: OrderDetail }>(`/api/pos/or-transactions/${orderId}`, { signal })).order
 }
+
+export async function voidOrder(orderId: number, reason: string): Promise<{ message: string; order: OrderDetail }> {
+  return apiRequest(`/api/orders/${orderId}/void`, { method: 'POST', body: { reason } })
+}
+
+export async function voidOrderItem(orderId: number, orderItemId: number, quantity: string, reason: string): Promise<{ message: string; order: OrderDetail }> {
+  return apiRequest(`/api/orders/${orderId}/items/${orderItemId}/void`, { method: 'POST', body: { quantity, reason } })
+}
+
+export async function voidOrderItems(orderId: number, items: Array<{ orderItemId: number; quantity: string }>, reason: string): Promise<{ message: string; order: OrderDetail }> {
+  return apiRequest(`/api/orders/${orderId}/items/void`, { method: 'POST', body: { items, reason } })
+}

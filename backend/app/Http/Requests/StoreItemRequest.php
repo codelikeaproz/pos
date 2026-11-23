@@ -16,6 +16,7 @@ class StoreItemRequest extends FormRequest
     {
         return [
             'item_code' => ['required', 'string', 'max:100', 'unique:items,item_code'],
+            'pos_shortcut' => ['nullable', 'integer', 'min:1', 'unique:items,pos_shortcut'],
             'name' => ['required', 'string', 'max:255'],
             'quantity' => ['prohibited'],
             'units_backup' => ['required', 'string', 'max:50'],

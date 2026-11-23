@@ -11,6 +11,25 @@ use Illuminate\Http\Request;
 
 class PosItemController extends Controller
 {
+    public function shortcuts(Request $request): JsonResponse
+    {
+        $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+        $user = $request->user()->loadMissing('station');
+        if (! $user->station_id || ! $user->station) {
+            return response()->json(['message' => 'This account is not assigned to a station.'], 409);
+        }
+        $search = $request->string('search')->trim()->toString();
+        $items = StationItem::query()->with('item.activePrice')->where('station_id', $user->station_id)
+            ->whereHas('item', fn ($query) => $query->where('is_active', true)->whereNotNull('pos_shortcut')
+                ->whereHas('prices', fn ($prices) => $prices->where('is_active', true), '=', 1)
+                ->when($search !== '', fn ($match) => $match->where(fn ($values) => $values
+                    ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")->orWhere('pos_shortcut', $search))))
+            ->join('items', 'items.id', '=', 'station_items.item_id')->select('station_items.*')
+            ->orderBy('items.pos_shortcut')->limit(100)->get();
+
+        return response()->json(['items' => PosItemResource::collection($items)->resolve($request)]);
+    }
+
     public function stationInventory(Request $request): JsonResponse
     {
         $request->validate(['search' => ['nullable', 'string', 'max:100']]);
@@ -61,6 +80,7 @@ class PosItemController extends Controller
             ->when($searchTerm !== '', fn ($query) => $query->whereHas('item', fn ($itemQuery) => $itemQuery
                 ->where('name', 'like', "%{$searchTerm}%")
                 ->orWhere('item_code', 'like', "%{$searchTerm}%")
+                ->orWhere('pos_shortcut', $searchTerm)
                 ->orWhere('units_backup', 'like', "%{$searchTerm}%")))
             ->join('items', 'items.id', '=', 'station_items.item_id')
             ->select('station_items.*')

@@ -36,14 +36,15 @@ export const navItems: NavItem[] = [
   { path: '/spoilages', label: 'Spoilage', icon: AppIcons.warning, title: 'Spoilage Management', description: 'Record Station spoilage.', allowedRoles: ['admin'], group: 'inventory' },
   { path: '/credit-monitoring', label: 'Credit Monitoring', icon: AppIcons.creditMonitoring, title: 'Credit Monitoring', description: 'Monitor outstanding Customer credit.', allowedRoles: ['admin', 'accounting'], group: 'sales' },
   { path: '/or-transactions', label: 'O.R Transactions', icon: AppIcons.officialReceipt, title: 'O.R Transactions', description: 'View completed POS Orders.', allowedRoles: ['admin', 'accounting'], group: 'sales' },
+  { path: '/misc-collections', label: 'MISC Orders', icon: AppIcons.payment, title: 'MISC Orders', description: 'Review item-based MISC O.R transactions.', allowedRoles: ['admin', 'accounting'], group: 'sales' },
   { path: '/sale-remittance', label: 'Sale Remittance', icon: AppIcons.payment, title: 'Sale Remittance', description: 'Record completed Cash sales as remitted.', allowedRoles: ['admin', 'accounting'], group: 'sales' },
   { path: '/sales-report', label: 'Sales Report', icon: AppIcons.transactions, title: 'Sales Report', description: 'Review historical sales and transaction activity.', allowedRoles: ['admin', 'accounting'], group: 'reports' },
+  { path: '/cashier-report', label: 'Cashier Report', icon: AppIcons.cashierReport, title: 'Cashier Report', description: 'Review Product item totals by cashier and Station.', allowedRoles: ['admin', 'accounting'], group: 'reports' },
   { path: '/monthly-end-inventory', label: 'Monthly End Inventory', icon: AppIcons.stationInventory, title: 'Monthly End Inventory', description: 'Record monthly physical inventory counts.', allowedRoles: ['admin'], group: 'reports' },
   { path: '/stations', label: 'Stations', icon: AppIcons.station, title: 'Stations', description: 'Manage POS locations and Stations.', allowedRoles: ['admin'], group: 'administration' },
   { path: '/customer-management', label: 'Customer Management', icon: AppIcons.customerManagement, title: 'Customer Management', description: 'Manage Customers and credit limits.', allowedRoles: ['admin', 'accounting'], group: 'customers' },
   { path: '/privilege-assignment', label: 'Privilege Assignment', icon: AppIcons.privilegeAssignment, title: 'Privilege Assignment', description: 'Assign business classifications to Users.', allowedRoles: ['admin'], group: 'administration' },
   { path: '/privilege', label: 'Privilege', icon: AppIcons.privilege, title: 'Privilege', description: 'Manage business classifications.', allowedRoles: ['admin'], group: 'administration' },
-  { path: '/tax-configuration', label: 'Tax Configuration', icon: AppIcons.settings, title: 'Tax Configuration', description: 'Manage the Non-VAT status and reference VAT rate.', allowedRoles: ['admin'], group: 'administration' },
   { path: '/employees', label: 'User Management', icon: AppIcons.employee, title: 'User Management', description: 'Manage users and their access roles.', allowedRoles: ['admin'], group: 'administration' }
 ]
 

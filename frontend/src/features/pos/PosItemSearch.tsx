@@ -3,10 +3,8 @@ import { Alert } from '../../components/feedback/Alert'
 import { LoadingState } from '../../components/feedback/LoadingState'
 import { Pagination } from '../../components/ui/Pagination'
 import { SearchField } from '../../components/ui/SearchField'
-import { Button } from '../../components/ui/Button'
 import { Table, type TableColumn } from '../../components/ui/Table'
 import { StockQuantity } from '../../components/ui/StockQuantity'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
 import { formatPrice, quantityToHundredths } from '../../lib/posCalculations'
 import { getUserFacingApiMessage } from '../../services/apiClient'
 import { loadPosItems } from '../../services/posService'
@@ -25,9 +23,10 @@ type Props = {
   onClear: () => void
   onPageChange: (page: number) => void
   onAdd: (item: PosItem) => boolean
+  onCommand?: (value: string) => Promise<boolean>
 }
 
-export function PosItemSearch({ value, search, list, loading, error, suspended, inline = false, onChange, onClear, onPageChange, onAdd }: Props) {
+export function PosItemSearch({ value, search, list, loading, error, suspended, inline = false, onChange, onClear, onPageChange, onAdd, onCommand }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const latestValue = useRef(value)
   const latestOnAdd = useRef(onAdd)
@@ -54,17 +53,19 @@ export function PosItemSearch({ value, search, list, loading, error, suspended, 
     setOpen(false)
   }
 
-  async function addExactCode(): Promise<void> {
+  async function addFromSearch(): Promise<void> {
     const code = value.trim()
     if (!code || checkingCode) return
     setCheckingCode(true)
     setNotice(null)
     try {
+      if (onCommand && await onCommand(code)) return
       const matches = await loadPosItems(code, 1)
       if (latestValue.current.trim() !== code) return
       const exact = matches.items.find((item) => item.item_code.toLocaleLowerCase() === code.toLocaleLowerCase())
       if (exact) add(exact)
-      else { setNotice('No exact item code found. Choose an item from the results.'); setOpen(true) }
+      else if (matches.total === 1 && matches.items[0]) add(matches.items[0])
+      else { setNotice('Refine the search to one Item or enter its exact Item Code.'); setOpen(true) }
     } catch (failure) {
       if (latestValue.current.trim() === code) { setNotice(getUserFacingApiMessage(failure)); setOpen(true) }
     } finally {
@@ -76,7 +77,7 @@ export function PosItemSearch({ value, search, list, loading, error, suspended, 
     if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); return }
     if (event.key === 'Enter' && event.target === rootRef.current?.querySelector('input')) {
       event.preventDefault()
-      void addExactCode()
+      void addFromSearch()
     }
   }
 
@@ -86,16 +87,10 @@ export function PosItemSearch({ value, search, list, loading, error, suspended, 
     { key: 'code', header: 'Item Code', render: (item) => item.item_code },
     { key: 'available', header: 'Available', render: (item) => <StockQuantity quantity={item.available_quantity} unit={item.unit} isLowStock={item.is_low_stock} /> },
     { key: 'price', header: 'Unit Price', align: 'right', render: (item) => formatPrice(item.price) },
-    { key: 'action', header: 'Action', align: 'center', render: (item) => {
-      const outOfStock = (quantityToHundredths(item.available_quantity) ?? 0n) <= 0n
-      return <span title={outOfStock ? `${item.name} is out of stock` : `Add ${item.name} to the order`}>
-        <Button className="table-icon-action" disabled={outOfStock} aria-label={outOfStock ? `${item.name} is out of stock` : `Add ${item.name} to the order`} onClick={() => add(item)} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />} />
-      </span>
-    } }
   ]
 
   return <div ref={rootRef} className={`pos-item-search${inline ? ' pos-item-search--inline' : ''}`} onFocusCapture={() => { if (!suspended) setOpen(true) }} onKeyDown={onSearchKeyDown}>
-    <SearchField value={value} onChange={(next) => { setNotice(null); onChange(next); setOpen(true) }} onClear={() => { setNotice(null); onClear(); setOpen(true); rootRef.current?.querySelector('input')?.focus() }} placeholder="Search item name or code..." label="Search available items" />
+    <SearchField value={value} onChange={(next) => { setNotice(null); onChange(next); setOpen(true) }} onClear={() => { setNotice(null); onClear(); setOpen(true); rootRef.current?.querySelector('input')?.focus() }} placeholder="Search name/code or enter shortcut*quantity, then press Enter" label="Search available items" />
     {error ? <Alert tone="warning">{error}</Alert> : null}
     {(open || inline) ? <div className="pos-item-search__results" role="region" aria-label="Available item results">
       {checkingCode || !resultsReady ? <LoadingState label="Searching items…" /> : <>

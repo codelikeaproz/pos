@@ -2,8 +2,37 @@
 .pos-dialog-content__note { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
 .pos-dialog-content__filters { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(2, 150px); gap: var(--space-2); align-items: end; }
 .pos-dialog-content__filters > div:not(:first-child) { display: flex; flex-direction: column; }
-.pos-dialog-content .ui-table-wrap { max-height: 480px; overflow: auto; }
+.pos-dialog-content .ui-table-wrap { max-height: 480px; overflow-x: hidden; overflow-y: auto; }
+.pos-dialog-content .ui-table { min-width: 0; table-layout: fixed; }
+.pos-dialog-content .ui-table :is(th, td) { white-space: nowrap; overflow: hidden; overflow-wrap: normal; text-overflow: ellipsis; }
+.pos-dialog-content--or .ui-table th:nth-child(1) { width: 140px; }
+.pos-dialog-content--or .ui-table th:nth-child(2) { width: 50px; }
+.pos-dialog-content--or .ui-table th:nth-child(3) { width: 140px; }
+.pos-dialog-content--or .ui-table th:nth-child(4) { width: 130px; }
+.pos-dialog-content--or .ui-table th:nth-child(6) { width: 75px; }
+.pos-dialog-content--or .ui-table th:nth-child(7) { width: 90px; }
+.pos-dialog-content--or .ui-table th:nth-child(8) { width: 95px; }
+.pos-dialog-content--or .ui-table th:nth-child(9) { width: 70px; }
+.pos-dialog-content--or .ui-table th:nth-child(10) { width: 44px; }
+.pos-dialog-content--station .ui-table th:nth-child(1) { width: 140px; }
+.pos-dialog-content--station .ui-table th:nth-child(2) { width: 50px; }
+.pos-dialog-content--station .ui-table th:nth-child(3) { width: 130px; }
+.pos-dialog-content--station .ui-table th:nth-child(4) { width: 75px; }
+.pos-dialog-content--station .ui-table th:nth-child(5) { width: 90px; }
+.pos-dialog-content--station .ui-table th:nth-child(6) { width: 55px; }
+.pos-dialog-content--station .ui-table th:nth-child(7) { width: 95px; }
+.pos-dialog-content--station .ui-table th:nth-child(8) { width: 70px; }
+.pos-dialog-content--station .ui-table th:nth-child(9) { width: 105px; }
+.pos-dialog-content--station .ui-table th:nth-child(10) { width: 44px; }
 @media (max-width: 750px) { .pos-dialog-content__filters { grid-template-columns: 1fr; } }
 .senior-discount-dialog { display: grid; gap: var(--space-3); }
 .senior-discount-dialog > div:not(.modal-summary__grid) { display: grid; gap: var(--space-1); }
 .senior-discount-dialog .page__field-error { margin: 0; }
+.senior-discount-dialog__summary { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.senior-discount-dialog__summary > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--space-4); }
+.senior-discount-dialog__summary dt,
+.senior-discount-dialog__summary dd { margin: 0; font-size: 18px; }
+.senior-discount-dialog__summary dd { color: var(--color-brand-green); font-weight: 600; text-align: right; }
+.senior-discount-dialog__total { margin-top: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.senior-discount-dialog__total dt,
+.senior-discount-dialog__total dd { font-size: 24px; font-weight: 700; }

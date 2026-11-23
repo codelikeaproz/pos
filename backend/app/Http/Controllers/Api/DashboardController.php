@@ -28,7 +28,7 @@ class DashboardController extends Controller
         $stations = Station::query()->orderBy('name')->get(['id', 'name']);
         $stationIds = $stations->pluck('id');
 
-        $todayOrders = Order::query()->whereIn('station_id', $stationIds)
+        $todayOrders = Order::query()->where('transaction_type', 'SALE')->whereIn('station_id', $stationIds)
             ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
             ->where('ordered_at', '>=', $start)->where('ordered_at', '<', $end);
         $totals = (clone $todayOrders)->selectRaw("COUNT(*) AS transactions, COALESCE(SUM(total_amount), 0) AS sales, COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) AS cash, COALESCE(SUM(CASE WHEN payment_method = 'credit' THEN total_amount ELSE 0 END), 0) AS credit")->first();

@@ -3,7 +3,7 @@ import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import type { Item, ItemInput } from '../../types/item'
 
-export type ItemFieldErrors = Partial<Record<'item_code' | 'name' | 'units_backup' | 'unit' | 'price', string>>
+export type ItemFieldErrors = Partial<Record<'item_code' | 'pos_shortcut' | 'name' | 'units_backup' | 'unit' | 'price', string>>
 
 type Props = {
   formId: string
@@ -17,13 +17,14 @@ type Props = {
 export function ItemForm({ formId, item, errors, disabled = false, unitSuggestions, onSubmit }: Props) {
   const [itemCode, setItemCode] = useState(item?.item_code ?? '')
   const [name, setName] = useState(item?.name ?? '')
+  const [posShortcut, setPosShortcut] = useState(item?.pos_shortcut ? String(item.pos_shortcut) : '')
   const [unitsBackup, setUnitsBackup] = useState(item?.units_backup ?? 'pcs')
   const [price, setPrice] = useState(item?.price ?? '')
   const [isActive, setIsActive] = useState(item?.is_active ?? true)
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    onSubmit({ item_code: itemCode.trim(), name: name.trim(), units_backup: unitsBackup.trim(), unit: item?.unit ?? unitsBackup.trim(), ...(item ? {} : { price: price.trim() }), is_active: isActive })
+    onSubmit({ item_code: itemCode.trim(), pos_shortcut: posShortcut.trim() ? Number(posShortcut) : null, name: name.trim(), units_backup: unitsBackup.trim(), unit: item?.unit ?? unitsBackup.trim(), ...(item ? {} : { price: price.trim() }), is_active: isActive })
   }
 
   return (
@@ -38,6 +39,12 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
         <Label htmlFor={`${formId}-name`} required>Item Name</Label>
         <Input id={`${formId}-name`} value={name} onChange={(event) => setName(event.target.value)} required maxLength={255} disabled={disabled} error={Boolean(errors.name)} aria-describedby={errors.name ? `${formId}-name-error` : undefined} />
         {errors.name ? <span id={`${formId}-name-error`} className="page__field-error">{errors.name}</span> : null}
+      </div>
+      <div className="item-form__field">
+        <Label htmlFor={`${formId}-pos-shortcut`}>POS Shortcut</Label>
+        <Input id={`${formId}-pos-shortcut`} type="number" inputMode="numeric" min="1" step="1" value={posShortcut} onChange={(event) => setPosShortcut(event.target.value)} disabled={disabled} error={Boolean(errors.pos_shortcut)} aria-describedby={`${formId}-pos-shortcut-help${errors.pos_shortcut ? ` ${formId}-pos-shortcut-error` : ''}`} placeholder="1" />
+        <span id={`${formId}-pos-shortcut-help`} className="page__field-help">Used for fast POS entry such as 1*3: shortcut 1, quantity 3.</span>
+        {errors.pos_shortcut ? <span id={`${formId}-pos-shortcut-error`} className="page__field-error">{errors.pos_shortcut}</span> : null}
       </div>
       <div className="item-form__field">
         <Label htmlFor={`${formId}-units-backup`} required>Unit</Label>

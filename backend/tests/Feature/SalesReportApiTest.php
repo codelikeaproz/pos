@@ -70,6 +70,7 @@ class SalesReportApiTest extends TestCase
 
         $this->getJson('/api/reports/sales?period=today')->assertOk()
             ->assertJsonPath('summary.totalSales', '350.00')->assertJsonPath('summary.transactions', 3)
+            ->assertJsonPath('summary.productSales', '350.00')->assertJsonPath('summary.miscSales', '0.00')
             ->assertJsonPath('summary.cashSales', '150.00')->assertJsonPath('summary.creditSales', '200.00')
             ->assertJsonPath('summary.seniorDiscounts', '35.00');
         $this->getJson('/api/reports/sales?period=today&payment_method=cash')->assertOk()

@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('items', function (Blueprint $table) {
             $table->id();
             $table->string('item_code')->unique();
+            $table->unsignedInteger('pos_shortcut')->nullable()->unique();
             $table->string('name');
             $table->string('units_backup', 50);
             $table->string('unit', 20);

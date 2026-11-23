@@ -8,8 +8,7 @@
 
 ## Stable invariants
 
-- Current business status is `NON_VAT`; Tax Configuration stores the `12.00%` reference rate.
-- The reference rate is inactive while Non-VAT and no VAT is added to customer totals.
-- Normal non-discounted new Orders may persist `VAT Exempt Sales (X)` from the authoritative final total.
-- Senior-discounted VAT Exempt Sales treatment is unresolved. Display `Pending accounting rule`; never invent or infer the value.
-- VAT Registered operation, VAT charging or extraction, product tax classes, mixed classes, and VAT/BIR reporting remain deferred.
+- Current business status is permanently `NON_VAT`; there is no active Tax Configuration API or page.
+- The legacy `tax_settings` row and nullable Order snapshots are retained only for historical compatibility.
+- Every new Order persists `NON_VAT`, no VAT rate, and authoritative final Amount Due as `VAT Exempt Sales (X)`, including Senior-discounted Orders.
+- VAT Registered operation, charging/extraction, product tax classes, mixed classes, and VAT/BIR reporting are outside approved behavior.

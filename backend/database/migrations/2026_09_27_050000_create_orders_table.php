@@ -17,8 +17,15 @@ return new class extends Migration
             $table->foreignId('cashier_id')->constrained('users')->restrictOnDelete();
             $table->foreignId('customer_id')->nullable()->constrained()->restrictOnDelete();
             $table->string('payment_method', 32);
+            $table->string('transaction_type', 16)->default('SALE')->index();
+            $table->string('misc_reference_number', 100)->nullable();
+            $table->string('misc_payer_name')->nullable();
+            $table->string('misc_description', 500)->nullable();
+            $table->string('status', 32)->default('COMPLETED')->index();
             $table->unsignedInteger('customer_count')->nullable();
             $table->unsignedInteger('senior_count')->nullable();
+            $table->string('senior_name')->nullable();
+            $table->string('senior_id_number', 100)->nullable();
             $table->decimal('subtotal_amount', 12, 2);
             $table->decimal('discount_amount', 12, 2)->default(0);
             $table->string('tax_status_snapshot', 32)->nullable();
@@ -29,6 +36,9 @@ return new class extends Migration
             $table->decimal('change_amount', 12, 2)->nullable();
             $table->dateTime('remitted_at')->nullable()->index();
             $table->foreignId('remitted_by_id')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignId('voided_by_id')->nullable()->constrained('users')->restrictOnDelete();
+            $table->dateTime('voided_at')->nullable();
+            $table->string('void_reason', 500)->nullable();
             $table->timestamps();
         });
     }

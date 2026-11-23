@@ -12,9 +12,12 @@
 - Laravel is authoritative for checkout values; the renderer submits intent and cart inputs.
 - Active Price records are authoritative. Checkout rejects stale prices and locks Station stock before deduction.
 - Cash and Customer-linked Credit / Utang share one atomic transaction.
-- Senior Discount uses the accepted server-side formula and persisted snapshot values.
+- Senior Discount uses the accepted server-side formula with independent positive Customer/Senior counts, exactly one Senior identity per discounted Order, a Subtotal cap, and persisted snapshot values.
 - Orders and Order Items preserve historical values; checkout writes a negative SALE Inventory Movement with the stock deduction.
 - Any validation or write failure rolls back Order, items, stock, and movements together.
 - Cart quantities use at most two decimal places, and one checkout accepts at most 100 Item rows.
 - Credit checkout locks the active Customer, derives outstanding payments from persisted Credit Orders and immutable Credit Payments, and rejects totals above available credit.
 - Every successful Cash or Credit checkout atomically allocates an `OR#YYYYMMDD######` daily O.R Number while retaining the dash-free internal Order Number.
+- Checkout is permanently Non-VAT; active Tax Configuration no longer participates.
+- Admin/Cashier full and partial voids preserve the sale/O.R, require a reason, restore inventory through `VOID` movements, and follow the Phase 10.24 eligibility rules.
+- Optional Item shortcuts support `shortcut*quantity`; a bare shortcut adds quantity one. F8 adds required MISC audit details to the current cart. MISC then uses the same authoritative item, price, discount, Cash/Credit, stock, inventory-movement, O.R, and receipt checkout as a regular Order, with `transaction_type = MISC`.

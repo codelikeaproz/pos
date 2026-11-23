@@ -2,6 +2,17 @@
 
 **STATUS: COMPLETE — implementation and automated verification complete; manual Electron workflow verification remains.**
 
+## Phase summary
+
+- **Completed scope:** Added the Accounting role and dashboard, normalized Customer records, Customer Credit Limits, Credit checkout validation, immutable partial Credit payments, derived outstanding balances/status, and automatic daily O.R Numbers.
+- **Number formats:** Orders use `ORDYYYYMMDD######`, O.R Numbers use `OR#YYYYMMDD######`, and Credit Payments use `PAYYYYYMMDD######`.
+- **Access and integrity:** `users.role` remains the authorization boundary. Credit availability, payment totals, and status are server-derived; Customers and Orders are locked during balance-changing operations.
+- **Final UI behavior:** O.R Transactions shows one O.R Number column; Credit Monitoring shows Customer name, Age, balances, status, and payment-history actions; POS F4 shows Customer name, Available Credit, and Credit Limit without an ID.
+- **Verification:** Current repository baseline passes 192 Laravel tests / 1,600 assertions, frontend TypeScript checking, and the Electron production build.
+- **Remaining validation:** Manual Electron workflows and physical receipt output still require stakeholder testing.
+- **Deferred:** Payment reversal/void, collection-specific receipt policy, generic RBAC, payroll legacy Customer fields, and expanded accounting audit logging.
+- **Continuation:** No next numbered phase is approved. Continue only from a new stakeholder phase brief.
+
 ## Goal
 
 Add a hard Accounting role, normalized Customer credit data, partial settlement tracking, outstanding-balance monitoring, and automatic official receipt identifiers.
@@ -43,4 +54,4 @@ Payment reversal/void, collection-specific O.R integration, generic RBAC, payrol
 
 ## Test status
 
-Backend: 191 tests / 1,594 assertions passing. Pint, frontend TypeScript, Electron production build, clean migration/seed, and Graphify refresh pass. Manual Electron workflows and physical receipt output remain for stakeholder testing.
+Phase completion baseline: 191 tests / 1,594 assertions passed. Current repository baseline on 2026-11-16: 192 tests / 1,600 assertions pass, along with frontend TypeScript and the Electron production build. Manual Electron workflows and physical receipt output remain for stakeholder testing.

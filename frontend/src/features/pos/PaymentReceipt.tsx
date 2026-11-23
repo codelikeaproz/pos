@@ -10,7 +10,8 @@ export function PaymentReceipt({ order }: { order: CheckoutOrder }) {
     <article className="pos-receipt" aria-label={`Receipt ${order.orNumber}`}>
       <header className="pos-receipt__header">
         <h3>CMU HomeStay</h3>
-        <p>Sale Receipt</p>
+        <p>{order.transactionType === 'MISC' ? 'MISC Receipt' : 'Sale Receipt'}</p>
+        <strong>NON-VAT</strong>
       </header>
 
       <dl className="pos-receipt__metadata">
@@ -21,6 +22,11 @@ export function PaymentReceipt({ order }: { order: CheckoutOrder }) {
         <div><dt>Cashier</dt><dd>{order.cashier.name}</dd></div>
         <div><dt>Customer</dt><dd>{order.customer?.name ?? 'Walk-in'}</dd></div>
         <div><dt>Payment</dt><dd>{order.paymentMethod === 'credit' ? 'Credit / Utang' : 'Cash'}</dd></div>
+        {order.transactionType === 'MISC' ? <>
+          <div><dt>Reference</dt><dd>{order.miscReferenceNumber}</dd></div>
+          <div><dt>Organization / Payer</dt><dd>{order.miscPayerName}</dd></div>
+          <div><dt>Description</dt><dd>{order.miscDescription}</dd></div>
+        </> : null}
       </dl>
 
       <section className="pos-receipt__items" aria-label="Purchased items">
@@ -37,10 +43,12 @@ export function PaymentReceipt({ order }: { order: CheckoutOrder }) {
         {discounted ? <>
           <div><dt>Subtotal</dt><dd>{formatPrice(order.subtotalAmount)}</dd></div>
           <div><dt>Senior Discount</dt><dd>-{formatPrice(order.discountAmount)}</dd></div>
-          <div><dt>Customers / Seniors</dt><dd>{order.customerCount} / {order.seniorCount}</dd></div>
+          <div><dt>Senior</dt><dd>{order.seniorName}</dd></div>
+          <div><dt>Senior ID</dt><dd>{order.seniorIdNumber}</dd></div>
+          <div><dt>Customers</dt><dd>{order.customerCount}</dd></div>
         </> : null}
-        <div className="pos-receipt__grand-total"><dt>Total</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
-        <div><dt>VAT Exempt Sales (X)</dt><dd>{order.vatExemptSales === null ? order.taxStatusSnapshot ? 'Pending rule' : 'Unavailable' : formatPrice(order.vatExemptSales)}</dd></div>
+        <div className="pos-receipt__grand-total"><dt>{order.transactionType === 'MISC' ? 'Miscellaneous' : 'Total'}</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
+        <div><dt>NON-VAT Sales</dt><dd>{formatPrice(order.vatExemptSales ?? order.totalAmount)}</dd></div>
         <div><dt>Amount Due</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
         {order.paymentMethod === 'cash' ? <>
           <div><dt>Cash Received</dt><dd>{formatPrice(order.cashReceived ?? '0.00')}</dd></div>

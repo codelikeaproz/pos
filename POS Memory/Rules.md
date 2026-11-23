@@ -51,7 +51,7 @@
 - Paginate rows server-side at 10/20/50/100, newest first. Summary values always cover the full filtered dataset.
 - Credit / Utang totals are recorded Credit sales, not outstanding balances or settlements.
 - Reporting must not mutate Orders, inventory, movements, remittance, or Tax Settings. Preserve historical tax snapshots and the pending Senior Discount accounting rule.
-- Keep PDF/CSV export, charts, formal report printing, Accounting O.R Numbers, Credit settlement, generic inventory adjustment, and reconciliation reversal deferred.
+- Keep PDF/CSV export, charts, formal report printing, generic inventory adjustment, and reconciliation reversal deferred. Accounting O.R Numbers and Credit settlement are active under Phase 10.23A.
 
 ### Shared low-stock presentation
 
@@ -61,14 +61,13 @@
 
 ### Phase 10.21 — Non-VAT and tax snapshot rules
 
-- Treat University HomeStay as `NON_VAT`. Never add the configured VAT rate to Item prices, Subtotal, Senior Discount, Amount Due, Cash, Change, Credit, remittance, or Dashboard totals.
-- Keep one authoritative `tax_settings` record. Only Admin may read or update it; validate rate as 0–100 with at most two decimals, reject `VAT_REGISTERED`, and record `updated_by_id`.
-- Checkout must load and lock Tax Configuration server-side. Never trust tax status, rate, or exempt-sales values supplied by React or Electron.
-- Snapshot tax status and rate on every new Order. For a normal undiscounted Non-VAT Order, snapshot `vat_exempt_sales = total_amount`; Amount Due remains the same persisted `total_amount`.
+- Treat University HomeStay as permanently `NON_VAT`. No active Tax Configuration route or UI may change this business status.
+- Retain the legacy `tax_settings` row and nullable Order tax snapshot columns only for historical compatibility; they are not active checkout configuration.
+- New checkout writes `tax_status_snapshot = NON_VAT`, `vat_rate_snapshot = null`, and `vat_exempt_sales = total_amount`. Never add VAT to any price, discount, payment, remittance, report, or receipt value.
 - Leave legacy Order tax fields null. Do not backfill or fabricate unknown historical tax context.
-- For Senior Discount Orders, preserve the existing formula and final total and leave `vat_exempt_sales` null until the stakeholder confirms its accounting basis. Show a clear pending-rule fallback instead of inventing a value.
+- Senior-discounted Orders use the same final Amount Due as `vat_exempt_sales`; preserve the accepted discount formula.
 - Receipts, reprints, O.R details, and F6/F7 details must use persisted Order tax snapshots. Do not recalculate historical tax values from current settings.
-- Do not add product tax fields or controls. VAT charging, VAT-inclusive/exclusive calculations, zero-rated sales, mixed tax classes, VAT reports, and BIR VAT workflows remain deferred.
+- Do not add product tax fields or controls. VAT charging, registration, product tax classes, VAT reports, and BIR VAT workflows are outside the approved product behavior.
 
 ### Phase 10.20A — Dashboard and landing rules
 
@@ -111,7 +110,7 @@
 - Use explicit OS printer confirmation. Do not hard-code silent printing, add print-state columns, or install native/raw dependencies without physical evidence.
 - Keep the physical profile centralized: 67 mm print canvas, 32 columns, regular 10 pt Courier New, 1.25 line height, a 2 mm top margin, zero side/bottom margins, and no padding. Use `PHP` until hardware proves the peso glyph; record the selected driver, printer capabilities, paper, feed, alignment, wrapping, and long-receipt results.
 - Use the printer driver's selected default paper form; Electron custom page heights proved ineffective with the LX-310 driver.
-- Cash Drawer integration and Accounting Office O.R Number generation remain deferred.
+- Cash Drawer integration remains deferred. Accounting O.R Number generation is active under Phase 10.23A.
 
 ### API-only backend
 
@@ -134,7 +133,7 @@ At desktop widths, keep the POS masthead and action footer visible within the ap
 - Use the shared Badge tones for Product and Price Active/Inactive and Sale Remittance Remitted/Not Remitted states. Inactive Price history records use a subtle red full-row background. Admin and POS inventory tables use soft yellow for Low Stock and subtle red for Out of Stock while retaining explicit text. Sale Remittance uses a subtle green row for Remitted records and keeps the normal row background for Not Remitted records.
 - Stock status uses the Product threshold: a balance at or below zero is Out of Stock, a positive balance at or below the Item reorder point is Low Stock, and a balance above it is normal.
 - Low Stock remains sellable. Only Out of Stock disables the POS Add action. These labels do not change inventory calculations or checkout validation.
-- Do not infer Paid or Unpaid Credit states, and do not add semantic status colors to Delivery or Spoilage without a confirmed business rule.
+- Derive Credit status only from persisted immutable payments: UNPAID at zero paid, PARTIALLY_PAID below the Order total, and PAID when fully settled. Do not add semantic status colors to Delivery or Spoilage without a confirmed business rule.
 - In POS F7 Station Transactions, a remitted record uses a subtle green full-row background and a green Date Remitted badge. The existing Not Remitted value uses an amber badge on the normal row background.
 - Sale Remittance status sorting must run before pagination: ascending places Not Remitted first, descending places Remitted first, and no status sort preserves newest-first ordering.
 - Administration list page sizes are 10, 20, 50, or 100, with 10 as the UI default. A size change returns to page 1 while preserving filters and sorting. Clear page-scoped selections when their source page changes.
@@ -150,19 +149,21 @@ Print Receipt may call the standard browser print dialog with receipt-only print
 
 ### Phase 10.19.1 Senior Citizen discount rules
 
-Use the exact Order-level formula `Senior Discount = (Order Subtotal / Number of Customers) × 20% × Number of Senior Citizens`. Require positive whole-number counts and reject Senior count above Customer count. Calculate authoritatively during Laravel checkout using integer cents, with one half-up rounding to the nearest cent on the final discount.
+Use the exact Order-level formula `Senior Discount = (Order Subtotal / Number of Customers) × 20% × Number of Senior Citizens`. Require positive whole-number counts, but do not constrain Senior count by Customer count. Cap the final discount at the Order Subtotal so Amount Due cannot become negative. Calculate authoritatively during Laravel checkout using integer cents, with one half-up rounding to the nearest cent on the final discount.
 
 Accept only Customer and Senior counts from the client. Never trust submitted subtotal, discount, or final-total values. Preserve authoritative subtotal, discount, final total, and counts on the Order. Keep Order Item snapshots, Station stock deductions, and SALE movement quantities unchanged by monetary discounting.
 
 Keep shortcuts fixed: Ctrl+D = Apply Senior Citizen Discount, F6 = O.R Transactions, F7 = Current Station Transactions, F9 = Quantity, F10 = New Order, and F12 = Station Inventory.
 
-### Phase 10.19 O.R Transaction rules
+### O.R Transaction rules (Phase 10.19, superseded by Phase 10.23A numbering)
 
-Treat O.R Transactions as read-only completed Order history. Display `orders.order_number` as Order Number and reserve O.R Number for the future Accounting Office integration. Until that contract exists, display O.R Number as unavailable and do not introduce O.R or receipt tables, generate a local O.R identifier, or add create, edit, delete, settlement, remittance, or inventory actions.
+Treat O.R Transactions as read-only completed Order history. Display `orders.order_number` as the internal Order Number and persisted `orders.or_number` as the customer-facing O.R Number. Every successful Cash or Credit checkout allocates the O.R Number atomically through `official_receipt_sequences`; history must not create, edit, or delete it. Collection-payment-specific receipts remain deferred.
 
-The standalone O.R Transactions page is Admin-only. POS F6 is available to authenticated POS users and must scope both list and detail requests to the authenticated User's assigned Station. Include both Cash and Credit / Utang Orders. Use Manila calendar boundaries for From/To filters and paginate 10 records per page.
+The standalone O.R Transactions page is Admin-only. POS F6 is available to authenticated POS users. For a Cashier, both F6 O.R Transactions and F7 Current Station Transactions must scope list, detail, and void operations to that Cashier's own Orders at the assigned Station. An Admin operating POS may review all Cashiers at the current Station. Include both Cash and Credit / Utang Orders. Use Manila calendar boundaries for From/To filters and paginate 10 records per page.
 
-Keep shortcut meanings fixed: F6 = O.R Transactions, F7 = Current Station Transactions, and F12 = Station Inventory. Opening or closing F6 must preserve the cart, Customer, payment method, Cash Received, quantities, and all unfinished Order state. Receipt printing remains deferred.
+Keep O.R Transaction details read-only. Render full and partial Void controls only from F7 Current Station Transaction details.
+
+Keep shortcut meanings fixed: F6 = O.R Transactions, F7 = Current Station Transactions, and F12 = Station Inventory. Opening or closing F6 must preserve the cart, Customer, payment method, Cash Received, quantities, and all unfinished Order state. Receipt printing follows the current Printing rules and hardware validation status.
 
 ### Phase 10.18.1 product and inventory boundary rules
 
@@ -953,11 +954,11 @@ Permanent checkout must re-fetch authoritative Item prices and Station quantitie
 - Create the Order, create immutable Order Item snapshots, and deduct Station stock in one `DB::transaction()` operation.
 - A failed checkout must roll back the Order, Order Items, and every stock change. The frontend must preserve its cart for correction or retry.
 - Checkout modifies `station_items.quantity`, never `items.quantity`.
-- Completed Orders cannot be edited or deleted until explicit void/refund and stock-reversal rules are approved.
+- Completed Orders cannot be edited or deleted. Phase 10.24 voids preserve the Order/O.R and append explicit reversal records.
 
 ### Transaction History rules
 
-- Completed Orders and Order Items are immutable, and Transaction History is read-only.
+- Completed Orders and Order Item sale snapshots are immutable. Authorized void actions append audit/reversal data without rewriting or deleting the sale.
 - Order creation occurs only through `POST /api/pos/checkout`; never add generic Order create/update/delete routes.
 - Admins may read all Orders; End Users may read only Orders belonging to their assigned Station.
 - End User scope is derived server-side and cannot be overridden by a Station query parameter or guessed Order ID.
@@ -1109,3 +1110,30 @@ The goal is to create a reliable system that matches the actual business workflo
 - Credit payment amounts are positive two-decimal values and cannot exceed current outstanding. Payments are immutable; status is derived as UNPAID, PARTIALLY_PAID, or PAID.
 - A Credit payment has no inventory, tax, Price, or Sales Report revenue effect.
 - Every new successful Cash or Credit sale receives a unique O.R Number in `OR#YYYYMMDD######` form. The six-digit sequence resets each Manila day. Order numbers stay dash-free.
+
+# Phase 10.24 Rules
+
+- Exactly one Senior identity (`senior_name`, `senior_id_number`) is required when the Senior Discount is used, regardless of the entered `senior_count`. Customer and Senior counts are independent positive whole numbers; the Senior count drives the accepted formula and may exceed the Customer count. The POS uses two steps: the count/preview modal first, followed by one Senior Name/ID form before applying.
+- Admin and Cashier may directly full-void or partial-item-void a sale with a required reason. Never delete or renumber the original Order, Order Items, or O.R.
+- A void transaction locks the Order, affected rows, and Station stock; restores the exact two-decimal quantity; and creates an explicit positive `VOID` Inventory Movement. Repeated or excessive void quantities are rejected.
+- Any Credit payment or Cash remittance blocks voiding. Partial void of a Senior-discounted Order is blocked because discount reallocation is not approved; full void remains allowed.
+- Refund payout, void reversal, MISC void, and Credit-payment reversal remain deferred.
+- `items.pos_shortcut` is an optional unique positive integer. Product Management may maintain it, and POS `shortcut*quantity` plus Alt+Z use only active, priced Items assigned to the signed-in Station. `1*3` means shortcut 1 with quantity 3; entering `1` alone means shortcut 1 with quantity 1. POS search is keyboard-first: Enter executes a valid shortcut command, exact Item Code, or sole matching result; the results table has no Add icon column.
+- The original standalone MISC collection rule is superseded by Phase 10.25. MISC now follows the shared Order checkout path.
+
+# Phase 10.25 Rules
+
+- User-facing language is MISC Payment, MISC Order, or MISC. F8 opens the MISC audit-details form and must preserve the current item cart. A MISC checkout requires Reference Number, Organization/Payer, and Description; its amount is calculated from the cart rather than manually entered.
+- MISC uses the normal authoritative Order path: Item snapshots, current prices, two-decimal quantities, optional Senior discount, Cash or Credit / Utang, assigned Station, stock deduction, Inventory Movements, daily O.R Number, and receipt preview/printing. The receipt title is MISC Receipt and its grand-total label is Miscellaneous.
+- Selected partial Item voids must be submitted atomically: validate every selected Order Item and quantity before creating any void audit row, stock restoration, or `VOID` movement. Use one required reason for the batch.
+- Store MISC as `orders.transaction_type = MISC` with audit details on the same Order. Do not restore a second `misc_collections` transaction table or a separate Admin/Accounting creation path. The MISC page is read-only history.
+- Cash MISC Orders appear in Sale Remittance and must be visibly labeled MISC. Credit MISC Orders require a Customer and contribute to Credit Monitoring, available Credit, and payment history. MISC is excluded from Dashboard Product Sales and Cashier Report rows/totals, but must appear as a separate MISC category in Sales Report/export and contribute to its Total Sales.
+- F11 opens the Cashier Report for the current POS Station. Cashiers may see all actors with activity at their assigned Station but cannot change Station. Admin/Accounting may select any Station from the full report page. `users.role` remains the authorization boundary.
+- Report periods use Manila Today by default plus Yesterday, This Week, This Month, and inclusive Custom Range. Include inactive or transferred Users when their persisted Orders match the Station and period.
+- Render one Product table per cashier with Item Code, Item Name, net Qty with Unit, historical Price, and net Amount. Group only matching Item snapshots with the same Unit and Unit Price. Cash and Credit / Utang Product Orders both contribute.
+- Subtract full and partial void quantities/amounts. The cashier Total is actual net Product Sales after voids and Order-level discounts; do not allocate Senior discounts across Item rows, so the Total may be lower than the visible Item Amount sum.
+- Exclude MISC, KPI summaries, payment-method breakdowns, Order lists, and detail modals from Cashier Report. MISC remains available through its read-only MISC Order history. MISC void/reversal/refund, Cashier Report export, and formal report printing remain deferred.
+- Render every cashier with matching Product activity for the selected Station and period in one continuous Cashier Report; do not paginate cashier sections. A Cashier may see all matching cashiers at the assigned Station, while F6/F7 transaction history remains restricted to that Cashier's own Orders.
+- Keep F6/F7 transaction tables at their established text size in the dedicated wide modal. Prevent cell wrapping; truncate exceptional long values with an ellipsis instead of adding horizontal scrolling.
+- Keep O.R details read-only. Expose full and checklist-based Item void controls only in F7. After a successful void, refresh the POS Available Items list in place without restarting Electron, clearing the cart, or resetting the active search/page.
+- Present Senior Discount Initial Price and Discount as large aligned label/value rows and emphasize Final Total as the primary amount. This visual hierarchy must not change the authoritative discount formula or two-step identity flow.

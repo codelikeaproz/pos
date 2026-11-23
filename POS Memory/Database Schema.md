@@ -1,5 +1,9 @@
 # Database Schema — legacy field notes
 
+> Phase 10.25 clean development schema (2026-11-17): MISC is stored on the existing `orders` table through `transaction_type` and three nullable audit fields. The old `misc_collections` table is removed. A clean migration creates one transaction source only; no forward alter migration is added.
+
+> Phase 10.24 clean development schema (2026-11-16): `items.pos_shortcut` is nullable/unique. `orders` directly owns `customer_count`, `senior_count`, one nullable Senior identity (`senior_name`, `senior_id_number`), status, and full-void audit columns. No separate Senior identity table is needed. `order_item_voids` stores immutable quantity/amount/reason/actor/time rows linked to the Order and Order Item. Phase 10.25 supersedes the original standalone MISC schema. The owning create migrations contain current definitions; no Phase 10.24/10.25 alter migration remains.
+
 > Phase 10.23H.5 schema (2026-10-26): active inventory quantity columns use `DECIMAL(12,2)` and runtime validation rejects a third fractional digit. `items.reorder_point` is defined directly in the original Items creation migration as `DECIMAL(12,2) NOT NULL DEFAULT 10.00`; the temporary forward-drop migration was removed before commit and the development database was rebuilt from the clean migration history. Historical User foreign keys remain restrictive and User deletion checks them before attempting a delete.
 
 > Phase 10.23UI schema (2026-10-22): the original `users` creation migration defines required `sex VARCHAR(16)`. User Management validates the current values `male` and `female`; the field chooses local profile artwork and has no authorization meaning. The development database was rebuilt and seeded from the clean migration set.
@@ -8,7 +12,7 @@
 
 > Phase 10.22B schema (2026-10-21): `monthly_end_reports` stores `station_id`, `created_by_id`, month, year, Draft/Finalized status, nullable finalizer and finalization time, timestamps, and a unique Station/month/year key. `monthly_end_report_items` belongs to a report and stores `item_id`, Item code/name/unit snapshots, `system_count DECIMAL(12,2)`, nullable `physical_count DECIMAL(12,2)`, timestamps, and a unique report/Item key. Header actors and Station use restrictive foreign keys; report items cascade only when their parent report is removed. These tables are historical count records and do not replace or update `station_items` or `inventory_movements`.
 
-> Phase 10.21 schema (2026-10-21): `tax_settings` is a singleton configuration table with `tax_status`, decimal `vat_rate`, nullable `updated_by_id -> users.id`, and timestamps. It defaults to `NON_VAT` and `12.00`. The original Orders creation migration defines nullable `tax_status_snapshot`, `vat_rate_snapshot`, and `vat_exempt_sales`; imported or legacy rows may remain null because historical tax context must not be fabricated. New discounted Orders also leave `vat_exempt_sales` null pending the stakeholder accounting rule. The clean development database is rebuilt from these migrations.
+> Historical Phase 10.21 schema (superseded by Phase 10.24): `tax_settings` and nullable Order tax snapshots remain for compatibility. They are no longer active configuration; new Orders store `NON_VAT`, a null VAT rate, and final Amount Due as VAT Exempt Sales.
 
 > Current scope decision (2026-10-09): the active schema no longer includes `consignees` or `users.consignee_id`. Consignee and Consignment Account functionality was removed after business reconciliation found no current use. The matching sections below are legacy evidence only. User and Customer records remain separate and active.
 
@@ -317,3 +321,13 @@ consign_id ->int
 - `orders.or_number`: nullable unique for legacy compatibility; mandatory through checkout for every new sale. `orders.order_number` remains unique and dash-free.
 - `credit_payments`: unique `payment_number`, Order FK, two-decimal amount, `paid_at`, optional description, recording User FK, timestamps. No duplicated Customer FK.
 - `official_receipt_sequences`: Manila `sequence_date` primary key and locked `last_number` counter. It exists only to safely allocate one daily O.R sequence during concurrent checkout; it does not store Orders, deliveries, spoilage, or payments.
+
+# Phase 10.24 Schema
+
+- `items.pos_shortcut`: nullable unique unsigned integer maintained in Product Management.
+- `orders`: adds `status`, nullable `senior_name`, `senior_id_number`, `voided_by_id`, `voided_at`, and `void_reason`.
+- `order_item_voids`: Order/Order Item FKs, two-decimal quantity and amount, reason, voiding User, void timestamp, and timestamps.
+- `orders.transaction_type`: `SALE` by default or `MISC`; indexed for report separation.
+- `orders.misc_reference_number`, `misc_payer_name`, `misc_description`: nullable for regular Sales and required by checkout when `transaction_type = MISC`. The external reference is searchable and is not unique.
+- MISC uses the existing Order Station, Cashier, Customer, payment, discount, amount, O.R, Item snapshot, and timestamp columns. There is no `misc_collections` table.
+- Existing `tax_settings` and Order tax snapshots remain for history. New checkout is fixed Non-VAT and does not persist an active VAT rate.

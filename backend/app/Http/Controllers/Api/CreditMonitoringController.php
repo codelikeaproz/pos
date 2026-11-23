@@ -22,6 +22,7 @@ class CreditMonitoringController extends Controller
             'status' => ['nullable', 'in:unpaid,partially_paid,paid'],
         ]);
         $search = trim($validated['search'] ?? '');
+        $effective = Order::effectiveAmountSql();
         $orders = Order::query()->where('payment_method', 'credit')
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('or_number', 'like', "%{$search}%")
@@ -35,19 +36,21 @@ class CreditMonitoringController extends Controller
             ->when(isset($validated['to_date']), fn ($query) => $query->where('ordered_at', '<',
                 CarbonImmutable::parse($validated['to_date'], 'Asia/Manila')->addDay()->startOfDay()->utc()->toDateTimeString()))
             ->withSum('creditPayments', 'amount')
+            ->withSum('itemVoids', 'amount')
             ->when(isset($validated['status']), function ($query) use ($validated) {
                 $paid = '(SELECT COALESCE(SUM(amount), 0) FROM credit_payments WHERE credit_payments.order_id = orders.id)';
                 $query->whereRaw(match ($validated['status']) {
-                    'paid' => "{$paid} >= orders.total_amount",
-                    'partially_paid' => "{$paid} > 0 AND {$paid} < orders.total_amount",
-                    default => "{$paid} = 0",
+                    'paid' => "orders.status != 'VOIDED' AND {$paid} >= {$effective}",
+                    'partially_paid' => "orders.status != 'VOIDED' AND {$paid} > 0 AND {$paid} < {$effective}",
+                    default => "orders.status != 'VOIDED' AND {$paid} = 0",
                 });
             });
 
         // Stream all filtered DECIMAL amounts and add integer cents, independent of pagination.
         $totalCents = 0;
         foreach ((clone $orders)->cursor() as $order) {
-            $totalCents += $this->cents($order->total_amount) - min($this->cents($order->credit_payments_sum_amount ?? '0.00'), $this->cents($order->total_amount));
+            $effectiveCents = $this->cents($order->netAmount());
+            $totalCents += $effectiveCents - min($this->cents($order->credit_payments_sum_amount ?? '0.00'), $effectiveCents);
         }
         $totalAmount = intdiv($totalCents, 100).'.'.str_pad((string) ($totalCents % 100), 2, '0', STR_PAD_LEFT);
         $page = $orders->with(['customer', 'station', 'cashier'])
@@ -63,7 +66,7 @@ class CreditMonitoringController extends Controller
     public function show(Request $request, Order $order): JsonResponse
     {
         abort_unless($order->payment_method === 'credit', 404);
-        $order->load(['customer', 'station', 'cashier', 'creditPayments.recordedBy'])->loadSum('creditPayments', 'amount');
+        $order->load(['customer', 'station', 'cashier', 'creditPayments.recordedBy'])->loadSum('creditPayments', 'amount')->loadSum('itemVoids', 'amount');
 
         return response()->json(['order' => (new CreditMonitoringResource($order))->resolve($request)]);
     }

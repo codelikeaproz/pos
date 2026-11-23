@@ -6,16 +6,20 @@ Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD
 
 ## Tax
 
-- Senior Discount VAT Exempt Sales accounting decision
-- VAT Registered operation, charging, and extraction
-- Product tax classifications and mixed tax classes
-- VAT and BIR reporting
+- VAT Registered operation, charging/extraction, product tax classifications, and VAT/BIR reporting are not active product scope. Reintroduction requires a new confirmed stakeholder requirement.
 
 ## Accounting
 
-- Real O.R Number generation and storage
-- Accounting Office integration
-- Credit settlement and outstanding balances
+- Credit payment void/reversal and collection-specific receipt policy
+- Accounting audit logging beyond the existing immutable payment history
+- MISC Order void/reversal and refund handling
+
+## POS transaction controls
+
+- Cash refund payout/disbursement after a sale void
+- Void reversal/unvoid
+- Partial void discount reallocation for Senior-discounted Orders
+- Credit-payment reversal remains required before a paid Credit Order can ever be voided
 
 ## Inventory
 
@@ -26,6 +30,7 @@ Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD
 
 ## Reporting
 
+- Cashier Report Excel/PDF/CSV export and formal printing
 - PDF and CSV export
 - Formal report printing
 - Advanced charts and comparative analytics
@@ -40,8 +45,6 @@ Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD
 - Removed Consignee and Consignment Account workflows require new stakeholder analysis before reintroduction.
 - Any Privilege-to-permission/RBAC redesign requires stakeholder consultation. Self-service name, email, sex, and confirmed password updates are implemented in My Profile.
 - Broader audit logging and configurable operational KPI thresholds remain deferred. Account deactivation/reactivation is implemented and replaces User deletion.
-# Phase 10.23A Deferred
+## Customer extensions
 
-- Credit payment void/reversal and collection-specific official receipts.
-- Generic/full RBAC, Accounting business Privilege authority, and audit-log subsystem.
-- Legacy Customer payroll/app/funding/employment codes, sequence, and co-maker.
+- Legacy Customer payroll/app/funding/employment codes, sequence, and co-maker

@@ -12,9 +12,10 @@ class CreditMonitoringResource extends JsonResource
     {
         $orderDay = CarbonImmutable::instance($this->ordered_at)->setTimezone('Asia/Manila')->startOfDay();
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
-        $totalPaid = min((float) ($this->credit_payments_sum_amount ?? $this->creditPayments->sum('amount')), (float) $this->total_amount);
-        $outstanding = max((float) $this->total_amount - $totalPaid, 0);
-        $status = $totalPaid <= 0 ? 'UNPAID' : ($outstanding > 0 ? 'PARTIALLY_PAID' : 'PAID');
+        $effectiveTotal = (float) $this->netAmount();
+        $totalPaid = min((float) ($this->credit_payments_sum_amount ?? $this->creditPayments->sum('amount')), $effectiveTotal);
+        $outstanding = max($effectiveTotal - $totalPaid, 0);
+        $status = $this->status === 'VOIDED' ? 'VOIDED' : ($totalPaid <= 0 ? 'UNPAID' : ($outstanding > 0 ? 'PARTIALLY_PAID' : 'PAID'));
 
         return [
             'id' => $this->id,
@@ -23,9 +24,12 @@ class CreditMonitoringResource extends JsonResource
             'orderedAt' => $this->ordered_at->toIso8601String(),
             'customer' => $this->customer ? ['id' => $this->customer->id, 'name' => $this->customer->display_name, 'employeeNumber' => $this->customer->employee_number] : null,
             'paymentMethod' => $this->payment_method,
+            'transactionType' => $this->transaction_type,
             'station' => ['id' => $this->station->id, 'name' => $this->station->name],
             'cashier' => ['id' => $this->cashier->id, 'name' => $this->cashier->name],
             'totalAmount' => $this->total_amount,
+            'voidAmount' => $this->voidAmount(),
+            'netAmount' => $this->netAmount(),
             'totalPaid' => number_format($totalPaid, 2, '.', ''),
             'outstandingBalance' => number_format($outstanding, 2, '.', ''),
             'status' => $status,

@@ -11,8 +11,8 @@ use App\Models\Item;
 use App\Models\Order;
 use App\Models\Price;
 use App\Models\StationItem;
-use App\Models\TaxSetting;
 use App\Models\User;
+use App\Services\OfficialReceiptNumberService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -21,14 +21,14 @@ use Illuminate\Validation\ValidationException;
 
 class PosCheckoutController extends Controller
 {
-    public function store(CheckoutOrderRequest $request): JsonResponse
+    public function store(CheckoutOrderRequest $request, OfficialReceiptNumberService $receiptNumbers): JsonResponse
     {
         $user = $request->user()->loadMissing('station');
         if (! $user->station_id || ! $user->station) {
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
 
-        $order = $this->checkout($user, $request->validated('items'), $request->validated('paymentMethod'), $request->validated('cashReceived'), $request->validated('customerId'), $request->validated('customerCount'), $request->validated('seniorCount'));
+        $order = $this->checkout($user, $request->validated('items'), $request->validated('paymentMethod'), $request->validated('transactionType', 'SALE'), $request->validated('miscReferenceNumber'), $request->validated('miscPayerName'), $request->validated('miscDescription'), $request->validated('cashReceived'), $request->validated('customerId'), $request->validated('customerCount'), $request->validated('seniorCount'), $request->validated('seniorName'), $request->validated('seniorIdNumber'), $receiptNumbers);
 
         return response()->json([
             'message' => $request->validated('paymentMethod') === 'cash' ? 'Payment completed successfully.' : 'Credit order completed successfully.',
@@ -37,10 +37,9 @@ class PosCheckoutController extends Controller
     }
 
     /** @param array<int, array{itemId: int, quantity: string, expectedUnitPrice: string}> $requestedItems */
-    private function checkout(User $cashier, array $requestedItems, string $paymentMethod, ?string $cashReceived, ?int $customerId, ?int $customerCount, ?int $seniorCount): Order
+    private function checkout(User $cashier, array $requestedItems, string $paymentMethod, string $transactionType, ?string $miscReferenceNumber, ?string $miscPayerName, ?string $miscDescription, ?string $cashReceived, ?int $customerId, ?int $customerCount, ?int $seniorCount, ?string $seniorName, ?string $seniorIdNumber, OfficialReceiptNumberService $receiptNumbers): Order
     {
-        return DB::transaction(function () use ($cashier, $requestedItems, $paymentMethod, $cashReceived, $customerId, $customerCount, $seniorCount) {
-            $taxSetting = TaxSetting::query()->lockForUpdate()->findOrFail(1);
+        return DB::transaction(function () use ($cashier, $requestedItems, $paymentMethod, $transactionType, $miscReferenceNumber, $miscPayerName, $miscDescription, $cashReceived, $customerId, $customerCount, $seniorCount, $seniorName, $seniorIdNumber, $receiptNumbers) {
             $customer = $customerId ? Customer::query()->lockForUpdate()->find($customerId) : null;
             if ($paymentMethod === 'credit' && ! $customer) {
                 throw ValidationException::withMessages(['customerId' => ['Select a valid Customer for Credit / Utang.']]);
@@ -121,12 +120,14 @@ class PosCheckoutController extends Controller
             $discountCents = 0;
             if ($customerCount !== null && $seniorCount !== null) {
                 $denominator = $customerCount * 5;
-                $discountCents = intdiv(($subtotalCents * $seniorCount) + intdiv($denominator, 2), $denominator);
+                $discountCents = min(intdiv(($subtotalCents * $seniorCount) + intdiv($denominator, 2), $denominator), $subtotalCents);
             }
             $finalTotalCents = $subtotalCents - $discountCents;
 
             if ($paymentMethod === 'credit') {
-                $creditSales = $this->parseFixed((string) $customer->orders()->where('payment_method', 'credit')->sum('total_amount'), 2);
+                $voids = '(SELECT COALESCE(SUM(amount), 0) FROM order_item_voids WHERE order_item_voids.order_id = orders.id)';
+                $creditSales = $this->parseFixed((string) $customer->orders()->where('payment_method', 'credit')
+                    ->selectRaw("COALESCE(SUM(CASE WHEN status = 'VOIDED' THEN 0 ELSE total_amount - {$voids} END), 0) AS amount")->value('amount'), 2);
                 $payments = $this->parseFixed((string) $customer->creditPayments()->sum('amount'), 2);
                 $available = max($this->parseFixed($customer->credit_limit, 2) - max($creditSales - $payments, 0), 0);
                 if ($finalTotalCents > $available) {
@@ -146,25 +147,26 @@ class PosCheckoutController extends Controller
                 'cashier_id' => $cashier->id,
                 'customer_id' => $customer?->id,
                 'payment_method' => $paymentMethod,
+                'transaction_type' => $transactionType,
+                'misc_reference_number' => $transactionType === 'MISC' ? trim((string) $miscReferenceNumber) : null,
+                'misc_payer_name' => $transactionType === 'MISC' ? trim((string) $miscPayerName) : null,
+                'misc_description' => $transactionType === 'MISC' ? trim((string) $miscDescription) : null,
+                'status' => 'COMPLETED',
                 'customer_count' => $customerCount,
                 'senior_count' => $seniorCount,
+                'senior_name' => $seniorName,
+                'senior_id_number' => $seniorIdNumber,
                 'subtotal_amount' => $this->formatFixed($subtotalCents, 2),
                 'discount_amount' => $this->formatFixed($discountCents, 2),
-                'tax_status_snapshot' => $taxSetting->tax_status->value,
-                'vat_rate_snapshot' => $taxSetting->vat_rate,
-                // The discounted-sale exempt basis awaits stakeholder confirmation.
-                'vat_exempt_sales' => $discountCents === 0 ? $this->formatFixed($finalTotalCents, 2) : null,
+                'tax_status_snapshot' => 'NON_VAT',
+                'vat_rate_snapshot' => null,
+                'vat_exempt_sales' => $this->formatFixed($finalTotalCents, 2),
                 'total_amount' => $this->formatFixed($finalTotalCents, 2),
                 'cash_received' => $cashCents === null ? null : $this->formatFixed($cashCents, 2),
                 'change_amount' => $cashCents === null ? null : $this->formatFixed($cashCents - $finalTotalCents, 2),
             ]);
             $order->forceFill(['order_number' => 'ORD'.$order->ordered_at->setTimezone('Asia/Manila')->format('Ymd').str_pad((string) $order->id, 6, '0', STR_PAD_LEFT)])->save();
-            $sequenceDate = $order->ordered_at->setTimezone('Asia/Manila')->toDateString();
-            DB::table('official_receipt_sequences')->insertOrIgnore(['sequence_date' => $sequenceDate, 'last_number' => 0]);
-            $sequence = DB::table('official_receipt_sequences')->where('sequence_date', $sequenceDate)->lockForUpdate()->first();
-            $next = $sequence->last_number + 1;
-            DB::table('official_receipt_sequences')->where('sequence_date', $sequenceDate)->update(['last_number' => $next]);
-            $order->forceFill(['or_number' => 'OR#'.str_replace('-', '', $sequenceDate).str_pad((string) $next, 6, '0', STR_PAD_LEFT)])->save();
+            $order->forceFill(['or_number' => $receiptNumbers->next($order->ordered_at)])->save();
 
             foreach ($lines as $line) {
                 $stationItem = $line['stationItem'];

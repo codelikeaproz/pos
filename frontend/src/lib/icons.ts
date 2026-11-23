@@ -62,6 +62,7 @@ export const AppIcons = {
   itemDelivery: PackagePlus,
   orders: ShoppingCart,
   transactions: ClipboardList,
+  cashierReport: FileSpreadsheet,
   search: Search,
   add: Plus,
   edit: Pencil,

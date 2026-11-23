@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
+use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,7 @@ class CustomerController extends Controller
         $validated = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
         $search = trim($validated['search'] ?? '');
         $customers = Customer::query()
+            ->select('customers.*')
             ->when($request->user()->role === UserRole::EndUser, fn ($query) => $query->where('is_active', true))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('employee_number', 'like', "%{$search}%")
@@ -24,7 +26,10 @@ class CustomerController extends Controller
                 ->orWhere('middle_name', 'like', "%{$search}%")
                 ->orWhere('last_name', 'like', "%{$search}%")
                 ->orWhere('address', 'like', "%{$search}%")))
-            ->withSum(['orders as credit_orders_sum_total_amount' => fn ($query) => $query->where('payment_method', 'credit')], 'total_amount')
+            ->selectSub(function ($query) {
+                $query->from('orders')->selectRaw('COALESCE(SUM('.Order::effectiveAmountSql().'), 0)')
+                    ->whereColumn('orders.customer_id', 'customers.id')->where('payment_method', 'credit');
+            }, 'credit_orders_sum_total_amount')
             ->withSum('creditPayments', 'amount')
             ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate($this->pageSize($request))->withQueryString();
 
@@ -54,6 +59,9 @@ class CustomerController extends Controller
 
     private function withBalances(Customer $customer): Customer
     {
-        return $customer->loadSum(['orders as credit_orders_sum_total_amount' => fn ($query) => $query->where('payment_method', 'credit')], 'total_amount')->loadSum('creditPayments', 'amount');
+        return Customer::query()->select('customers.*')->whereKey($customer->id)->selectSub(function ($query) {
+            $query->from('orders')->selectRaw('COALESCE(SUM('.Order::effectiveAmountSql().'), 0)')
+                ->whereColumn('orders.customer_id', 'customers.id')->where('payment_method', 'credit');
+        }, 'credit_orders_sum_total_amount')->withSum('creditPayments', 'amount')->firstOrFail();
     }
 }

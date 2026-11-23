@@ -15,6 +15,7 @@ class ItemResource extends JsonResource
         return [
             'id' => $this->id,
             'item_code' => $this->item_code,
+            'pos_shortcut' => $this->pos_shortcut,
             'name' => $this->name,
             'units_backup' => $this->units_backup,
             'unit' => $this->unit,

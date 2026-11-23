@@ -23,6 +23,7 @@ class ItemController extends Controller
                 $query->where(function ($searchQuery) use ($searchTerm) {
                     $searchQuery
                         ->where('item_code', 'like', "%{$searchTerm}%")
+                        ->orWhere('pos_shortcut', $searchTerm)
                         ->orWhere('name', 'like', "%{$searchTerm}%")
                         ->orWhere('units_backup', 'like', "%{$searchTerm}%");
                 });

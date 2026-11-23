@@ -1,10 +1,18 @@
 export type OrderParty = { id: number; name: string }
-export type OrderHistoryRow = { id: number; orderNumber: string; orNumber: string | null; orderedAt: string; station: OrderParty; cashier: OrderParty; customer: OrderParty | null; paymentMethod: string; discountAmount: string; totalAmount: string; remittedAt: string | null }
+export type OrderStatus = 'COMPLETED' | 'PARTIALLY_VOIDED' | 'VOIDED'
+export type OrderHistoryRow = { id: number; transactionType: 'SALE' | 'MISC'; orderNumber: string | null; orNumber: string | null; orderedAt: string; station: OrderParty; cashier: OrderParty; customer: OrderParty | null; paymentMethod: string; miscReferenceNumber: string | null; miscPayerName: string | null; miscDescription: string | null; status: OrderStatus; discountAmount: string; totalAmount: string; voidAmount: string; netAmount: string; remittedAt: string | null }
 export type OrderHistoryList = { orders: OrderHistoryRow[]; currentPage: number; lastPage: number; total: number }
 export type OrderDetail = OrderHistoryRow & {
+  transactionType: 'SALE' | 'MISC'
+  miscReferenceNumber: string | null
+  miscPayerName: string | null
+  miscDescription: string | null
   customer: OrderParty | null
   customerCount: number | null
   seniorCount: number | null
+  seniorName: string | null
+  seniorIdNumber: string | null
+  status: OrderStatus
   subtotalAmount: string
   discountAmount: string
   taxStatusSnapshot: 'NON_VAT' | 'VAT_REGISTERED' | null
@@ -12,5 +20,10 @@ export type OrderDetail = OrderHistoryRow & {
   vatExemptSales: string | null
   cashReceived: string | null
   changeAmount: string | null
-  items: Array<{ itemId: number; itemCode: string; itemName: string; unit: string; quantity: string; unitPrice: string; subtotal: string }>
+  voidedAt: string | null
+  voidedBy: OrderParty | null
+  voidReason: string | null
+  voidAmount: string
+  netAmount: string
+  items: Array<{ orderItemId: number; itemId: number; itemCode: string; itemName: string; unit: string; quantity: string; unitPrice: string; subtotal: string; voidedQuantity: string; remainingQuantity: string; voids: Array<{ id: number; quantity: string; amount: string; reason: string; voidedAt: string; voidedBy: OrderParty }> }>
 }

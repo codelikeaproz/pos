@@ -4,6 +4,43 @@
 # University HomeStay POS
 ## Development Handoff
 
+## Phase 10.25 Handoff — 2026-11-17
+
+Phase 10.25 is implemented and stakeholder-accepted after manual logic testing on 2026-11-23. POS F8 preserves the current item cart and collects required Reference Number, Organization/Payer, and Description. Applying those details classifies the same authoritative checkout as a MISC Order. Amount is calculated from cart Items; Cash or Credit / Utang, Senior discount, current Prices, stock deduction, Inventory Movements, Station/cashier snapshots, shared O.R numbering, receipt preview, and printer output all reuse the existing Order flow.
+
+POS F11 opens a current-Station Cashier Report. Admin/Accounting have a full report page with required Station selection. Manila Today is the default with Yesterday, This Week, This Month, and Custom Range. The refined report renders every matching cashier's Product table in one continuous report without cashier pagination, using Item Code, Item Name, net Qty with Unit, historical Price, net Amount, and actual Product Total. Summary KPI columns, View actions, detail modals, Order lists, payment-method breakdowns, and MISC rows/totals are removed. Inactive and transferred Users remain visible when their persisted Product Orders match the selected Station and period. MISC Order history still supports selectable rows per page.
+
+Sales Report includes MISC as a separate category. `Product Sales` and `MISC` are displayed independently, while `Total Sales` is their combined final amount after voids. The redundant Gross and Net labels were removed from the screen and Excel transaction tables; rows now show Type, Void, and Amount.
+
+The Sales Report no longer displays a Cash Sales KPI or Excel summary row because it commonly duplicates Total Sales. Credit / Utang remains visible so unpaid-sale exposure is still immediately identifiable; Payment Method filtering and transaction MOP continue to identify Cash rows.
+
+Visible transaction wording is simplified across receipts, Order/O.R history, MISC history, and Order details. Normal transactions show `Total` or `Amount`; only transactions with a void show the audit-friendly `Original Total`, `Voided`, and `Final Total`. Internal stored/calculated total and void values remain unchanged.
+
+Item voiding now uses a checklist with an editable quantity for every selected Order Item. Multiple selected quantities are validated and restored atomically under one reason; full transaction void remains a separate action. The Alt+Z Product Shortcut Directory gives Item Name and Item Code separate columns and keeps the Available stock warning on one line inside the horizontally scrollable table.
+
+Cashier POS history is now owner-scoped as well as Station-scoped. F6 O.R Transactions and F7 Current Station Transactions list and open only Orders created by the authenticated Cashier; another Cashier's Order at the same Station returns 404 and cannot be voided through the API. An Admin operating POS retains the current-Station overview across Cashiers.
+
+F6/F7 use a dedicated wider transaction modal so the table retains its standard text size and spacing without horizontal scrolling. Fixed columns keep identifiers, dates, Station, Cashier, status, and amounts on one line; unusually long values use an ellipsis rather than wrapping.
+
+Void controls are presented only in F7 Current Station Transaction details. F6 and standalone O.R Transaction details remain read-only. The checklist uses compact row heights, compact Void Qty inputs, and aligns the `Void Items` action directly beneath the Void Qty column.
+
+The Void Items confirmation uses an aligned Item/Qty summary and a compact required Reason field. Reason remains mandatory because every irreversible inventory restoration must retain an auditable explanation.
+
+MISC Order history uses the same compact eye-only View action as the other transaction tables, with an accessible label and tooltip.
+
+Authorization remains role-based: Cashiers are always server-scoped to their assigned Station, while Admin/Accounting may select a Station for Cashier Report. Cash and Credit / Utang regular Sales both contribute; voids reduce Item rows and the Total. Senior discounts reduce the actual Total without being allocated across Item rows. MISC is excluded from Dashboard Product Sales and Cashier Report, is separately identified in Sales Report/export, and remains available through read-only MISC Order history. Cash MISC appears in Sale Remittance with a visible MISC type; Credit MISC contributes to Customer debt and Credit Monitoring. Cashier Report export/printing and MISC void/reversal/refund remain deferred.
+
+The clean development migration adds `orders.transaction_type` plus nullable MISC audit fields directly to the existing Orders definition and removes the obsolete `misc_collections` table; no forward alter migration was created. The clean MySQL migration/reseed completed and restored development logins. All **200 Laravel tests / 1,695 assertions** passed, and Pint, frontend TypeScript checking, and the Electron production build passed. Graphify was refreshed. Manual Electron F8/F11 keyboard, Cash/Credit MISC checkout, and receipt-printer validation remains for stakeholder acceptance; full verification status is recorded in [[phases/10.25-misc-cashier-report/CONTEXT]].
+
+## Current continuation baseline (2026-11-16)
+
+- `main` is synchronized with `origin/main` at `4f48795`; the working tree was clean before this POS Memory reconciliation.
+- Phase 10.23A is the latest completed functional phase: Accounting role/dashboard, normalized Customers, Credit Limits, immutable partial Credit payments, derived balances/status, and automatic daily O.R Numbers are active.
+- Latest follow-ups are complete: Monthly End Inventory visual refinements, standardized Toast notifications, mascot application branding, Electron zoom lock, Login readability, footer copyright, shared Admin page-size refresh fixes, and saved custom-unit suggestions.
+- Current verification: 192 Laravel tests / 1,600 assertions pass; frontend TypeScript and the Electron production build pass.
+- Remaining work is limited to explicitly deferred items, including VAT/BIR expansion, payment reversal/collection-specific receipt policy, generic inventory adjustment/reconciliation reversal, advanced reports, Cash Drawer execution, and remaining printer/drawer hardware validation.
+- No next numbered phase is approved in POS Memory. Start the next phase only from a new stakeholder phase brief, then update the relevant canonical documents, phase context, HandOff, deferred register, and Graphify.
+
 ## Desktop UX and Product Management polish (2026-11-10)
 
 Session changes kept in ICM/POS Memory track (Obsidian docs + regenerable root Graphify). No units master table and no commit of `frontend/graphify-out/`.
@@ -292,11 +329,13 @@ The redundant Done action was removed. The header X remains the close action, an
 
 POS Ctrl+D opens a compact Senior Citizen discount dialog with Customer and Senior counts, live Initial Price / Discount / Final Total preview, Apply Discount, and Remove Discount. Empty carts are rejected with POS feedback. The saved count configuration remains in the unfinished Order and automatically recalculates after Item, quantity, or Price changes.
 
-Checkout validates positive whole-number counts with Seniors not exceeding Customers, recalculates the authoritative subtotal from locked active Prices, calculates the discount in integer cents, validates Cash and computes Change from the final total, and stores `customer_count`, `senior_count`, `subtotal_amount`, `discount_amount`, and final `total_amount`. Credit checkout supports the same discount. Order Item snapshots and inventory quantities remain unchanged.
+Checkout validates independent positive whole-number Customer/Senior counts, recalculates the authoritative subtotal from locked active Prices, calculates the discount in integer cents with a Subtotal cap, validates Cash and computes Change from the final total, and stores `customer_count`, `senior_count`, `subtotal_amount`, `discount_amount`, and final `total_amount`. One Senior name/ID is required regardless of Senior count. Credit checkout supports the same discount. Order Item snapshots and inventory quantities remain unchanged.
 
 Receipt preview and read-only F7/F6/standalone transaction details show persisted Subtotal, Senior Discount, Customer/Senior counts, and Total when discounted. Sale Remittance, Credit Monitoring, and O.R Transactions continue using final `orders.total_amount`. Physical printing and Accounting Office O.R Number integration remain deferred.
 
 ### Phase 10.19 status — Complete (2026-10-05)
+
+Historical scope note: statements in this Phase 10.19 record about unavailable O.R Numbers and deferred receipt printing describe the October 5 baseline and are superseded by Phase 10.23A plus the current Printing rules.
 
 The O.R Transactions sidebar module is active and Admin-only. It reads completed Cash and Credit / Utang Orders directly, displays `orders.order_number` as Order Number, reserves a separate unavailable O.R Number field for Accounting Office integration, supports debounced search across Order number, Customer, Station, and Cashier, filters inclusive Manila calendar dates, optionally filters Station, and paginates 10 rows.
 
@@ -307,6 +346,8 @@ POS F6 opens the O.R Transactions dialog without leaving POS or changing the unf
 Focused backend coverage verifies Admin authorization, read-only routes, Cash and Credit inclusion, Walk-in and Customer display, authoritative totals, all supported search fields, Manila date boundaries, invalid date ranges, pagination, snapshot details, inventory immutability, and POS Station isolation.
 
 #### Phase 10.19 UI follow-up
+
+Historical scope note: the unavailable-placeholder and do-not-generate instructions below were superseded by the confirmed Phase 10.23A O.R contract.
 
 - POS F7 Current Station Transactions now includes **Date Remitted**, formatted in Manila time when `orders.remitted_at` exists and displayed as **Not Remitted** when it is null.
 - O.R Transactions now show separate **Order Number** and **O.R Number** columns and fields. Order Number uses `orders.order_number`; O.R Number displays an unavailable placeholder because its authoritative value belongs to the future Accounting Office integration.
@@ -1449,3 +1490,17 @@ Successful rows update current `station_items.quantity` by the signed variance, 
 # Phase 10.23A Handoff — 2026-10-26
 
 Accounting, normalized Customer credit, partial payment collection, and automatic O.R numbering are implemented. The development database was rebuilt from clean owning migrations and seeded with `admin@example.com`, `operator@example.com`, and `accounting@example.com` (password: `password`). New sales use dash-free `ORDYYYYMMDD######` internally and `OR#YYYYMMDD######` on receipts. Credit payment records are immutable; correction by reversal/void remains deferred. Backend regression status: 191 tests / 1,594 assertions.
+
+# Phase 10.24 Handoff — 2026-11-16
+
+Phase 10.24 is complete and stakeholder-accepted after manual logic testing on 2026-11-23. Active Tax Configuration is removed and new checkout is fixed Non-VAT. Discounted Orders capture one Senior name/ID. Admin/Cashier can perform reasoned full or eligible partial Item voids with atomic stock restoration and `VOID` movements; Credit-paid, remitted, MISC, and partial Senior-discounted Orders are protected. Optional Product POS shortcuts power `shortcut*quantity`, bare-shortcut quantity-one entry, and Alt+Z. Phase 10.25 supersedes the original standalone MISC collection implementation.
+
+MISC Orders capture a required external Reference Number. It is stored separately from the generated O.R Number, is searchable, appears in Order details and receipt output, and is intentionally not unique.
+
+POS Item entry is keyboard-first: pressing Enter executes `shortcut*quantity`, a bare shortcut with quantity one, an exact Item Code, or the sole matching search result and adds it to Current Order. For example, `1*3` adds quantity 3 of shortcut 1. The Available Items Add icon column was removed to reduce pointer use.
+
+Senior Discount uses a two-step modal flow: the count/discount-preview screen appears first, then Next opens exactly one Senior Name and Senior ID form before applying. Customer and Senior counts are independent; for example, 3 Customers and 4 Seniors is valid, the entered Senior count drives the formula, and the discount is capped at Subtotal.
+
+The Phase 10.24 forward migration was removed per development policy. Columns were placed in the original Items/Orders migrations and `order_item_voids` is created with Order Items. Phase 10.25 later removed the standalone MISC table and placed classification/audit fields on Orders. Physical printer and end-to-end Electron manual validation remain to be completed.
+- Successful F7 item or transaction voids now refresh the POS Available Items list immediately, so restored Station stock appears without reloading the Electron application; the unfinished cart remains intact.
+- The Senior Discount preview now presents Initial Price and Discount as large aligned rows, with Final Total separated and emphasized as the primary amount; discount behavior is unchanged.

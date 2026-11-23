@@ -22,6 +22,12 @@ class UpdateItemRequest extends FormRequest
                 'max:100',
                 Rule::unique('items', 'item_code')->ignore($this->route('item')),
             ],
+            'pos_shortcut' => [
+                'nullable',
+                'integer',
+                'min:1',
+                Rule::unique('items', 'pos_shortcut')->ignore($this->route('item')),
+            ],
             'name' => ['required', 'string', 'max:255'],
             'quantity' => ['prohibited'],
             'units_backup' => ['required', 'string', 'max:50'],

@@ -12,6 +12,7 @@ class PosItemResource extends JsonResource
         return [
             'id' => $this->item->id,
             'item_code' => $this->item->item_code,
+            'pos_shortcut' => $this->item->pos_shortcut,
             'name' => $this->item->name,
             'unit' => $this->item->units_backup,
             'price' => $this->item->activePrice->amount,

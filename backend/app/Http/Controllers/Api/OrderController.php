@@ -24,7 +24,7 @@ class OrderController extends Controller
 
         $stationId = $user->role === UserRole::EndUser ? $user->station_id : ($validated['station_id'] ?? null);
 
-        return $this->history($request, $validated, $stationId);
+        return $this->history($request, $validated, $stationId, null, $user->role === UserRole::EndUser ? $user->id : null);
     }
 
     public function orTransactions(Request $request): JsonResponse
@@ -32,6 +32,20 @@ class OrderController extends Controller
         $validated = $this->validateFilters($request);
 
         return $this->history($request, $validated, $validated['station_id'] ?? null);
+    }
+
+    public function miscOrders(Request $request): JsonResponse
+    {
+        $validated = $this->validateFilters($request);
+
+        return $this->history($request, $validated, $validated['station_id'] ?? null, 'MISC');
+    }
+
+    public function miscOrder(Request $request, Order $order): JsonResponse
+    {
+        abort_unless($order->transaction_type === 'MISC', 404);
+
+        return $this->detail($request, $order);
     }
 
     public function posOrTransactions(Request $request): JsonResponse
@@ -42,7 +56,7 @@ class OrderController extends Controller
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
 
-        return $this->history($request, $validated, $user->station_id);
+        return $this->history($request, $validated, $user->station_id, null, $user->role === UserRole::EndUser ? $user->id : null);
     }
 
     /** @return array<string, mixed> */
@@ -58,14 +72,19 @@ class OrderController extends Controller
     }
 
     /** @param array<string, mixed> $validated */
-    private function history(Request $request, array $validated, ?int $stationId): JsonResponse
+    private function history(Request $request, array $validated, ?int $stationId, ?string $transactionType = null, ?int $cashierId = null): JsonResponse
     {
         $search = $request->string('search')->trim()->toString();
-        $orders = Order::query()->with(['station', 'cashier', 'customer'])
+        $orders = Order::query()->with(['station', 'cashier', 'customer'])->withSum('itemVoids', 'amount')
             ->when($stationId !== null, fn ($query) => $query->where('station_id', $stationId))
+            ->when($cashierId !== null, fn ($query) => $query->where('cashier_id', $cashierId))
+            ->when($transactionType !== null, fn ($query) => $query->where('transaction_type', $transactionType))
             ->when($search !== '', fn ($query) => $query->where(fn ($searchQuery) => $searchQuery
                 ->where('or_number', 'like', "%{$search}%")
                 ->orWhere('order_number', 'like', "%{$search}%")
+                ->orWhere('misc_reference_number', 'like', "%{$search}%")
+                ->orWhere('misc_payer_name', 'like', "%{$search}%")
+                ->orWhere('misc_description', 'like', "%{$search}%")
                 ->orWhereHas('customer', fn ($customer) => $customer->where('employee_number', 'like', "%{$search}%")->orWhere('first_name', 'like', "%{$search}%")->orWhere('middle_name', 'like', "%{$search}%")->orWhere('last_name', 'like', "%{$search}%"))
                 ->orWhereHas('cashier', fn ($cashier) => $cashier->where('name', 'like', "%{$search}%"))
                 ->orWhereHas('station', fn ($station) => $station->where('name', 'like', "%{$search}%"))))
@@ -88,11 +107,11 @@ class OrderController extends Controller
         if ($user->role === UserRole::EndUser && ! $user->station_id) {
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
-        if ($user->role === UserRole::EndUser && $order->station_id !== $user->station_id) {
+        if ($user->role === UserRole::EndUser && ($order->station_id !== $user->station_id || $order->cashier_id !== $user->id)) {
             abort(404);
         }
 
-        return response()->json(['order' => (new OrderDetailResource($order->load(['station', 'cashier', 'customer', 'orderItems'])))->resolve($request)]);
+        return response()->json(['order' => (new OrderDetailResource($this->loadDetail($order)))->resolve($request)]);
     }
 
     public function orTransaction(Request $request, Order $order): JsonResponse
@@ -106,7 +125,7 @@ class OrderController extends Controller
         if (! $user->station_id || ! $user->station) {
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
-        if ($order->station_id !== $user->station_id) {
+        if ($order->station_id !== $user->station_id || ($user->role === UserRole::EndUser && $order->cashier_id !== $user->id)) {
             abort(404);
         }
 
@@ -115,6 +134,11 @@ class OrderController extends Controller
 
     private function detail(Request $request, Order $order): JsonResponse
     {
-        return response()->json(['order' => (new OrderDetailResource($order->load(['station', 'cashier', 'customer', 'orderItems'])))->resolve($request)]);
+        return response()->json(['order' => (new OrderDetailResource($this->loadDetail($order)))->resolve($request)]);
+    }
+
+    private function loadDetail(Order $order): Order
+    {
+        return $order->load(['station', 'cashier', 'customer', 'voidedBy', 'orderItems.voids.voidedBy'])->loadSum('itemVoids', 'amount');
     }
 }

@@ -7,6 +7,8 @@ export type AccountingSummary = {
   paidCredit: number
   collectionsToday: string
   collectionsThisMonth: string
+  miscCollectionsToday: string
+  miscCollectionsThisMonth: string
   totalCustomers: number
   customersWithOutstandingBalance: number
 }

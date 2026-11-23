@@ -14,6 +14,7 @@ class Item extends Model
     /** @var list<string> */
     protected $fillable = [
         'item_code',
+        'pos_shortcut',
         'name',
         'units_backup',
         'unit',
@@ -27,6 +28,7 @@ class Item extends Model
     {
         return [
             'reorder_point' => 'decimal:2',
+            'pos_shortcut' => 'integer',
             'price' => 'decimal:2',
             'is_active' => 'boolean',
         ];

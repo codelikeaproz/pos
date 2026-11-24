@@ -7,11 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ItemDeliveryItem extends Model
 {
-    protected $fillable = ['item_id', 'item_code', 'item_name', 'unit', 'quantity'];
+    protected $fillable = ['item_id', 'item_code', 'item_name', 'unit', 'quantity_sent', 'quantity_received', 'receiver_note'];
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:2'];
+        return ['quantity_sent' => 'decimal:2', 'quantity_received' => 'decimal:2'];
     }
 
     public function delivery(): BelongsTo

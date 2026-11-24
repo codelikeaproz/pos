@@ -4,6 +4,8 @@
 # University HomeStay POS
 ## Product Requirements Document
 
+> Phase 10.26 status (2026-11-24): Managers supervise one assigned Station across POS, inventory, operational history/reports, Customers, Monthly End, receiving, and Cashier accounts without global Admin configuration. Delivery staff use a focused Draft/submit/history workflow. Stock changes only after receipt confirmation using actual received quantity, with SHORT/MATCH/OVER results and recipient-scoped notifications.
+
 > Phase 10.25 status (2026-11-17): POS F8 converts the current item cart into an audited MISC Order without disturbing it. MISC reuses normal Cash/Credit checkout, discounts, stock, O.R, and printing while remaining separate from regular Product Sales reporting. POS F11 and the Admin/Accounting Cashier Report show a Manila-aware, Station-scoped regular Product Sale table for every cashier with Item Code, Item Name, net Qty with Unit, historical Price, net Amount, and actual Product Total.
 
 > Phase 10.24 status (2026-11-16): POS transaction controls include permanent Non-VAT checkout, one identified Senior per discounted sale, reasoned full/partial voids with audited inventory restoration, and optional Item shortcuts with an Alt+Z directory. Phase 10.25 replaces the original standalone MISC receipt path with Order-classified MISC checkout. Refund payout and reversal workflows remain deferred.

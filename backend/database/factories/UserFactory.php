@@ -56,6 +56,16 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => ['role' => UserRole::Accounting]);
     }
 
+    public function manager(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Manager]);
+    }
+
+    public function delivery(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Delivery]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

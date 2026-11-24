@@ -7,7 +7,6 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\Price;
-use App\Models\Privilege;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\TaxSetting;
@@ -21,12 +20,10 @@ class SalesReportApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_report_and_detail_are_admin_only_even_with_business_privilege(): void
+    public function test_report_and_detail_reject_cashiers(): void
     {
         $this->getJson('/api/reports/sales')->assertUnauthorized();
         $cashier = User::factory()->endUser()->create();
-        $privilege = Privilege::query()->create(['description' => 'Reporter']);
-        $cashier->privileges()->attach($privilege);
         Sanctum::actingAs($cashier);
         $this->getJson('/api/reports/sales')->assertForbidden();
 

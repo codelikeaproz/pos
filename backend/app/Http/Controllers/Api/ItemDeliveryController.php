@@ -4,14 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ReceiveItemDeliveryRequest;
 use App\Http\Requests\StoreItemDeliveryRequest;
 use App\Http\Resources\ItemDeliveryResource;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\ItemDelivery;
+use App\Models\OperationalNotification;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
+use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,20 +23,32 @@ use Illuminate\Validation\ValidationException;
 
 class ItemDeliveryController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'station_id' => ['nullable', 'integer', 'exists:stations,id'],
+            'search' => ['nullable', 'string', 'max:100'], 'station_id' => ['nullable', 'integer', 'exists:stations,id'],
+            'status' => ['nullable', 'in:DRAFT,PENDING_RECEIPT,RECEIVED,RECEIVED_WITH_VARIANCE,CANCELLED'],
+            'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
+        $user = $request->user();
         $search = trim($validated['search'] ?? '');
-        $deliveries = ItemDelivery::query()->with(['station', 'deliveredBy', 'receivedBy'])->withCount('items')
-            ->when(isset($validated['station_id']), fn ($query) => $query->where('station_id', $validated['station_id']))
-            ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
-                ->where('delivery_number', 'like', "%{$search}%")
+        $query = ItemDelivery::query()->with(['station', 'deliveredBy', 'receivedBy'])->withCount('items');
+        if ($user->role === UserRole::Delivery) {
+            $query->where('delivered_by_id', $user->id);
+        } elseif ($user->role === UserRole::Manager) {
+            $query->where('station_id', $this->stationAccess->stationId($user));
+        } elseif (isset($validated['station_id'])) {
+            $query->where('station_id', $validated['station_id']);
+        }
+        $deliveries = $query
+            ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
+            ->when(isset($validated['from']), fn ($q) => $q->whereDate('delivered_at', '>=', $validated['from']))
+            ->when(isset($validated['to']), fn ($q) => $q->whereDate('delivered_at', '<=', $validated['to']))
+            ->when($search !== '', fn ($q) => $q->where(fn ($matches) => $matches->where('delivery_number', 'like', "%{$search}%")
                 ->orWhereHas('station', fn ($station) => $station->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('deliveredBy', fn ($user) => $user->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('receivedBy', fn ($user) => $user->where('name', 'like', "%{$search}%"))))
+                ->orWhereHas('deliveredBy', fn ($sender) => $sender->where('name', 'like', "%{$search}%"))))
             ->orderByDesc('delivered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
 
         return ItemDeliveryResource::collection($deliveries)->response();
@@ -41,92 +56,157 @@ class ItemDeliveryController extends Controller
 
     public function options(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'station_id' => ['nullable', 'integer', 'exists:stations,id'],
-            'item_search' => ['nullable', 'string', 'max:100'],
-        ]);
-        $search = trim($validated['item_search'] ?? '');
+        $search = trim($request->validate(['item_search' => ['nullable', 'string', 'max:100']])['item_search'] ?? '');
 
         return response()->json([
             'stations' => Station::query()->orderBy('name')->get(['id', 'name']),
-            'receivers' => isset($validated['station_id']) ? User::query()->where('role', UserRole::EndUser->value)
-                ->where('station_id', $validated['station_id'])->orderBy('name')->get(['id', 'name', 'email']) : [],
             'items' => Item::query()->where('is_active', true)
-                ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
-                    ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")))
+                ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")))
                 ->orderBy('name')->limit(50)->get(['id', 'item_code', 'name', 'units_backup']),
         ]);
     }
 
     public function show(Request $request, ItemDelivery $itemDelivery): JsonResponse
     {
-        return response()->json(['delivery' => (new ItemDeliveryResource($itemDelivery->load(['station', 'deliveredBy', 'receivedBy', 'items'])->loadCount('items')))->resolve($request)]);
+        $this->authorizeDelivery($request, $itemDelivery);
+
+        return response()->json(['delivery' => $this->resource($request, $itemDelivery)]);
     }
 
     public function store(StoreItemDeliveryRequest $request): JsonResponse
     {
         $data = $request->validated();
         $delivery = DB::transaction(function () use ($request, $data) {
-            // All deliveries to a Station lock it first, including first-time Item assignments.
             $station = Station::query()->whereKey($data['stationId'])->lockForUpdate()->firstOrFail();
-            $receiver = User::query()->whereKey($data['receivedById'])->lockForUpdate()->firstOrFail();
-            if ($receiver->role !== UserRole::EndUser || $receiver->station_id !== $station->id) {
-                throw ValidationException::withMessages(['receivedById' => ['Select a Cashier assigned to this Station.']]);
-            }
-
             $requested = collect($data['items'])->sortBy('itemId')->values();
-            // Match checkout's lock order: StationItem rows before Item rows.
-            $stockByItem = StationItem::query()->where('station_id', $station->id)
-                ->whereIn('item_id', $requested->pluck('itemId'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');
             $items = Item::query()->whereIn('id', $requested->pluck('itemId'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             if ($items->count() !== $requested->count() || $items->contains(fn ($item) => ! $item->is_active)) {
                 throw ValidationException::withMessages(['items' => ['All delivery items must be active.']]);
             }
-
             $delivery = ItemDelivery::query()->create([
-                'delivery_number' => 'PENDING-'.Str::random(24),
-                'station_id' => $station->id,
-                'delivered_by_id' => $request->user()->id,
-                'received_by_id' => $receiver->id,
-                'delivered_at' => now(),
+                'delivery_number' => 'PENDING-'.Str::random(24), 'status' => ItemDelivery::STATUS_DRAFT,
+                'station_id' => $station->id, 'delivered_by_id' => $request->user()->id,
+                'sender_note' => $data['senderNote'] ?? null, 'delivered_at' => now(),
             ]);
             $delivery->update(['delivery_number' => 'DEL'.$delivery->delivered_at->setTimezone('Asia/Manila')->format('Ymd').str_pad((string) $delivery->id, 6, '0', STR_PAD_LEFT)]);
-
             foreach ($requested as $line) {
                 $item = $items->get($line['itemId']);
-                $quantity = self::toCents((string) $line['quantity']);
-                $detail = $delivery->items()->create([
-                    'item_id' => $item->id,
-                    'item_code' => $item->item_code,
-                    'item_name' => $item->name,
-                    'unit' => $item->units_backup,
-                    'quantity' => $line['quantity'],
-                ]);
-                $stock = $stockByItem->get($item->id);
-                if ($stock) {
-                    $newQuantity = self::toCents($stock->quantity) + $quantity;
-                    if ($newQuantity > 999999999999) {
-                        throw ValidationException::withMessages(['items' => ['Station stock would exceed the supported quantity.']]);
-                    }
-                    $stock->update(['quantity' => self::fromCents($newQuantity)]);
-                } else {
-                    $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => self::fromCents($quantity)]);
-                }
-                InventoryMovement::query()->create([
-                    'station_item_id' => $stock->id,
-                    'item_id' => $item->id,
-                    'quantity_change' => self::fromCents($quantity),
-                    'type' => 'DELIVERY',
-                    'reference_type' => 'item_delivery_item',
-                    'reference_id' => $detail->id,
-                    'actor_id' => $request->user()->id,
+                $delivery->items()->create(['item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup, 'quantity_sent' => $line['quantity']]);
+            }
+
+            return $delivery;
+        });
+
+        return response()->json(['message' => 'Delivery draft created.', 'delivery' => $this->resource($request, $delivery)], 201);
+    }
+
+    public function submit(Request $request, ItemDelivery $itemDelivery): JsonResponse
+    {
+        abort_unless($request->user()->role === UserRole::Admin || $itemDelivery->delivered_by_id === $request->user()->id, 404);
+        $delivery = DB::transaction(function () use ($itemDelivery) {
+            $locked = ItemDelivery::query()->whereKey($itemDelivery->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === ItemDelivery::STATUS_DRAFT, 409, 'Only Draft deliveries may be submitted.');
+            $locked->update(['status' => ItemDelivery::STATUS_PENDING_RECEIPT, 'submitted_at' => now()]);
+            $managers = User::query()->where('role', UserRole::Manager->value)->where('station_id', $locked->station_id)->where('is_active', true)->get();
+            foreach ($managers as $manager) {
+                OperationalNotification::query()->create([
+                    'recipient_user_id' => $manager->id, 'type' => 'DELIVERY_SUBMITTED', 'title' => 'New Delivery Awaiting Receipt',
+                    'message' => "{$locked->delivery_number} is awaiting receipt at your Station.", 'related_entity_type' => 'item_delivery', 'related_entity_id' => $locked->id,
                 ]);
             }
 
-            return $delivery->load(['station', 'deliveredBy', 'receivedBy', 'items'])->loadCount('items');
+            return $locked;
         });
 
-        return response()->json(['message' => 'Items delivered successfully.', 'delivery' => (new ItemDeliveryResource($delivery))->resolve($request)], 201);
+        return response()->json(['message' => 'Delivery submitted for receipt.', 'delivery' => $this->resource($request, $delivery)]);
+    }
+
+    public function update(StoreItemDeliveryRequest $request, ItemDelivery $itemDelivery): JsonResponse
+    {
+        abort_unless($request->user()->role === UserRole::Admin || $itemDelivery->delivered_by_id === $request->user()->id, 404);
+        $data = $request->validated();
+        $delivery = DB::transaction(function () use ($itemDelivery, $data) {
+            $locked = ItemDelivery::query()->whereKey($itemDelivery->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === ItemDelivery::STATUS_DRAFT, 409, 'Only Draft deliveries may be edited.');
+            $station = Station::query()->whereKey($data['stationId'])->lockForUpdate()->firstOrFail();
+            $requested = collect($data['items'])->sortBy('itemId')->values();
+            $items = Item::query()->whereIn('id', $requested->pluck('itemId'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($items->count() !== $requested->count() || $items->contains(fn ($item) => ! $item->is_active)) {
+                throw ValidationException::withMessages(['items' => ['All delivery items must be active.']]);
+            }
+            $locked->update(['station_id' => $station->id, 'sender_note' => $data['senderNote'] ?? null]);
+            $locked->items()->delete();
+            foreach ($requested as $line) {
+                $item = $items->get($line['itemId']);
+                $locked->items()->create(['item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup, 'quantity_sent' => $line['quantity']]);
+            }
+
+            return $locked;
+        });
+
+        return response()->json(['message' => 'Delivery draft updated.', 'delivery' => $this->resource($request, $delivery)]);
+    }
+
+    public function receive(ReceiveItemDeliveryRequest $request, ItemDelivery $itemDelivery): JsonResponse
+    {
+        abort_unless(in_array($request->user()->role, [UserRole::Admin, UserRole::Manager], true), 403);
+        $this->stationAccess->authorize($request->user(), $itemDelivery->station_id);
+        $data = $request->validated();
+        $delivery = DB::transaction(function () use ($request, $itemDelivery, $data) {
+            $locked = ItemDelivery::query()->whereKey($itemDelivery->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === ItemDelivery::STATUS_PENDING_RECEIPT, 409, 'This Delivery is not awaiting receipt.');
+            $submitted = collect($data['items'])->keyBy('id');
+            $lines = $locked->items()->orderBy('item_id')->lockForUpdate()->get();
+            if ($submitted->count() !== $lines->count() || $lines->contains(fn ($line) => ! $submitted->has($line->id))) {
+                throw ValidationException::withMessages(['items' => ['Enter a received quantity for every Delivery item.']]);
+            }
+            $stock = StationItem::query()->where('station_id', $locked->station_id)->whereIn('item_id', $lines->pluck('item_id'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');
+            $hasVariance = false;
+            foreach ($lines as $line) {
+                $input = $submitted->get($line->id);
+                $received = self::toCents((string) $input['quantityReceived']);
+                $sent = self::toCents((string) $line->quantity_sent);
+                if ($received !== $sent && blank($input['receiverNote'] ?? null)) {
+                    throw ValidationException::withMessages(['items' => ["A note is required for {$line->item_name} because the received quantity differs."]]);
+                }
+                $hasVariance = $hasVariance || $received !== $sent;
+                $line->update(['quantity_received' => self::fromCents($received), 'receiver_note' => $input['receiverNote'] ?? null]);
+                if ($received === 0) {
+                    continue;
+                }
+                $balance = $stock->get($line->item_id);
+                if ($balance) {
+                    $balance->update(['quantity' => self::fromCents(self::toCents($balance->quantity) + $received)]);
+                } else {
+                    $balance = StationItem::query()->create(['station_id' => $locked->station_id, 'item_id' => $line->item_id, 'quantity' => self::fromCents($received)]);
+                }
+                InventoryMovement::query()->create(['station_item_id' => $balance->id, 'item_id' => $line->item_id, 'quantity_change' => self::fromCents($received), 'type' => 'DELIVERY', 'reference_type' => 'item_delivery_item', 'reference_id' => $line->id, 'actor_id' => $request->user()->id]);
+            }
+            $locked->update(['status' => $hasVariance ? ItemDelivery::STATUS_RECEIVED_WITH_VARIANCE : ItemDelivery::STATUS_RECEIVED, 'received_by_id' => $request->user()->id, 'receiver_note' => $data['receiverNote'] ?? null, 'received_at' => now()]);
+            OperationalNotification::query()->create([
+                'recipient_user_id' => $locked->delivered_by_id, 'type' => 'DELIVERY_RECEIVED', 'title' => 'Delivery Receipt Confirmed',
+                'message' => "{$locked->delivery_number} was ".($hasVariance ? 'received with variance.' : 'received.'), 'related_entity_type' => 'item_delivery', 'related_entity_id' => $locked->id,
+            ]);
+
+            return $locked;
+        });
+
+        return response()->json(['message' => 'Delivery receipt confirmed and inventory posted.', 'delivery' => $this->resource($request, $delivery)]);
+    }
+
+    private function authorizeDelivery(Request $request, ItemDelivery $delivery): void
+    {
+        $user = $request->user();
+        if ($user->role === UserRole::Delivery) {
+            abort_unless($delivery->delivered_by_id === $user->id, 404);
+        } elseif ($user->role === UserRole::Manager) {
+            $this->stationAccess->authorize($user, $delivery->station_id);
+        }
+    }
+
+    private function resource(Request $request, ItemDelivery $delivery): array
+    {
+        return (new ItemDeliveryResource($delivery->load(['station', 'deliveredBy', 'receivedBy', 'items'])->loadCount('items')))->resolve($request);
     }
 
     private static function toCents(string $value): int

@@ -6,7 +6,7 @@ export function RoleRoute({ allowedRoles }: { allowedRoles: UserRole[] }) {
   const { currentUser } = useAuth()
 
   if (!currentUser || !allowedRoles.includes(currentUser.role)) {
-    return <Navigate to={currentUser?.role === 'admin' ? '/dashboard' : currentUser?.role === 'accounting' ? '/accounting-dashboard' : '/cashier-home'} replace />
+    return <Navigate to={currentUser?.role === 'admin' || currentUser?.role === 'manager' ? '/dashboard' : currentUser?.role === 'accounting' ? '/accounting-dashboard' : currentUser?.role === 'delivery' ? '/item-deliveries' : '/cashier-home'} replace />
   }
 
   return <Outlet />

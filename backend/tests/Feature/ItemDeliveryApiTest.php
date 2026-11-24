@@ -2,16 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\ItemDelivery;
-use App\Models\ItemDeliveryItem;
+use App\Models\OperationalNotification;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -19,163 +16,103 @@ class ItemDeliveryApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_routes_are_admin_only_and_history_is_immutable(): void
+    public function test_draft_and_submission_do_not_change_inventory(): void
     {
-        [$station, $receiver, $admin] = $this->setupDelivery();
-        $delivery = ItemDelivery::query()->create(['delivery_number' => 'DEL20260930000001', 'station_id' => $station->id, 'delivered_by_id' => $admin->id, 'received_by_id' => $receiver->id, 'delivered_at' => now()]);
-        $this->getJson('/api/item-deliveries')->assertUnauthorized();
-        $this->getJson('/api/item-delivery-options')->assertUnauthorized();
-        $this->postJson('/api/item-deliveries', [])->assertUnauthorized();
-        Sanctum::actingAs(User::factory()->endUser()->create());
-        $this->getJson('/api/item-deliveries')->assertForbidden();
-        $this->getJson('/api/item-delivery-options')->assertForbidden();
-        $this->postJson('/api/item-deliveries', [])->assertForbidden();
-        $this->getJson('/api/item-deliveries/'.$delivery->id)->assertForbidden();
-        $this->deleteJson('/api/item-deliveries/'.$delivery->id)->assertStatus(405);
-    }
-
-    public function test_delivery_creates_history_and_increases_existing_and_new_station_stock(): void
-    {
-        [$station, $receiver, $admin, $first] = $this->setupDelivery();
-        $second = $this->item('B', 'Bread');
-        $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $first->id, 'quantity' => '100.00']);
-        Sanctum::actingAs($admin);
-
-        $delivery = $this->postJson('/api/item-deliveries', [
-            'stationId' => $station->id, 'receivedById' => $receiver->id,
-            'deliveredById' => $receiver->id, 'deliveryNumber' => 'FAKE',
-            'items' => [['itemId' => $first->id, 'quantity' => '20.25'], ['itemId' => $second->id, 'quantity' => '2.50']],
-        ])->assertCreated()->json('delivery');
-
-        $this->assertMatchesRegularExpression('/^DEL\d{14}$/', $delivery['deliveryNumber']);
-        $this->assertSame($admin->id, ItemDelivery::query()->firstOrFail()->delivered_by_id);
-        $this->assertSame($receiver->id, ItemDelivery::query()->firstOrFail()->received_by_id);
-        $this->assertSame('120.25', $stock->fresh()->quantity);
-        $this->assertDatabaseHas('station_items', ['station_id' => $station->id, 'item_id' => $second->id, 'quantity' => '2.50']);
-        $this->assertDatabaseCount('item_delivery_items', 2);
-        $this->assertSame(['20.25', '2.50'], InventoryMovement::query()->orderBy('item_id')->pluck('quantity_change')->all());
-        $this->assertSame(2, InventoryMovement::query()->where('type', 'DELIVERY')->count());
-        $this->assertSame($admin->id, InventoryMovement::query()->firstOrFail()->actor_id);
-        $this->assertSame('item_delivery_item', InventoryMovement::query()->firstOrFail()->reference_type);
-        $this->assertDatabaseHas('item_delivery_items', ['item_delivery_id' => $delivery['id'], 'item_id' => $first->id, 'quantity' => '20.25']);
-
-        $record = ItemDelivery::query()->firstOrFail();
-        $this->assertSame($station->id, $record->station->id);
-        $this->assertSame($admin->id, $record->deliveredBy->id);
-        $this->assertSame($receiver->id, $record->receivedBy->id);
-        $this->assertCount(2, $record->items);
-        $this->assertSame($first->id, ItemDeliveryItem::query()->where('item_id', $first->id)->firstOrFail()->item->id);
-        $first->update(['item_code' => 'CHANGED', 'name' => 'Changed']);
-        $this->getJson('/api/item-deliveries/'.$record->id)->assertOk()->assertJsonPath('delivery.items.0.itemCode', 'A')->assertJsonPath('delivery.items.0.itemName', 'Apple');
-    }
-
-    public function test_invalid_receiver_items_and_quantities_are_rejected_without_writes(): void
-    {
-        [$station, $receiver, $admin, $item] = $this->setupDelivery();
-        Sanctum::actingAs($admin);
-        $base = ['stationId' => $station->id, 'receivedById' => $receiver->id, 'items' => [['itemId' => $item->id, 'quantity' => '1.00']]];
-        $this->postJson('/api/item-deliveries', array_merge($base, ['stationId' => 999]))->assertUnprocessable();
-        $this->postJson('/api/item-deliveries', array_merge($base, ['receivedById' => 999]))->assertUnprocessable();
-        $this->postJson('/api/item-deliveries', array_merge($base, ['receivedById' => $admin->id]))->assertUnprocessable();
-        $other = User::factory()->endUser()->create();
-        $this->postJson('/api/item-deliveries', array_merge($base, ['receivedById' => $other->id]))->assertUnprocessable();
-        $this->postJson('/api/item-deliveries', array_merge($base, ['items' => []]))->assertUnprocessable();
-        $this->postJson('/api/item-deliveries', array_merge($base, ['items' => [['itemId' => 999, 'quantity' => '1']]]))->assertUnprocessable();
-        foreach (['0', '-1', '1.125', '1.0001', '1000000000'] as $quantity) {
-            $this->postJson('/api/item-deliveries', array_merge($base, ['items' => [['itemId' => $item->id, 'quantity' => $quantity]]]))->assertUnprocessable();
-        }
-        $this->postJson('/api/item-deliveries', array_merge($base, ['items' => [$base['items'][0], $base['items'][0]]]))->assertUnprocessable();
-        $item->update(['is_active' => false]);
-        $this->postJson('/api/item-deliveries', $base)->assertUnprocessable();
-        $this->assertDatabaseCount('item_deliveries', 0);
+        [$station, $sender, $manager, $item] = $this->context();
+        Sanctum::actingAs($sender);
+        $delivery = $this->postJson('/api/item-deliveries', ['stationId' => $station->id, 'senderNote' => 'For receiving', 'items' => [['itemId' => $item->id, 'quantity' => '5.00']]])
+            ->assertCreated()->assertJsonPath('delivery.status', 'DRAFT')->json('delivery');
         $this->assertDatabaseCount('station_items', 0);
-    }
-
-    public function test_movement_failure_rolls_back_delivery_details_and_stock(): void
-    {
-        [$station, $receiver, $admin, $item] = $this->setupDelivery();
-        $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '5.00']);
-        Sanctum::actingAs($admin);
-        Event::listen('eloquent.creating: '.InventoryMovement::class, fn () => throw new \RuntimeException('Movement failed'));
-        try {
-            $this->withoutExceptionHandling()->postJson('/api/item-deliveries', ['stationId' => $station->id, 'receivedById' => $receiver->id, 'items' => [['itemId' => $item->id, 'quantity' => '2.00']]]);
-            $this->fail('Expected failure');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Movement failed', $exception->getMessage());
-        } finally {
-            Event::forget('eloquent.creating: '.InventoryMovement::class);
-        }
-        $this->assertDatabaseCount('item_deliveries', 0);
-        $this->assertDatabaseCount('item_delivery_items', 0);
+        $this->postJson("/api/item-deliveries/{$delivery['id']}/submit")->assertOk()->assertJsonPath('delivery.status', 'PENDING_RECEIPT');
         $this->assertDatabaseCount('inventory_movements', 0);
-        $this->assertSame('5.00', $stock->fresh()->quantity);
+        $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $manager->id, 'type' => 'DELIVERY_SUBMITTED']);
     }
 
-    public function test_detail_failure_rolls_back_header_and_first_time_balance(): void
+    public function test_sender_can_edit_only_a_draft(): void
     {
-        [$station, $receiver, $admin, $item] = $this->setupDelivery();
-        Sanctum::actingAs($admin);
-        Event::listen('eloquent.creating: '.ItemDeliveryItem::class, fn () => throw new \RuntimeException('Detail failed'));
-        try {
-            $this->withoutExceptionHandling()->postJson('/api/item-deliveries', ['stationId' => $station->id, 'receivedById' => $receiver->id, 'items' => [['itemId' => $item->id, 'quantity' => '2.00']]]);
-            $this->fail('Expected failure');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Detail failed', $exception->getMessage());
-        } finally {
-            Event::forget('eloquent.creating: '.ItemDeliveryItem::class);
-        }
-        $this->assertDatabaseCount('item_deliveries', 0);
-        $this->assertDatabaseCount('item_delivery_items', 0);
+        [$station, $sender, , $item] = $this->context();
+        Sanctum::actingAs($sender);
+        $delivery = $this->postJson('/api/item-deliveries', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => '1.00']]])->assertCreated()->json('delivery');
+        $this->putJson("/api/item-deliveries/{$delivery['id']}", ['stationId' => $station->id, 'senderNote' => 'Updated', 'items' => [['itemId' => $item->id, 'quantity' => '3.00']]])
+            ->assertOk()->assertJsonPath('delivery.senderNote', 'Updated')->assertJsonPath('delivery.items.0.quantitySent', '3.00');
+        $this->postJson("/api/item-deliveries/{$delivery['id']}/submit")->assertOk();
+        $this->putJson("/api/item-deliveries/{$delivery['id']}", ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => '4.00']]])->assertStatus(409);
+    }
+
+    public function test_manager_receives_actual_quantity_and_inventory_posts_once(): void
+    {
+        [$station, $sender, $manager, $item] = $this->context();
+        $delivery = $this->submittedDelivery($station, $sender, $item, '5.00');
+        $line = $delivery->items()->firstOrFail();
+        Sanctum::actingAs($manager);
+        $payload = ['receiverNote' => 'Counted', 'items' => [['id' => $line->id, 'quantityReceived' => '4.00', 'receiverNote' => 'One short']]];
+        $this->postJson("/api/item-deliveries/{$delivery->id}/receive", $payload)
+            ->assertOk()->assertJsonPath('delivery.status', 'RECEIVED_WITH_VARIANCE')->assertJsonPath('delivery.items.0.quantityReceived', '4.00');
+        $this->assertDatabaseHas('station_items', ['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '4.00']);
+        $this->assertDatabaseHas('inventory_movements', ['item_id' => $item->id, 'quantity_change' => '4.00', 'actor_id' => $manager->id]);
+        $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $sender->id, 'type' => 'DELIVERY_RECEIVED']);
+        $this->postJson("/api/item-deliveries/{$delivery->id}/receive", $payload)->assertStatus(409);
+        $this->assertSame('4.00', StationItem::query()->firstOrFail()->quantity);
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_variance_requires_note_and_other_station_manager_is_rejected(): void
+    {
+        [$station, $sender, $manager, $item] = $this->context();
+        $delivery = $this->submittedDelivery($station, $sender, $item, '5.00');
+        $line = $delivery->items()->firstOrFail();
+        Sanctum::actingAs($manager);
+        $this->postJson("/api/item-deliveries/{$delivery->id}/receive", ['items' => [['id' => $line->id, 'quantityReceived' => '4.00']]])
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
         $this->assertDatabaseCount('station_items', 0);
-        $this->assertDatabaseCount('inventory_movements', 0);
+        $otherStation = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $otherStation->id]));
+        $this->postJson("/api/item-deliveries/{$delivery->id}/receive", ['items' => [['id' => $line->id, 'quantityReceived' => '5.00']]])->assertNotFound();
     }
 
-    public function test_database_uniqueness_protects_delivery_numbers_and_station_item_pairs(): void
+    public function test_delivery_and_manager_history_are_scoped(): void
     {
-        [$station, $receiver, $admin, $item] = $this->setupDelivery();
-        ItemDelivery::query()->create(['delivery_number' => 'DEL20260930000001', 'station_id' => $station->id, 'delivered_by_id' => $admin->id, 'received_by_id' => $receiver->id, 'delivered_at' => now()]);
-        try {
-            ItemDelivery::query()->create(['delivery_number' => 'DEL20260930000001', 'station_id' => $station->id, 'delivered_by_id' => $admin->id, 'received_by_id' => $receiver->id, 'delivered_at' => now()]);
-            $this->fail('Expected unique delivery number constraint');
-        } catch (QueryException) {
-            $this->assertDatabaseCount('item_deliveries', 1);
-        }
-        StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '1.00']);
-        try {
-            StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '1.00']);
-            $this->fail('Expected unique StationItem constraint');
-        } catch (QueryException) {
-            $this->assertDatabaseCount('station_items', 1);
-        }
+        [$station, $sender, $manager, $item] = $this->context();
+        $own = $this->submittedDelivery($station, $sender, $item, '1.00');
+        $otherStation = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
+        $otherSender = User::factory()->delivery()->create();
+        $other = $this->submittedDelivery($otherStation, $otherSender, $item, '1.00');
+        Sanctum::actingAs($sender);
+        $this->getJson('/api/item-deliveries')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $own->id);
+        $this->getJson("/api/item-deliveries/{$other->id}")->assertNotFound();
+        Sanctum::actingAs($manager);
+        $this->getJson('/api/item-deliveries')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $own->id);
+        $this->getJson("/api/item-deliveries/{$other->id}")->assertNotFound();
     }
 
-    public function test_history_search_pagination_and_receiver_options(): void
+    public function test_notifications_are_recipient_scoped_and_can_be_read(): void
     {
-        [$station, $receiver, $admin, $item] = $this->setupDelivery();
-        Sanctum::actingAs($admin);
-        $this->getJson('/api/item-delivery-options?station_id='.$station->id)->assertOk()->assertJsonCount(1, 'receivers')->assertJsonPath('receivers.0.id', $receiver->id);
-        for ($i = 0; $i < 11; $i++) {
-            $this->postJson('/api/item-deliveries', ['stationId' => $station->id, 'receivedById' => $receiver->id, 'items' => [['itemId' => $item->id, 'quantity' => '1.00']]])->assertCreated();
-        }
-        $this->getJson('/api/item-deliveries')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('meta.total', 11);
-        $this->getJson('/api/item-deliveries?search='.$station->name)->assertOk()->assertJsonPath('meta.total', 11);
-        $this->getJson('/api/item-deliveries?station_id='.$station->id)->assertOk()->assertJsonPath('meta.total', 11);
-        $this->assertSame(11, ItemDelivery::query()->distinct()->count('delivery_number'));
-        $this->assertDatabaseCount('station_items', 1);
-        $this->assertSame('11.00', StationItem::query()->firstOrFail()->quantity);
+        [, $sender, $manager] = $this->context();
+        $notification = OperationalNotification::query()->create(['recipient_user_id' => $manager->id, 'type' => 'DELIVERY_SUBMITTED', 'title' => 'Delivery', 'message' => 'Ready']);
+        Sanctum::actingAs($manager);
+        $this->getJson('/api/notifications')->assertOk()->assertJsonPath('unread', 1);
+        $this->patchJson("/api/notifications/{$notification->id}/read")->assertOk();
+        $this->assertNotNull($notification->fresh()->read_at);
+        Sanctum::actingAs($sender);
+        $this->patchJson("/api/notifications/{$notification->id}/read")->assertNotFound();
     }
 
-    private function setupDelivery(): array
+    private function submittedDelivery(Station $station, User $sender, Item $item, string $quantity): ItemDelivery
+    {
+        Sanctum::actingAs($sender);
+        $id = $this->postJson('/api/item-deliveries', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => $quantity]]])->assertCreated()->json('delivery.id');
+        $this->postJson("/api/item-deliveries/{$id}/submit")->assertOk();
+
+        return ItemDelivery::query()->findOrFail($id);
+    }
+
+    private function context(): array
     {
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
-        $receiver = User::factory()->endUser()->create(['station_id' => $station->id]);
-        $admin = User::factory()->admin()->create();
+        $sender = User::factory()->delivery()->create();
+        $manager = User::factory()->manager()->create(['station_id' => $station->id]);
+        $item = Item::query()->create(['item_code' => 'A', 'name' => 'Apple', 'units_backup' => 'PIECE', 'unit' => '1', 'price' => '10.00']);
 
-        return [$station, $receiver, $admin, $this->item('A', 'Apple')];
-    }
-
-    private function item(string $code, string $name): Item
-    {
-        return Item::query()->create(['item_code' => $code, 'name' => $name, 'units_backup' => 'PIECE', 'unit' => '1', 'price' => '10.00']);
+        return [$station, $sender, $manager, $item];
     }
 }

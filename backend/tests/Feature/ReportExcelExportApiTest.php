@@ -7,7 +7,6 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\MonthlyEndReport;
 use App\Models\Order;
-use App\Models\Privilege;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
@@ -25,7 +24,6 @@ class ReportExcelExportApiTest extends TestCase
     {
         $this->getJson('/api/reports/sales/export?period=today')->assertUnauthorized();
         $cashier = User::factory()->endUser()->create();
-        $cashier->privileges()->attach(Privilege::query()->create(['description' => 'Reporter']));
         Sanctum::actingAs($cashier);
         $this->get('/api/reports/sales/export?period=today')->assertForbidden();
 

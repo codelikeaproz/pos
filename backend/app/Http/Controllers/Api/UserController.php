@@ -20,6 +20,8 @@ class UserController extends Controller
         $search = $request->string('search')->trim()->toString();
 
         $users = User::query()->with('station')
+            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query
+                ->where('role', UserRole::EndUser->value)->where('station_id', $request->user()->station_id))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($searchQuery) use ($search) {
                     $searchQuery
@@ -35,16 +37,26 @@ class UserController extends Controller
         return UserResource::collection($users)->response();
     }
 
-    public function options(): JsonResponse
+    public function options(Request $request): JsonResponse
     {
         return response()->json([
-            'stations' => Station::query()->orderBy('name')->get(['id', 'name']),
+            'stations' => $request->user()->role === UserRole::Manager
+                ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name'])
+                : Station::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
     public function store(StoreUserRequest $request): JsonResponse
     {
-        $user = User::query()->create($request->validated());
+        $data = $request->validated();
+        if ($request->user()->role === UserRole::Manager) {
+            $data['role'] = UserRole::EndUser->value;
+            $data['station_id'] = $request->user()->station_id;
+        }
+        if (in_array($data['role'], [UserRole::Accounting->value, UserRole::Delivery->value], true)) {
+            $data['station_id'] = null;
+        }
+        $user = User::query()->create($data);
 
         return response()->json([
             'message' => 'Employee created successfully.',
@@ -52,8 +64,10 @@ class UserController extends Controller
         ], 201);
     }
 
-    public function show(User $user): JsonResponse
+    public function show(Request $request, User $user): JsonResponse
     {
+        $this->authorizeManagerTarget($request, $user);
+
         return response()->json([
             'user' => (new UserResource($user->load('station')))->resolve(),
         ]);
@@ -62,6 +76,13 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
         $validatedData = $request->validated();
+        $this->authorizeManagerTarget($request, $user);
+        if ($request->user()->role === UserRole::Manager) {
+            $validatedData['role'] = UserRole::EndUser->value;
+            $validatedData['station_id'] = $request->user()->station_id;
+        } elseif (in_array($validatedData['role'], [UserRole::Accounting->value, UserRole::Delivery->value], true)) {
+            $validatedData['station_id'] = null;
+        }
 
         if (blank($validatedData['password'] ?? null)) {
             unset($validatedData['password']);
@@ -91,6 +112,7 @@ class UserController extends Controller
 
     public function updateStatus(Request $request, User $user): JsonResponse
     {
+        $this->authorizeManagerTarget($request, $user);
         $isActive = $request->validate(['is_active' => ['required', 'boolean']])['is_active'];
 
         if (! $isActive && $request->user()->is($user)) {
@@ -118,5 +140,12 @@ class UserController extends Controller
             'message' => $isActive ? 'Employee reactivated successfully.' : 'Employee deactivated successfully.',
             'user' => (new UserResource($user->fresh()->load('station')))->resolve(),
         ]);
+    }
+
+    private function authorizeManagerTarget(Request $request, User $user): void
+    {
+        if ($request->user()->role === UserRole::Manager) {
+            abort_unless($user->role === UserRole::EndUser && $user->station_id === $request->user()->station_id, 404);
+        }
     }
 }

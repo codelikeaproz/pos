@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'cashier' | 'accounting'
+export type UserRole = 'admin' | 'manager' | 'cashier' | 'accounting' | 'delivery'
 export type UserSex = 'male' | 'female'
 
 export type CurrentUser = {
@@ -8,7 +8,6 @@ export type CurrentUser = {
   sex: UserSex
   role: UserRole
   station: { id: number; name: string } | null
-  privileges: { id: number; description: string }[]
 }
 
 export type AuthStatus = 'unauthenticated' | 'authenticating' | 'authenticated'
@@ -29,5 +28,5 @@ export type ProfileInput = Pick<CurrentUser, 'name' | 'email' | 'sex'> & {
 }
 
 export function roleLabel(role: UserRole): string {
-  return role === 'admin' ? 'Admin' : role === 'accounting' ? 'Accounting' : 'Cashier'
+  return role === 'admin' ? 'Admin' : role === 'manager' ? 'Manager' : role === 'accounting' ? 'Accounting' : role === 'delivery' ? 'Delivery' : 'Cashier'
 }

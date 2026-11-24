@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderDetailResource;
 use App\Http\Resources\OrderHistoryResource;
@@ -30,7 +31,9 @@ class SalesReportController extends Controller
 
         return response()->json([
             'filters' => ['period' => $period, 'from' => $from->setTimezone('Asia/Manila')->toDateString(), 'to' => $to->subSecond()->setTimezone('Asia/Manila')->toDateString()],
-            'stations' => Station::query()->orderBy('name')->get(['id', 'name']),
+            'stations' => $request->user()->role === UserRole::Manager
+                ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name'])
+                : Station::query()->orderBy('name')->get(['id', 'name']),
             'summary' => [
                 'totalSales' => number_format((float) $summary->total_sales, 2, '.', ''),
                 'productSales' => number_format((float) $summary->product_sales, 2, '.', ''),
@@ -70,6 +73,9 @@ class SalesReportController extends Controller
     public function show(Request $request, Order $order): JsonResponse
     {
         abort_unless(in_array($order->transaction_type, ['SALE', 'MISC'], true), 404);
+        if ($request->user()->role === UserRole::Manager) {
+            abort_unless($order->station_id === $request->user()->station_id, 404);
+        }
 
         return response()->json(['order' => (new OrderDetailResource($order->load(['station', 'cashier', 'customer', 'voidedBy', 'orderItems.voids.voidedBy'])->loadSum('itemVoids', 'amount')))->resolve($request)]);
     }
@@ -98,7 +104,7 @@ class SalesReportController extends Controller
 
     private function filters(Request $request): array
     {
-        return $request->validate([
+        $filters = $request->validate([
             'period' => ['nullable', 'in:today,yesterday,this_week,this_month,custom'],
             'from' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
             'to' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -107,6 +113,12 @@ class SalesReportController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
         ]);
+        if ($request->user()->role === UserRole::Manager) {
+            abort_unless($request->user()->station_id, 409, 'This account is not assigned to a Station.');
+            $filters['station_id'] = $request->user()->station_id;
+        }
+
+        return $filters;
     }
 
     /** @param array<string, mixed> $filters */

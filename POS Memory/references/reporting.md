@@ -9,6 +9,8 @@
 
 ## Stable invariants
 
+- Manager reports ignore client Station selection and use the authenticated Manager's Station. Delivery sent/received/variance history is separate from Sales reporting.
+
 - Sales Report amounts and discounts come from persisted `orders` and `order_items`; Void amounts come from persisted void audit rows. Never infer them from current Prices.
 - The Sales Report separates `Product Sales` and `MISC`, while `Total Sales` is their combined final amount after voids. Transaction rows use Type, Void, and Amount; redundant Gross and Net labels are not shown.
 - Do not display a Cash Sales summary KPI/export row. Retain Credit / Utang, and use the Payment Method filter or transaction MOP for Cash-only review.

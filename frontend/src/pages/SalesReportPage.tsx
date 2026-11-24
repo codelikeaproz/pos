@@ -9,6 +9,7 @@ import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { SearchField } from '../components/ui/SearchField'
 import { Table, type TableColumn } from '../components/ui/Table'
 import { OrderDetailView } from '../features/orders/OrderDetailView'
+import { useAuth } from '../features/auth/AuthContext'
 import { formatManilaDateTime } from '../lib/dateTime'
 import { AppIcons, iconStroke } from '../lib/icons'
 import { formatPrice } from '../lib/posCalculations'
@@ -19,6 +20,8 @@ import type { SalesReportData, SalesReportPeriod } from '../types/salesReport'
 import './sales-report-page.css'
 
 export function SalesReportPage() {
+  const { currentUser } = useAuth()
+  const stationScoped = currentUser?.role === 'manager'
   const [period, setPeriod] = useState<SalesReportPeriod>('this_month')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -78,12 +81,12 @@ export function SalesReportPage() {
   const summary = data?.summary
 
   return <section className="page sales-report-page">
-    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">Review historical sales and transaction activity.</p></div><Button variant="outline" disabled={exporting || loading || (period === 'custom' && (!from || !to))} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting…' : 'Export Excel'}</Button></header>
+    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">Review historical sales and transaction activity.</p></div>{!stationScoped ? <Button variant="outline" disabled={exporting || loading || (period === 'custom' && (!from || !to))} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting…' : 'Export Excel'}</Button> : null}</header>
     <div className="sales-report__filters">
       <div><Label htmlFor="report-period">Period</Label><select id="report-period" className="ui-input" value={period} onChange={(event) => { setPeriod(event.target.value as SalesReportPeriod); setPage(1) }}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="this_month">This Month</option><option value="custom">Custom Range</option></select></div>
       <div><Label htmlFor="report-from">From</Label><Input id="report-from" type="date" disabled={period !== 'custom'} value={period === 'custom' ? from : data?.filters.from ?? ''} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></div>
       <div><Label htmlFor="report-to">To</Label><Input id="report-to" type="date" disabled={period !== 'custom'} min={from || undefined} value={period === 'custom' ? to : data?.filters.to ?? ''} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></div>
-      <div><Label htmlFor="report-station">Station</Label><select id="report-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{data?.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div>
+      {!stationScoped ? <div><Label htmlFor="report-station">Station</Label><select id="report-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{data?.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
       <div><Label htmlFor="report-payment">Payment Method</Label><select id="report-payment" className="ui-input" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setPage(1) }}><option value="">All</option><option value="cash">Cash</option><option value="credit">Credit / Utang</option></select></div>
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}

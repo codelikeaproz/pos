@@ -4,6 +4,16 @@
 # University HomeStay POS
 ## Development Handoff
 
+## Phase 10.26 Handoff — 2026-11-24
+
+Phase 10.26 adds Manager and Delivery roles while making `users.role` the only active authorization authority. Privilege UI/API/business paths are removed; legacy privilege tables remain deprecated and inert. Managers are server-scoped to their assigned Station across Dashboard, POS, inventory, Spoilage, Credit read-only history, O.R/MISC, remittance, reports, Monthly End, Customer basic management, and own-Station Cashier management. Manager User writes are forced to Cashier and the Manager's Station.
+
+Item Delivery is now a two-party receiving workflow. Delivery/Admin senders create editable Drafts and submit them without changing stock. A target-Station Manager or Admin confirms actual quantities; SHORT/OVER notes are mandatory, and only confirmation posts actual received quantity to Station Inventory and a DELIVERY movement. Persistent recipient-scoped notifications connect submission to Manager review and confirmation back to the sender.
+
+Delivery modal follow-ups use a cleaner Draft structure: Available/Selected Items remain side by side below Target Station, Available checkboxes stack as block rows, Item Code is hidden from the selection UI, and Sender Note is below the item area. Pending Receipt now uses a single aligned table for Item, Sent Quantity, Quantity Received, and row-level Receiver Note, with the Overall Receiver Note below it.
+
+The existing Item Delivery create migrations now own the receiving schema directly; the temporary receiving alter migration was removed under the clean-development migration policy. A clean MySQL migration/seed passed and now provides all five role logins. The full Laravel suite passed with **193 tests / 1,654 assertions**; Pint, TypeScript, Electron production build, and Graphify passed/refreshed. Manual role/receiving checks remain in [[phases/10.26-operational-roles-delivery/CONTEXT]]. No commit or push was performed.
+
 ## Phase 10.25 Handoff — 2026-11-17
 
 Phase 10.25 is implemented and stakeholder-accepted after manual logic testing on 2026-11-23. POS F8 preserves the current item cart and collects required Reference Number, Organization/Payer, and Description. Applying those details classifies the same authoritative checkout as a MISC Order. Amount is calculated from cart Items; Cash or Credit / Utang, Senior discount, current Prices, stock deduction, Inventory Movements, Station/cashier snapshots, shared O.R numbering, receipt preview, and printer output all reuse the existing Order flow.

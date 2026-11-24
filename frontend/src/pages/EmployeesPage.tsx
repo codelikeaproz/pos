@@ -261,6 +261,7 @@ export function EmployeesPage() {
             errors={fieldErrors}
             disabled={submitting}
             options={options}
+            managerMode={currentUser?.role === 'manager'}
             onSubmit={(input) => void handleSave(input)}
           />
         ) : null}

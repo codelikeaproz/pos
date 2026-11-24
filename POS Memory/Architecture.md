@@ -1,6 +1,10 @@
 # University HomeStay POS
 ## Architecture
 
+### Phase 10.26 — Role + Station authorization and Delivery receiving (2026-11-24)
+
+`users.role` authorizes Admin, Manager, Cashier, Accounting, and Delivery. `StationAccessService` applies Manager/Cashier Station scope; Privilege tables are legacy-only. Delivery Draft/submission stores sent snapshots but never stock. Target-Station Manager/Admin receipt locks the Delivery, stores actual quantities, derives variance, posts one actual-quantity DELIVERY movement, and closes it. Persistent notifications connect sender and receiver without granting authority.
+
 ### Phase 10.25 — MISC Payment and Cashier Report (2026-11-17)
 
 MISC is an Order classification, not a second transaction aggregate. `orders.transaction_type = MISC` stores the Station/cashier snapshots inherited by every Order plus required `misc_reference_number`, `misc_payer_name`, and `misc_description`. The existing atomic checkout owns Item snapshots, Senior discount, Cash or Credit, stock deduction, inventory movements, daily O.R allocation, and receipt data. Regular Sales reports filter `transaction_type = SALE`; MISC history reads the same immutable Order resources.

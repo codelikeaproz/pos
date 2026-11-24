@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\MonthlyEndReport;
-use App\Models\Privilege;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
@@ -24,7 +23,6 @@ class MonthlyEndReconciliationApiTest extends TestCase
 
         $this->postJson($url, ['itemIds' => [$items['ITEM']->id]])->assertUnauthorized();
         $cashier = User::factory()->endUser()->create();
-        $cashier->privileges()->attach(Privilege::query()->create(['description' => 'Stockman']));
         Sanctum::actingAs($cashier);
         $this->postJson($url, ['itemIds' => [$items['ITEM']->id]])->assertForbidden();
         Sanctum::actingAs($admin);

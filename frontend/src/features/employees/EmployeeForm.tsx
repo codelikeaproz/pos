@@ -15,13 +15,16 @@ type EmployeeFormProps = {
   errors: EmployeeFieldErrors
   disabled?: boolean
   options: EmployeeOptions
+  managerMode?: boolean
   onSubmit: (input: EmployeeInput) => void
 }
 
 const ROLES = [
   { value: 'admin', label: 'Admin' },
+  { value: 'manager', label: 'Manager' },
   { value: 'cashier', label: 'Cashier' },
-  { value: 'accounting', label: 'Accounting' }
+  { value: 'accounting', label: 'Accounting' },
+  { value: 'delivery', label: 'Delivery' }
 ]
 
 export function EmployeeForm({
@@ -30,6 +33,7 @@ export function EmployeeForm({
   errors,
   disabled = false,
   options,
+  managerMode = false,
   onSubmit
 }: EmployeeFormProps) {
   const [name, setName] = useState(employee?.name ?? '')
@@ -38,6 +42,7 @@ export function EmployeeForm({
   const [role, setRole] = useState<UserRole>(employee?.role ?? 'cashier')
   const [sex, setSex] = useState<UserSex>(employee?.sex ?? 'male')
   const [stationId, setStationId] = useState(employee?.station?.id ?? 0)
+  const effectiveStationId = managerMode ? (options.stations[0]?.id ?? stationId) : stationId
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -47,7 +52,7 @@ export function EmployeeForm({
       email: email.trim(),
       role,
       sex,
-      station_id: stationId || null
+      station_id: effectiveStationId || null
     }
 
     if (password) {
@@ -152,19 +157,20 @@ export function EmployeeForm({
       </div>
 
       <div className="employee-form__field">
-        <Label htmlFor={`${formId}-station`}>Station</Label>
+        <Label htmlFor={`${formId}-station`} required={managerMode || role === 'manager' || role === 'cashier'}>Station</Label>
         <Select
           id={`${formId}-station`}
-          value={stationId || ''}
+          value={effectiveStationId || ''}
           onChange={(event) => setStationId(Number(event.target.value))}
-          options={[{ value: '', label: 'No Station' }, ...options.stations.map((station) => ({ value: String(station.id), label: station.name }))]}
-          disabled={disabled}
+          options={[...(managerMode ? [] : [{ value: '', label: 'No Station' }]), ...options.stations.map((station) => ({ value: String(station.id), label: station.name }))]}
+          disabled={disabled || managerMode}
+          required={managerMode || role === 'manager' || role === 'cashier'}
           error={Boolean(errors.station_id)}
         />
         {errors.station_id ? <span className="page__field-error">{errors.station_id}</span> : null}
       </div>
 
-      <div className="employee-form__field">
+      {!managerMode ? <div className="employee-form__field">
         <Label htmlFor={`${formId}-role`} required>
           Role
         </Label>
@@ -183,7 +189,7 @@ export function EmployeeForm({
             {errors.role}
           </span>
         ) : null}
-      </div>
+      </div> : null}
     </form>
   )
 }

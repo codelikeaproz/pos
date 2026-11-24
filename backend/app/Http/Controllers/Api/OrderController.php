@@ -22,7 +22,7 @@ class OrderController extends Controller
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
 
-        $stationId = $user->role === UserRole::EndUser ? $user->station_id : ($validated['station_id'] ?? null);
+        $stationId = in_array($user->role, [UserRole::EndUser, UserRole::Manager], true) ? $user->station_id : ($validated['station_id'] ?? null);
 
         return $this->history($request, $validated, $stationId, null, $user->role === UserRole::EndUser ? $user->id : null);
     }
@@ -31,14 +31,14 @@ class OrderController extends Controller
     {
         $validated = $this->validateFilters($request);
 
-        return $this->history($request, $validated, $validated['station_id'] ?? null);
+        return $this->history($request, $validated, $request->user()->role === UserRole::Manager ? $request->user()->station_id : ($validated['station_id'] ?? null));
     }
 
     public function miscOrders(Request $request): JsonResponse
     {
         $validated = $this->validateFilters($request);
 
-        return $this->history($request, $validated, $validated['station_id'] ?? null, 'MISC');
+        return $this->history($request, $validated, $request->user()->role === UserRole::Manager ? $request->user()->station_id : ($validated['station_id'] ?? null), 'MISC');
     }
 
     public function miscOrder(Request $request, Order $order): JsonResponse
@@ -134,6 +134,10 @@ class OrderController extends Controller
 
     private function detail(Request $request, Order $order): JsonResponse
     {
+        if ($request->user()->role === UserRole::Manager) {
+            abort_unless($order->station_id === $request->user()->station_id, 404);
+        }
+
         return response()->json(['order' => (new OrderDetailResource($this->loadDetail($order)))->resolve($request)]);
     }
 

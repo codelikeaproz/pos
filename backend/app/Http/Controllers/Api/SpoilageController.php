@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSpoilageRequest;
 use App\Http\Resources\SpoilageResource;
@@ -28,6 +29,7 @@ class SpoilageController extends Controller
         ]);
         $search = trim($validated['search'] ?? '');
         $spoilages = Spoilage::query()->with(['station', 'recordedBy'])->withCount('items')
+            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
             ->when(isset($validated['station_id']), fn ($query) => $query->where('station_id', $validated['station_id']))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('spoilage_number', 'like', "%{$search}%")
@@ -46,15 +48,16 @@ class SpoilageController extends Controller
             'item_search' => ['nullable', 'string', 'max:100'],
         ]);
         $search = trim($validated['item_search'] ?? '');
-        $stock = isset($validated['station_id']) ? StationItem::query()->with('item')
-            ->where('station_items.station_id', $validated['station_id'])->where('station_items.quantity', '>', 0)
+        $stationId = $request->user()->role === UserRole::Manager ? $request->user()->station_id : ($validated['station_id'] ?? null);
+        $stock = $stationId ? StationItem::query()->with('item')
+            ->where('station_items.station_id', $stationId)->where('station_items.quantity', '>', 0)
             ->when($search !== '', fn ($query) => $query->whereHas('item', fn ($item) => $item
                 ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")))
             ->join('items', 'items.id', '=', 'station_items.item_id')
             ->select('station_items.*')->orderBy('items.name')->limit(50)->get() : collect();
 
         return response()->json([
-            'stations' => Station::query()->orderBy('name')->get(['id', 'name']),
+            'stations' => $request->user()->role === UserRole::Manager ? Station::query()->whereKey($stationId)->get(['id', 'name']) : Station::query()->orderBy('name')->get(['id', 'name']),
             'items' => $stock->map(fn ($row) => [
                 'id' => $row->item_id,
                 'itemCode' => $row->item->item_code,
@@ -67,12 +70,19 @@ class SpoilageController extends Controller
 
     public function show(Request $request, Spoilage $spoilage): JsonResponse
     {
+        if ($request->user()->role === UserRole::Manager) {
+            abort_unless($spoilage->station_id === $request->user()->station_id, 404);
+        }
+
         return response()->json(['spoilage' => (new SpoilageResource($spoilage->load(['station', 'recordedBy', 'items'])->loadCount('items')))->resolve($request)]);
     }
 
     public function store(StoreSpoilageRequest $request): JsonResponse
     {
         $data = $request->validated();
+        if ($request->user()->role === UserRole::Manager) {
+            $data['stationId'] = $request->user()->station_id;
+        }
         $spoilage = DB::transaction(function () use ($request, $data) {
             $incidentDate = $data['incidentDate'] ?? CarbonImmutable::now('Asia/Manila')->toDateString();
             $requested = collect($data['items'])->sortBy('itemId')->values();

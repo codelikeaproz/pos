@@ -204,7 +204,7 @@ class SpoilageApiTest extends TestCase
         Sanctum::actingAs($admin);
         $this->postJson('/api/spoilages', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => '8.00']]])
             ->assertConflict()->assertJsonPath('currentStock.0.available', '7.00');
-        $this->postJson('/api/item-deliveries', ['stationId' => $station->id, 'receivedById' => $cashier->id, 'items' => [['itemId' => $item->id, 'quantity' => '5.00']]])->assertCreated();
+        $this->receiveDelivery($station, $item, '5.00');
         $this->assertSame('12.00', $stock->fresh()->quantity);
         $this->postJson('/api/spoilages', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => '2.00']]])->assertCreated();
         $this->putJson('/api/station-items/'.$stock->id, ['quantity' => '11.00'])->assertOk();
@@ -224,8 +224,8 @@ class SpoilageApiTest extends TestCase
         $item->prices()->create(['amount' => '10.00', 'is_active' => true]);
 
         Sanctum::actingAs($admin);
-        $this->postJson('/api/item-deliveries', ['stationId' => $stationA->id, 'receivedById' => $cashierA->id, 'items' => [['itemId' => $item->id, 'quantity' => '20.00']]])->assertCreated();
-        $this->postJson('/api/item-deliveries', ['stationId' => $stationB->id, 'receivedById' => $cashierB->id, 'items' => [['itemId' => $item->id, 'quantity' => '10.00']]])->assertCreated();
+        $this->receiveDelivery($stationA, $item, '20.00');
+        $this->receiveDelivery($stationB, $item, '10.00');
 
         Sanctum::actingAs($cashierA);
         $this->postJson('/api/pos/checkout', ['items' => [['itemId' => $item->id, 'quantity' => '3.00', 'expectedUnitPrice' => '10.00']], 'paymentMethod' => 'cash', 'cashReceived' => '30.00'])->assertCreated();
@@ -241,6 +241,13 @@ class SpoilageApiTest extends TestCase
     private function setupStation(): array
     {
         return [Station::query()->create(['name' => 'Main', 'location' => 'Main']), User::factory()->admin()->create()];
+    }
+
+    private function receiveDelivery(Station $station, Item $item, string $quantity): void
+    {
+        $delivery = $this->postJson('/api/item-deliveries', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => $quantity]]])->assertCreated()->json('delivery');
+        $this->postJson("/api/item-deliveries/{$delivery['id']}/submit")->assertOk();
+        $this->postJson("/api/item-deliveries/{$delivery['id']}/receive", ['items' => [['id' => $delivery['items'][0]['id'], 'quantityReceived' => $quantity]]])->assertOk();
     }
 
     private function item(string $code, string $name): Item

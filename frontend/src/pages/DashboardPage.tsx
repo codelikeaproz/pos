@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { Table, type TableColumn } from '../components/ui/Table'
 import { OrderDetailView } from '../features/orders/OrderDetailView'
+import { useAuth } from '../features/auth/AuthContext'
 import { AppIcons, iconStroke } from '../lib/icons'
 import { getUserFacingApiMessage } from '../services/apiClient'
 import { loadDashboard, type DashboardData } from '../services/dashboardService'
@@ -22,6 +23,8 @@ function peso(value: string): string {
 }
 
 export function DashboardPage() {
+  const { currentUser } = useAuth()
+  const stationScoped = currentUser?.role === 'manager'
   const [stationId, setStationId] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
   const [page, setPage] = useState(1)
@@ -80,6 +83,9 @@ export function DashboardPage() {
     { label: 'Credit / Utang', value: peso(summary?.credit ?? '0'), context: 'Credit orders today' }
   ]
   const operationalKpis: Kpi[] = [
+    { label: 'MISC', value: peso(summary?.misc ?? '0'), context: 'MISC payments today' },
+    { label: 'Void Sales', value: peso(summary?.voidSales ?? '0'), context: 'Voided amount today', tone: 'warning' },
+    { label: 'Active Cashiers', value: summary?.activeCashiers ?? 0, context: 'Cashiers with activity today' },
     { label: 'Unremitted Cash', value: peso(summary?.unremittedCash ?? '0'), context: 'Awaiting remittance', tone: 'warning' },
     { label: 'Low Stock', value: summary?.lowStock ?? 0, context: 'Items need attention', tone: 'warning' },
     { label: 'Out of Stock', value: summary?.outOfStock ?? 0, context: 'Unavailable items', tone: 'danger' }
@@ -100,7 +106,7 @@ export function DashboardPage() {
     <section className="page dashboard-page">
       <header className="page__header dashboard-page__header">
         <div><h1 className="page__title">Dashboard</h1><p className="page__description">{date} • {selectedStation}</p></div>
-        <label className="dashboard-page__station"><span>Station</span><select className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label>
+        {!stationScoped ? <label className="dashboard-page__station"><span>Station</span><select className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label> : null}
       </header>
 
       {error ? <Alert tone="warning">{error}</Alert> : null}

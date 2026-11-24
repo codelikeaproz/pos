@@ -9,6 +9,8 @@
 
 ## Stable invariants
 
+- Phase 10.26 Delivery submission has no stock effect. Only receipt confirmation adds actual `quantity_received` and one positive DELIVERY movement; repeat confirmation is rejected. See [[phases/10.26-operational-roles-delivery/CONTEXT]].
+
 - `station_items.quantity` is authoritative Station stock. Product Management does not own stock quantity; Station Inventory monitors it.
 - Movement signs: SALE negative, DELIVERY positive, SPOILAGE negative, ADJUSTMENT signed.
 - Stock status: quantity at or below 0 is Out of Stock; positive quantity at or below the Item's reorder point is Low Stock; above the threshold is Normal.

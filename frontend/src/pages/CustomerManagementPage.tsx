@@ -15,12 +15,14 @@ import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
 import { addCustomer, loadCustomers, updateCustomer, updateCustomerStatus } from '../services/customerService'
 import type { Customer, CustomerInput, CustomerList } from '../types/customer'
 import './customer-management-page.css'
+import { useAuth } from '../features/auth/AuthContext'
 
 const EMPTY: CustomerList = { customers: [], currentPage: 1, lastPage: 1, total: 0 }
 const money = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
 const blank = (): CustomerInput => ({ employee_number: null, first_name: '', middle_name: null, last_name: '', sex: null, birth_date: null, address: '', credit_limit: '500.00', is_active: true })
 
 export function CustomerManagementPage() {
+  const { currentUser } = useAuth()
   const { showToast } = useToast()
   const [list, setList] = useState(EMPTY), [searchInput, setSearchInput] = useState(''), [search, setSearch] = useState('')
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState<AdminPageSize>(10)
@@ -66,7 +68,7 @@ export function CustomerManagementPage() {
       <Label htmlFor="customer-sex">Sex</Label><select id="customer-sex" className="ui-input" value={form.sex ?? ''} onChange={(e) => field('sex', (e.target.value || null) as CustomerInput['sex'])}><option value="">Not specified</option><option value="male">Male</option><option value="female">Female</option></select>
       <Label htmlFor="customer-birth">Birth Date</Label><Input id="customer-birth" type="date" value={form.birth_date ?? ''} onChange={(e) => field('birth_date', e.target.value || null)} />
       <Label htmlFor="customer-address" required>Address</Label><textarea id="customer-address" className="ui-input" value={form.address} onChange={(e) => field('address', e.target.value)} />
-      <Label htmlFor="customer-limit" required>Credit Limit</Label><Input id="customer-limit" inputMode="decimal" value={form.credit_limit} onChange={(e) => field('credit_limit', e.target.value)} />
+      {currentUser?.role !== 'manager' ? <><Label htmlFor="customer-limit" required>Credit Limit</Label><Input id="customer-limit" inputMode="decimal" value={form.credit_limit} onChange={(e) => field('credit_limit', e.target.value)} /></> : null}
       {formError ? <Alert tone="error">{formError}</Alert> : null}
     </div></Modal>
   </section>

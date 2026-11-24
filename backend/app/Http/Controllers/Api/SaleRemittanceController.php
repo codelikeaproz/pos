@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSaleRemittanceRequest;
 use App\Http\Resources\SaleRemittanceResource;
@@ -23,6 +24,7 @@ class SaleRemittanceController extends Controller
         ]);
         $search = trim($validated['search'] ?? '');
         $orders = Order::query()->where('payment_method', 'cash')->where('status', '!=', 'VOIDED')->withSum('itemVoids', 'amount')
+            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
             ->with(['customer', 'station', 'cashier', 'remittedBy'])
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('order_number', 'like', "%{$search}%")
@@ -50,6 +52,9 @@ class SaleRemittanceController extends Controller
             }
             if ($orders->contains(fn (Order $order) => $order->payment_method !== 'cash' || $order->remitted_at !== null)) {
                 abort(409, 'One or more selected Orders are no longer eligible. Nothing was remitted.');
+            }
+            if ($request->user()->role === UserRole::Manager && $orders->contains(fn (Order $order) => $order->station_id !== $request->user()->station_id)) {
+                abort(404);
             }
             $totalCents = $orders->sum(function (Order $order) {
                 [$whole, $fraction] = array_pad(explode('.', $order->total_amount, 2), 2, '');

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\InventoryMovement;
 use App\Models\Item;
-use App\Models\Privilege;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
@@ -16,11 +15,10 @@ class MonthlyEndReportApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_routes_are_admin_only_even_with_business_privilege(): void
+    public function test_routes_reject_cashiers(): void
     {
         $this->getJson('/api/monthly-end-reports')->assertUnauthorized();
         $cashier = User::factory()->endUser()->create();
-        $cashier->privileges()->attach(Privilege::query()->create(['description' => 'Stockman']));
         Sanctum::actingAs($cashier);
         $this->getJson('/api/monthly-end-reports')->assertForbidden();
         $this->postJson('/api/monthly-end-reports', [])->assertForbidden();

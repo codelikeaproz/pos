@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReconcileMonthlyEndItemsRequest;
 use App\Http\Requests\StoreMonthlyEndReportRequest;
@@ -30,6 +31,7 @@ class MonthlyEndReportController extends Controller
             'per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
         ]);
         $reports = MonthlyEndReport::query()->with(['station', 'createdBy', 'finalizedBy'])
+            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
             ->when(isset($filters['report_month']), fn ($query) => $query->where('report_month', $filters['report_month']))
             ->when(isset($filters['report_year']), fn ($query) => $query->where('report_year', $filters['report_year']))
             ->when(isset($filters['station_id']), fn ($query) => $query->where('station_id', $filters['station_id']))
@@ -37,12 +39,15 @@ class MonthlyEndReportController extends Controller
             ->orderByDesc('created_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
 
         return MonthlyEndReportResource::collection($reports)
-            ->additional(['stations' => Station::query()->orderBy('name')->get(['id', 'name'])])->response();
+            ->additional(['stations' => $request->user()->role === UserRole::Manager ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name']) : Station::query()->orderBy('name')->get(['id', 'name'])])->response();
     }
 
     public function store(StoreMonthlyEndReportRequest $request): JsonResponse
     {
         $data = $request->validated();
+        if ($request->user()->role === UserRole::Manager) {
+            $data['stationId'] = $request->user()->station_id;
+        }
         $report = DB::transaction(function () use ($request, $data) {
             $station = Station::query()->whereKey($data['stationId'])->lockForUpdate()->firstOrFail();
             if (MonthlyEndReport::query()->where('station_id', $station->id)->where('report_month', $data['reportMonth'])->where('report_year', $data['reportYear'])->exists()) {
@@ -80,11 +85,14 @@ class MonthlyEndReportController extends Controller
 
     public function show(Request $request, MonthlyEndReport $monthlyEndReport): JsonResponse
     {
+        $this->authorizeManager($request, $monthlyEndReport);
+
         return response()->json(['report' => (new MonthlyEndReportResource($monthlyEndReport->load($this->detailRelations())))->resolve($request)]);
     }
 
     public function updateCounts(UpdateMonthlyEndCountsRequest $request, MonthlyEndReport $monthlyEndReport): JsonResponse
     {
+        $this->authorizeManager($request, $monthlyEndReport);
         $report = DB::transaction(function () use ($request, $monthlyEndReport) {
             $report = MonthlyEndReport::query()->whereKey($monthlyEndReport->id)->lockForUpdate()->firstOrFail();
             $this->ensureDraft($report);
@@ -105,6 +113,7 @@ class MonthlyEndReportController extends Controller
 
     public function finalize(Request $request, MonthlyEndReport $monthlyEndReport): JsonResponse
     {
+        $this->authorizeManager($request, $monthlyEndReport);
         $report = DB::transaction(function () use ($request, $monthlyEndReport) {
             $report = MonthlyEndReport::query()->whereKey($monthlyEndReport->id)->lockForUpdate()->firstOrFail();
             $this->ensureDraft($report);
@@ -219,6 +228,13 @@ class MonthlyEndReportController extends Controller
     {
         if ($report->status !== MonthlyEndReport::STATUS_DRAFT) {
             throw ValidationException::withMessages(['report' => ['Finalized Monthly End Inventory reports are read-only.']]);
+        }
+    }
+
+    private function authorizeManager(Request $request, MonthlyEndReport $report): void
+    {
+        if ($request->user()->role === UserRole::Manager) {
+            abort_unless($report->station_id === $request->user()->station_id, 404);
         }
     }
 }

@@ -27,6 +27,7 @@ Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD
 - Reconciliation reversal or unreconcile workflow
 - Automatic low-stock notifications and replenishment remain deferred; the Item-level reorder threshold and visual Low Stock status are active.
 - A dedicated Stock Threshold configuration UI for editing `items.reorder_point` remains deferred. Product Management must not expose the threshold.
+- Delivery cancellation/rejection, received-Delivery reversal, and Delivery Excel/PDF export remain deferred. Confirmed Delivery stock is immutable in Phase 10.26.
 
 ## Reporting
 
@@ -43,7 +44,8 @@ Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD
 ## Other
 
 - Removed Consignee and Consignment Account workflows require new stakeholder analysis before reintroduction.
-- Any Privilege-to-permission/RBAC redesign requires stakeholder consultation. Self-service name, email, sex, and confirmed password updates are implemented in My Profile.
+- Privilege and Privilege Assignment are retired and their legacy tables are inert. Any future configurable RBAC redesign requires stakeholder consultation; `users.role` is the current authority.
+- Notification email/SMS and a shared navbar unread bell are deferred; persistent in-app Manager/Delivery notification history is active.
 - Broader audit logging and configurable operational KPI thresholds remain deferred. Account deactivation/reactivation is implemented and replaces User deletion.
 ## Customer extensions
 

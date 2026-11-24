@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreStationItemRequest;
 use App\Http\Requests\UpdateStationItemRequest;
@@ -21,6 +22,7 @@ class StationItemController extends Controller
         $validated = $request->validate(['station_id' => ['nullable', 'integer', 'exists:stations,id']]);
         $searchTerm = $request->string('search')->trim()->toString();
         $stationItems = StationItem::query()->with(['station', 'item'])->withExists('movements')
+            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
             ->when(isset($validated['station_id']), fn ($query) => $query->where('station_id', $validated['station_id']))
             ->when($searchTerm !== '', fn ($query) => $query->whereHas('item', fn ($itemQuery) => $itemQuery
                 ->where('name', 'like', "%{$searchTerm}%")
@@ -38,7 +40,7 @@ class StationItemController extends Controller
         $searchTerm = $request->string('item_search')->trim()->toString();
 
         return response()->json([
-            'stations' => Station::query()->orderBy('name')->get(['id', 'name']),
+            'stations' => $request->user()->role === UserRole::Manager ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name']) : Station::query()->orderBy('name')->get(['id', 'name']),
             'items' => Item::query()
                 ->when($searchTerm !== '', fn ($query) => $query->where(fn ($search) => $search
                     ->where('name', 'like', "%{$searchTerm}%")->orWhere('item_code', 'like', "%{$searchTerm}%")))

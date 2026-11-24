@@ -15,7 +15,9 @@ return new class extends Migration
             $table->string('item_code');
             $table->string('item_name');
             $table->string('unit');
-            $table->decimal('quantity', 12, 2);
+            $table->decimal('quantity_sent', 12, 2);
+            $table->decimal('quantity_received', 12, 2)->nullable();
+            $table->text('receiver_note')->nullable();
             $table->timestamps();
             $table->unique(['item_delivery_id', 'item_id']);
         });

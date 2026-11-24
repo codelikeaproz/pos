@@ -2,6 +2,13 @@
 
 ## Development Rules
 
+### Phase 10.26 operational authorization rules
+
+- `users.role` is the sole active authorization authority; Privileges are not permissions.
+- Manager access is constrained to the authenticated Manager's Station. Manager User writes force Cashier and that Station; Manager cannot edit Customer credit limits.
+- Delivery users own sender Drafts/history. Submission never posts inventory.
+- Only the target-Station Manager or Admin confirms receipt. Inventory increases by actual received quantity exactly once. SHORT/OVER requires a line note.
+
 ### Developer context architecture
 
 - Use **Obsidian + Graphify + ICM** as complementary development tools. Obsidian visualizes the POS Memory vault, ICM routes selective context, and Graphify discovers source-code relationships.

@@ -31,7 +31,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login successful.',
-            'user' => (new UserResource($user->load('privileges')))->resolve(),
+            'user' => (new UserResource($user->load('station')))->resolve(),
             'token' => $token,
         ]);
     }
@@ -48,7 +48,7 @@ class AuthController extends Controller
     public function currentUser(Request $request): JsonResponse
     {
         return response()->json([
-            'user' => (new UserResource($request->user()->load('privileges')))->resolve(),
+            'user' => (new UserResource($request->user()->load('station')))->resolve(),
         ]);
     }
 
@@ -64,7 +64,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Profile updated successfully.',
-            'user' => (new UserResource($user->fresh()->load('privileges')))->resolve(),
+            'user' => (new UserResource($user->fresh()->load('station')))->resolve(),
         ]);
     }
 }

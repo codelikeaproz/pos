@@ -42,7 +42,7 @@ class CashierReportController extends Controller
     private function stationId(Request $request, array $filters): ?int
     {
         $user = $request->user();
-        if ($user->role === UserRole::EndUser) {
+        if (in_array($user->role, [UserRole::EndUser, UserRole::Manager], true)) {
             abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
 
             return (int) $user->station_id;
@@ -53,7 +53,7 @@ class CashierReportController extends Controller
 
     private function stations(Request $request): array
     {
-        if ($request->user()->role === UserRole::EndUser) {
+        if (in_array($request->user()->role, [UserRole::EndUser, UserRole::Manager], true)) {
             return Station::query()->whereKey($request->user()->station_id)->get(['id', 'name'])->all();
         }
 

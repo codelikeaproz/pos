@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
@@ -8,152 +9,120 @@ import { Label } from '../components/ui/Label'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { SearchField } from '../components/ui/SearchField'
 import { Table, type TableColumn } from '../components/ui/Table'
+import { useAuth } from '../features/auth/AuthContext'
 import { formatManilaDateTime } from '../lib/dateTime'
 import { AppIcons, iconSize } from '../lib/icons'
 import { formatQuantity } from '../lib/posCalculations'
 import { getUserFacingApiMessage } from '../services/apiClient'
-import { createDelivery, loadDeliveries, loadDelivery, loadDeliveryOptions } from '../services/itemDeliveryService'
+import { createDelivery, loadDeliveries, loadDelivery, loadDeliveryOptions, receiveDelivery, submitDelivery, updateDelivery } from '../services/itemDeliveryService'
 import type { DeliveryList, DeliveryOptions, ItemDelivery } from '../types/itemDelivery'
 import './item-deliveries-page.css'
 
 type CartLine = DeliveryOptions['items'][number] & { quantity: string }
+type ReceiptLine = { id: number; quantityReceived: string; receiverNote: string }
 const EMPTY: DeliveryList = { deliveries: [], currentPage: 1, lastPage: 1, total: 0 }
-const NO_OPTIONS: DeliveryOptions = { stations: [], receivers: [], items: [] }
-const validQuantity = (value: string) => /^\d{1,9}(\.\d{1,2})?$/.test(value) && Number(value) > 0
+const NO_OPTIONS: DeliveryOptions = { stations: [], items: [] }
+const validSent = (value: string) => /^\d{1,9}(\.\d{1,2})?$/.test(value) && Number(value) > 0
+const validReceived = (value: string) => /^\d{1,9}(\.\d{1,2})?$/.test(value)
 
 export function ItemDeliveriesPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { currentUser } = useAuth()
+  const canSend = currentUser?.role === 'admin' || currentUser?.role === 'delivery'
+  const canReceive = currentUser?.role === 'admin' || currentUser?.role === 'manager'
   const [list, setList] = useState(EMPTY)
   const [options, setOptions] = useState(NO_OPTIONS)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
-  const [filterStation, setFilterStation] = useState('')
   const [stationId, setStationId] = useState('')
-  const [receiverId, setReceiverId] = useState('')
-  const [itemSearchInput, setItemSearchInput] = useState('')
-  const [itemSearch, setItemSearch] = useState('')
+  const [senderNote, setSenderNote] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
   const [creating, setCreating] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const [result, setResult] = useState<ItemDelivery | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
   const [detail, setDetail] = useState<ItemDelivery | null>(null)
+  const [receipt, setReceipt] = useState<ReceiptLine[]>([])
+  const [receiverNote, setReceiverNote] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true); setError(null)
-    try { setList(await loadDeliveries(search, filterStation, page, pageSize, signal)) }
-    catch (failure) { if (!signal?.aborted) setError(getUserFacingApiMessage(failure)) }
-    finally { if (!signal?.aborted) setLoading(false) }
-  }, [search, filterStation, page, pageSize])
-
+  const refresh = useCallback(async (signal?: AbortSignal) => { setLoading(true); setError(null); try { setList(await loadDeliveries(search, '', page, pageSize, signal)) } catch (failure) { if (!signal?.aborted) setError(getUserFacingApiMessage(failure)) } finally { if (!signal?.aborted) setLoading(false) } }, [search, page, pageSize])
   useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setSearch(searchInput.trim()) }, 350); return () => window.clearTimeout(timer) }, [searchInput])
   useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort() }, [refresh])
-  useEffect(() => { const timer = window.setTimeout(() => setItemSearch(itemSearchInput.trim()), 350); return () => window.clearTimeout(timer) }, [itemSearchInput])
+  useEffect(() => { if (!canSend) return; const controller = new AbortController(); void loadDeliveryOptions('', '', controller.signal).then(setOptions).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) }); return () => controller.abort() }, [canSend])
   useEffect(() => {
+    const id = Number(searchParams.get('delivery'))
+    if (!Number.isInteger(id) || id < 1) return
     const controller = new AbortController()
-    void loadDeliveryOptions(creating ? stationId : '', creating ? itemSearch : '', controller.signal).then(setOptions).catch((failure) => {
-      if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure))
-    })
+    void loadDelivery(id, controller.signal).then((value) => {
+      setDetail(value)
+      setReceipt((value.items ?? []).map((line) => ({ id: line.id, quantityReceived: line.quantitySent, receiverNote: '' })))
+      setSearchParams({}, { replace: true })
+    }).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) })
     return () => controller.abort()
-  }, [creating, stationId, itemSearch])
+  }, [searchParams, setSearchParams])
 
-  function openForm() { setStationId(''); setReceiverId(''); setCart([]); setItemSearchInput(''); setError(null); setCreating(true) }
-  function submitForm() {
-    if (!stationId || !receiverId || cart.length === 0 || cart.some((line) => !validQuantity(line.quantity))) {
-      setError('Choose a Station and Receiver, then enter a positive quantity (up to two decimal places) for each item.')
-      return
-    }
-    setError(null); setConfirming(true)
+  async function view(row: ItemDelivery) { try { const value = await loadDelivery(row.id); setDetail(value); setReceipt((value.items ?? []).map((line) => ({ id: line.id, quantityReceived: line.quantitySent, receiverNote: '' }))); setReceiverNote('') } catch (failure) { setError(getUserFacingApiMessage(failure)) } }
+  async function saveDraft() {
+    if (!stationId || cart.length === 0 || cart.some((line) => !validSent(line.quantity))) { setError('Choose a Station and enter a positive quantity with no more than two decimals for every selected item.'); return }
+    setSubmitting(true); try { const value = editingId ? await updateDelivery(editingId, Number(stationId), senderNote, cart.map((line) => ({ itemId: line.id, quantity: line.quantity }))) : await createDelivery(Number(stationId), senderNote, cart.map((line) => ({ itemId: line.id, quantity: line.quantity }))); setCreating(false); setEditingId(null); setDetail(value); setCart([]); setSenderNote(''); await refresh() } catch (failure) { setError(getUserFacingApiMessage(failure)) } finally { setSubmitting(false) }
   }
-  async function confirm() {
-    setSubmitting(true); setError(null)
-    try {
-      const delivery = await createDelivery(Number(stationId), Number(receiverId), cart.map((line) => ({ itemId: line.id, quantity: line.quantity })))
-      setConfirming(false); setCreating(false); setResult(delivery); setCart([]); setStationId(''); setReceiverId(''); setPage(1); await refresh()
-    } catch (failure) { setConfirming(false); setError(getUserFacingApiMessage(failure)) }
-    finally { setSubmitting(false) }
+  function editDraft() {
+    if (!detail?.items) return
+    setStationId(String(detail.station.id)); setSenderNote(detail.senderNote ?? '')
+    setCart(detail.items.map((line) => ({ id: line.itemId, item_code: line.itemCode, name: line.itemName, units_backup: line.unit, quantity: line.quantitySent })))
+    setEditingId(detail.id); setDetail(null); setCreating(true); setError(null)
   }
-  async function view(row: ItemDelivery) {
-    setError(null)
-    try { setDetail(await loadDelivery(row.id)) }
-    catch (failure) { setError(getUserFacingApiMessage(failure)) }
+  async function submitDraft() { if (!detail) return; setSubmitting(true); try { setDetail(await submitDelivery(detail.id)); await refresh() } catch (failure) { setError(getUserFacingApiMessage(failure)) } finally { setSubmitting(false) } }
+  async function confirmReceipt() {
+    if (!detail || receipt.some((line) => !validReceived(line.quantityReceived))) { setError('Received quantities must be zero or greater and use no more than two decimal places.'); return }
+    const detailLines = detail.items ?? []
+    if (receipt.some((line) => Number(line.quantityReceived) !== Number(detailLines.find((item) => item.id === line.id)?.quantitySent) && !line.receiverNote.trim())) { setError('A Receiver Note is required for every Short or Over item.'); return }
+    setSubmitting(true); try { setDetail(await receiveDelivery(detail.id, receiverNote, receipt)); await refresh() } catch (failure) { setError(getUserFacingApiMessage(failure)) } finally { setSubmitting(false) }
   }
 
   const columns: TableColumn<ItemDelivery>[] = [
     { key: 'number', header: 'Delivery No.', render: (row) => row.deliveryNumber },
     { key: 'station', header: 'Station', render: (row) => row.station.name },
-    { key: 'deliveredBy', header: 'Delivered By', render: (row) => row.deliveredBy.name },
-    { key: 'receivedBy', header: 'Received By', render: (row) => row.receivedBy.name },
-    { key: 'date', header: 'Date', render: (row) => formatManilaDateTime(row.deliveredAt) },
-    { key: 'details', header: 'Details', align: 'center', render: (row) => <Button className="table-icon-action" variant="outline" aria-label={`View ${row.deliveryNumber}`} title={`View ${row.deliveryNumber}`} onClick={() => void view(row)} icon={<AppIcons.view size={iconSize} />} /> }
+    { key: 'sender', header: 'Sender', render: (row) => row.deliveredBy.name },
+    { key: 'status', header: 'Status', render: (row) => row.status.replaceAll('_', ' ') },
+    { key: 'date', header: 'Created', render: (row) => formatManilaDateTime(row.deliveredAt) },
+    { key: 'view', header: 'View', align: 'center', render: (row) => <Button className="table-icon-action" variant="outline" aria-label={`View ${row.deliveryNumber}`} onClick={() => void view(row)} icon={<AppIcons.view size={iconSize} />} /> }
   ]
-
-  const availableColumns: TableColumn<DeliveryOptions['items'][number]>[] = [
-    { key: 'item', header: <label className="delivery-item-checkbox"><input type="checkbox" disabled={options.items.length === 0} checked={options.items.length > 0 && options.items.every((item) => cart.some((line) => line.id === item.id))} aria-label="Select or unselect all listed delivery items" onChange={(event) => {
-      const listedIds = new Set(options.items.map((item) => item.id))
-      setCart((lines) => event.target.checked
-        ? [...lines, ...options.items.filter((item) => !lines.some((line) => line.id === item.id)).map((item) => ({ ...item, quantity: '1' }))]
-        : lines.filter((line) => !listedIds.has(line.id)))
-    }} /><span>Item</span></label>, render: (row) => {
-      const selected = cart.some((line) => line.id === row.id)
-      return <label className="delivery-item-checkbox"><input type="checkbox" checked={selected} aria-label={`${selected ? 'Remove' : 'Add'} ${row.name} ${selected ? 'from' : 'to'} delivery`} onChange={(event) => setCart((lines) => event.target.checked ? [...lines, { ...row, quantity: '1' }] : lines.filter((line) => line.id !== row.id))} /><span>{row.name}</span></label>
-    } },
-    { key: 'code', header: 'Item Code', render: (row) => row.item_code },
-    { key: 'unit', header: 'Unit', render: (row) => row.units_backup }
-  ]
-
   const selectedColumns: TableColumn<CartLine>[] = [
-    { key: 'item', header: 'Item', render: (row) => row.name },
-    { key: 'code', header: 'Item Code', render: (row) => row.item_code },
-    { key: 'unit', header: 'Unit', render: (row) => row.units_backup },
-    { key: 'quantity', header: 'Qty', render: (row) => <Input className="delivery-quantity-input" aria-label={`Quantity for ${row.name}`} inputMode="decimal" value={row.quantity} onChange={(event) => setCart((lines) => lines.map((current) => current.id === row.id ? { ...current, quantity: event.target.value } : current))} /> },
-    { key: 'remove', header: '', align: 'right', render: (row) => <Button className="table-icon-action" variant="ghost" aria-label={`Remove ${row.name} from delivery`} title={`Remove ${row.name}`} onClick={() => setCart((lines) => lines.filter((current) => current.id !== row.id))} icon={<AppIcons.delete size={iconSize} />} /> }
+    { key: 'item', header: 'Item', render: (row) => row.name }, { key: 'unit', header: 'Unit', render: (row) => row.units_backup },
+    { key: 'qty', header: 'Quantity Sent', render: (row) => <Input value={row.quantity} aria-label={`Quantity sent for ${row.name}`} onChange={(event) => setCart((current) => current.map((line) => line.id === row.id ? { ...line, quantity: event.target.value } : line))} /> },
+    { key: 'remove', header: '', render: (row) => <Button variant="ghost" onClick={() => setCart((current) => current.filter((line) => line.id !== row.id))}>Remove</Button> }
   ]
-
   const detailColumns: TableColumn<NonNullable<ItemDelivery['items']>[number]>[] = [
+    { key: 'item', header: 'Item', render: (row) => row.itemName }, { key: 'unit', header: 'Unit', render: (row) => row.unit },
+    { key: 'sent', header: 'Sent', render: (row) => formatQuantity(row.quantitySent) }, { key: 'received', header: 'Received', render: (row) => row.quantityReceived === null ? '—' : formatQuantity(row.quantityReceived) },
+    { key: 'variance', header: 'Variance', render: (row) => row.variance ?? '—' }, { key: 'result', header: 'Result', render: (row) => row.result ?? 'Awaiting receipt' },
+    { key: 'note', header: 'Receiver Note', render: (row) => row.receiverNote ?? '—' }
+  ]
+  const receiptColumns: TableColumn<NonNullable<ItemDelivery['items']>[number]>[] = [
     { key: 'item', header: 'Item', render: (row) => row.itemName },
-    { key: 'code', header: 'Item Code', render: (row) => row.itemCode },
-    { key: 'unit', header: 'Unit', render: (row) => row.unit },
-    { key: 'quantity', header: 'Delivered Qty', align: 'right', render: (row) => formatQuantity(row.quantity) }
+    { key: 'sent', header: 'Sent Quantity', render: (row) => `${formatQuantity(row.quantitySent)} ${row.unit}` },
+    { key: 'received', header: 'Quantity Received', render: (row) => <Input aria-label={`Quantity received for ${row.itemName}`} value={receipt.find((item) => item.id === row.id)?.quantityReceived ?? ''} onChange={(event) => setReceipt((current) => current.map((item) => item.id === row.id ? { ...item, quantityReceived: event.target.value } : item))} /> },
+    { key: 'note', header: 'Receiver Note', render: (row) => <Input aria-label={`Receiver note for ${row.itemName}`} value={receipt.find((item) => item.id === row.id)?.receiverNote ?? ''} onChange={(event) => setReceipt((current) => current.map((item) => item.id === row.id ? { ...item, receiverNote: event.target.value } : item))} /> }
   ]
 
-  return <section className="page item-deliveries-page">
-    <header className="page__header"><div><h1 className="page__title">Item Delivery</h1><p className="page__description">Deliver items to Stations and review completed deliveries.</p></div><Button onClick={openForm} icon={<AppIcons.add size={iconSize} />}>Deliver Items</Button></header>
-    <div className="delivery-filters"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search delivery number, Station, or employee..." label="Search deliveries" /><div><Label htmlFor="delivery-filter-station">Station</Label><select id="delivery-filter-station" className="ui-input" value={filterStation} onChange={(event) => { setFilterStation(event.target.value); setPage(1) }}><option value="">All Stations</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div></div>
-    {!creating && error ? <Alert tone="error">{error}</Alert> : null}
-    {loading ? <LoadingState label="Loading deliveries…" /> : <><p className="page__description">{list.total} deliver{list.total === 1 ? 'y' : 'ies'}</p><Table columns={columns} rows={list.deliveries} rowKey={(row) => String(row.id)} emptyMessage="No deliveries found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Delivery" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
+  return <section className="page item-deliveries-page"><header className="page__header"><div><h1 className="page__title">Item Delivery</h1><p className="page__description">Create Drafts, submit for receipt, and post actual received quantities.</p></div>{canSend ? <Button onClick={() => { setCreating(true); setEditingId(null); setStationId(''); setCart([]); setSenderNote(''); setError(null) }} icon={<AppIcons.add size={iconSize} />}>New Delivery</Button> : null}</header>
+    <SearchField value={searchInput} onChange={setSearchInput} onClear={() => setSearchInput('')} placeholder="Search Delivery number, Station, or sender..." label="Search Deliveries" />
+    {error ? <Alert tone="error">{error}</Alert> : null}
+    {loading ? <LoadingState label="Loading Deliveries…" /> : <><Table columns={columns} rows={list.deliveries} rowKey={(row) => String(row.id)} emptyMessage="No Deliveries found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Delivery" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
 
-    <Modal open={creating} size="large" title="Deliver Items" onClose={() => { if (!submitting) setCreating(false) }} actions={<Button disabled={submitting} onClick={submitForm} icon={<AppIcons.save size={iconSize} />}>Submit Delivery</Button>}>
-      <div className="delivery-form"><div><Label htmlFor="delivery-station" required>Destination Station</Label><select id="delivery-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setReceiverId('') }}><option value="">Select Station</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div><div><Label htmlFor="delivery-receiver" required>Receiver</Label><select id="delivery-receiver" className="ui-input" value={receiverId} disabled={!stationId} onChange={(event) => setReceiverId(event.target.value)}><option value="">Select Receiver</option>{options.receivers.map((user) => <option key={user.id} value={user.id}>{user.name} — {user.email}</option>)}</select></div></div>
-      <div className="delivery-item-search"><Label>Search Items</Label><SearchField value={itemSearchInput} onChange={setItemSearchInput} onClear={() => setItemSearchInput('')} placeholder="Search item code or name..." label="Search available items" /></div>
-      <div className="delivery-workspace">
-        <section className="delivery-workspace__available"><h3>Available Items</h3><Table columns={availableColumns} rows={options.items} rowKey={(row) => String(row.id)} emptyMessage={stationId ? 'No available items found.' : 'Select a Station to view Items.'} /></section>
-        <section className="delivery-workspace__selected"><h3>Selected Delivery Items</h3><Table columns={selectedColumns} rows={cart} rowKey={(row) => String(row.id)} emptyMessage="No items selected." /></section>
-      </div>
-      {error ? <Alert tone="error">{error}</Alert> : null}
+    <Modal open={creating} size="large" title={editingId ? 'Edit Delivery Draft' : 'New Delivery Draft'} onClose={() => !submitting && setCreating(false)} actions={<Button disabled={submitting} onClick={() => void saveDraft()}>Save Draft</Button>}>
+      <div className="delivery-form"><div><Label htmlFor="delivery-station" required>Target Station</Label><select id="delivery-station" className="ui-input" value={stationId} onChange={(event) => setStationId(event.target.value)}><option value="">Select Station</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div></div>
+      <div className="delivery-workspace"><section className="delivery-workspace__available"><h3>Available Items</h3>{options.items.map((item) => <label key={item.id} className="delivery-item-checkbox"><input type="checkbox" checked={cart.some((line) => line.id === item.id)} onChange={(event) => setCart((current) => event.target.checked ? [...current, { ...item, quantity: '1' }] : current.filter((line) => line.id !== item.id))} />{item.name}</label>)}</section><section className="delivery-workspace__selected"><h3>Selected Items</h3><Table columns={selectedColumns} rows={cart} rowKey={(row) => String(row.id)} emptyMessage="No items selected." /></section></div>
+      <div className="delivery-note"><Label htmlFor="sender-note">Sender Note</Label><Input id="sender-note" value={senderNote} onChange={(event) => setSenderNote(event.target.value)} /></div>
     </Modal>
-    <Modal open={confirming} title="Confirm Item Delivery" onClose={() => { if (!submitting) setConfirming(false) }} actions={<Button disabled={submitting} onClick={() => void confirm()} icon={<AppIcons.save size={iconSize} />}>Confirm Delivery</Button>}>
-      <div className="modal-summary">
-        <div className="modal-summary__grid">
-          <div className="modal-summary__field"><span>Destination Station</span><strong>{options.stations.find((station) => String(station.id) === stationId)?.name}</strong></div>
-          <div className="modal-summary__field"><span>Receiver</span><strong>{options.receivers.find((user) => String(user.id) === receiverId)?.name}</strong></div>
-          <div className="modal-summary__field"><span>Selected Items</span><strong>{cart.length}</strong></div>
-        </div>
-        <p className="modal-summary__notice">Review the delivery details before confirming. Stock will be added to the selected Station.</p>
-      </div>
+
+    <Modal open={detail !== null} size="wide" title={detail?.deliveryNumber ?? 'Delivery Details'} onClose={() => !submitting && setDetail(null)} actions={detail?.status === 'DRAFT' && canSend ? <><Button variant="outline" disabled={submitting} onClick={editDraft}>Edit Draft</Button><Button disabled={submitting} onClick={() => void submitDraft()}>Submit Delivery</Button></> : detail?.status === 'PENDING_RECEIPT' && canReceive ? <Button disabled={submitting} onClick={() => void confirmReceipt()}>Confirm Receipt</Button> : undefined}>
+      {detail ? <><div className="delivery-detail-meta"><p><span>Station</span>{detail.station.name}</p><p><span>Sender</span>{detail.deliveredBy.name}</p><p><span>Status</span>{detail.status.replaceAll('_', ' ')}</p><p><span>Sender Note</span>{detail.senderNote || '—'}</p>{detail.receivedBy ? <p><span>Receiver</span>{detail.receivedBy.name}</p> : null}</div>
+        {detail.status === 'PENDING_RECEIPT' && canReceive ? <div className="delivery-receipt-grid"><div className="delivery-receipt-table"><Table columns={receiptColumns} rows={detail.items ?? []} rowKey={(row) => String(row.id)} emptyMessage="No Delivery items." /></div><div className="delivery-receipt-overall"><Label htmlFor="receiver-note">Overall Receiver Note</Label><Input id="receiver-note" value={receiverNote} onChange={(event) => setReceiverNote(event.target.value)} /></div></div> : <Table columns={detailColumns} rows={detail.items ?? []} rowKey={(row) => String(row.id)} emptyMessage="No Delivery items." />}</> : null}
     </Modal>
-    <Modal open={result !== null} title="Delivery Completed" onClose={() => setResult(null)}>{result ? <div className="modal-summary">
-      <p className="modal-summary__reference">{result.deliveryNumber}</p>
-      <div className="modal-summary__grid">
-        <div className="modal-summary__field"><span>Station</span><strong>{result.station.name}</strong></div>
-        <div className="modal-summary__field"><span>Receiver</span><strong>{result.receivedBy.name}</strong></div>
-        <div className="modal-summary__field"><span>Delivered Items</span><strong>{result.itemCount}</strong></div>
-        <div className="modal-summary__field"><span>Date Completed</span><strong>{formatManilaDateTime(result.deliveredAt)}</strong></div>
-      </div>
-    </div> : null}</Modal>
-    <Modal open={detail !== null} size="large" title="Delivery Details" onClose={() => setDetail(null)}>{detail ? <><div className="delivery-detail-meta"><p><span>Delivery No.</span>{detail.deliveryNumber}</p><p><span>Station</span>{detail.station.name}</p><p><span>Delivered By</span>{detail.deliveredBy.name}</p><p><span>Received By</span>{detail.receivedBy.name}</p><p><span>Date</span>{formatManilaDateTime(detail.deliveredAt)}</p></div><Table columns={detailColumns} rows={detail.items ?? []} rowKey={(row) => String(row.id)} emptyMessage="No delivery items recorded." /></> : null}</Modal>
   </section>
 }

@@ -4,7 +4,6 @@ import maleProfile from '../../assets/maleprofile.webp'
 import type { CurrentUser, ProfileInput, UserSex } from '../../types/auth'
 import { roleLabel } from '../../types/auth'
 import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
-import { Badge } from '../ui/Badge'
 import { Modal } from '../feedback/Modal'
 import { Alert } from '../feedback/Alert'
 import { Button } from '../ui/Button'
@@ -105,7 +104,6 @@ export function SidebarProfileMenu({ user, logout, updateProfile }: SidebarProfi
         <div className="app-sidebar__profile-summary"><img className="app-sidebar__avatar" src={avatar} alt="" /><span><strong>{user.name}</strong><small>{user.email}</small></span></div>
         <dl className="app-sidebar__profile-meta">
           <div><dt>System Role</dt><dd>{roleLabel(user.role)}</dd></div>
-          <div><dt>Privileges</dt><dd className="app-sidebar__privileges">{user.privileges.length ? user.privileges.map((privilege) => <Badge key={privilege.id}>{privilege.description}</Badge>) : 'None'}</dd></div>
           <div><dt>Station</dt><dd>{user.station?.name ?? '—'}</dd></div>
         </dl>
         <div className="app-sidebar__profile-actions">
@@ -122,14 +120,14 @@ export function SidebarProfileMenu({ user, logout, updateProfile }: SidebarProfi
         <div><Label htmlFor="profile-sex" required>Sex</Label><Select id="profile-sex" value={sex} onChange={(event) => setSex(event.target.value as UserSex)} options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]} required disabled={saving} error={Boolean(fieldErrors.sex)} />{fieldErrors.sex ? <span className="page__field-error">{fieldErrors.sex[0]}</span> : null}</div>
         <div><Label htmlFor="profile-password">New Password</Label><Input id="profile-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} autoComplete="new-password" disabled={saving} error={Boolean(fieldErrors.password)} />{fieldErrors.password ? <span className="page__field-error">{fieldErrors.password[0]}</span> : <span className="app-sidebar__settings-help">Leave blank to keep your current password.</span>}</div>
         <div><Label htmlFor="profile-password-confirmation">Confirm New Password</Label><Input id="profile-password-confirmation" type="password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} minLength={8} autoComplete="new-password" disabled={saving || !password} required={Boolean(password)} /></div>
-        <p className="app-sidebar__settings-note">System Role, Privileges, and Station are managed by an Administrator.</p>
+        <p className="app-sidebar__settings-note">System Role and Station are managed by an Administrator.</p>
       </form> : <div className="app-sidebar__profile-details">
         <div className="app-sidebar__profile-identity">
           <img className="app-sidebar__profile-details-avatar" src={avatar} alt="" />
           <div><strong>{user.name}</strong><span>{user.email}</span></div>
           <Button className="app-sidebar__profile-edit" variant="outline" aria-label="Edit profile" title="Edit profile" onClick={startEditing} icon={<AppIcons.edit size={iconSize} strokeWidth={iconStroke} />} />
         </div>
-        <dl><div><dt>Sex</dt><dd>{user.sex === 'female' ? 'Female' : 'Male'}</dd></div><div><dt>System Role</dt><dd>{roleLabel(user.role)}</dd></div><div><dt>Privileges</dt><dd>{user.privileges.length ? user.privileges.map((privilege) => privilege.description).join(', ') : 'None'}</dd></div><div><dt>Station</dt><dd>{user.station?.name ?? '—'}</dd></div></dl>
+        <dl><div><dt>Sex</dt><dd>{user.sex === 'female' ? 'Female' : 'Male'}</dd></div><div><dt>System Role</dt><dd>{roleLabel(user.role)}</dd></div><div><dt>Station</dt><dd>{user.station?.name ?? '—'}</dd></div></dl>
       </div>}
     </Modal>
   </>

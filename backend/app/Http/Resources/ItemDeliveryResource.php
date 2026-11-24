@@ -12,10 +12,15 @@ class ItemDeliveryResource extends JsonResource
         return [
             'id' => $this->id,
             'deliveryNumber' => $this->delivery_number,
+            'status' => $this->status,
             'station' => ['id' => $this->station->id, 'name' => $this->station->name],
             'deliveredBy' => ['id' => $this->deliveredBy->id, 'name' => $this->deliveredBy->name],
-            'receivedBy' => ['id' => $this->receivedBy->id, 'name' => $this->receivedBy->name],
+            'receivedBy' => $this->received_by_id ? ['id' => $this->receivedBy->id, 'name' => $this->receivedBy->name] : null,
+            'senderNote' => $this->sender_note,
+            'receiverNote' => $this->receiver_note,
             'deliveredAt' => $this->delivered_at->toIso8601String(),
+            'submittedAt' => $this->submitted_at?->toIso8601String(),
+            'receivedAt' => $this->received_at?->toIso8601String(),
             'itemCount' => $this->whenCounted('items'),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($line) => [
                 'id' => $line->id,
@@ -23,7 +28,11 @@ class ItemDeliveryResource extends JsonResource
                 'itemCode' => $line->item_code,
                 'itemName' => $line->item_name,
                 'unit' => $line->unit,
-                'quantity' => $line->quantity,
+                'quantitySent' => $line->quantity_sent,
+                'quantityReceived' => $line->quantity_received,
+                'variance' => $line->quantity_received === null ? null : number_format((float) $line->quantity_received - (float) $line->quantity_sent, 2, '.', ''),
+                'result' => $line->quantity_received === null ? null : ((float) $line->quantity_received < (float) $line->quantity_sent ? 'SHORT' : ((float) $line->quantity_received > (float) $line->quantity_sent ? 'OVER' : 'MATCH')),
+                'receiverNote' => $line->receiver_note,
             ])),
         ];
     }

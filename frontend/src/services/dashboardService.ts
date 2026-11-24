@@ -4,7 +4,7 @@ import type { OrderHistoryRow } from '../types/order'
 export type DashboardData = {
   date: string
   stations: { id: number; name: string }[]
-  summary: { sales: string; transactions: number; cash: string; credit: string; unremittedCash: string; lowStock: number; outOfStock: number }
+  summary: { sales: string; transactions: number; cash: string; credit: string; misc: string; voidSales: string; activeCashiers: number; unremittedCash: string; lowStock: number; outOfStock: number }
   orders: { data: OrderHistoryRow[]; meta: { current_page: number; last_page: number; total: number } }
 }
 

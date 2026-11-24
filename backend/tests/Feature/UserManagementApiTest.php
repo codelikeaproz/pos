@@ -56,9 +56,31 @@ class UserManagementApiTest extends TestCase
             ->assertJsonMissingPath('user.remember_token');
     }
 
+    public function test_manager_manages_only_cashiers_at_their_station(): void
+    {
+        $station = Station::query()->create(['name' => 'Managed', 'location' => 'Main']);
+        $otherStation = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
+        $manager = User::factory()->manager()->create(['station_id' => $station->id]);
+        $ownCashier = User::factory()->endUser()->create(['station_id' => $station->id]);
+        $otherCashier = User::factory()->endUser()->create(['station_id' => $otherStation->id]);
+        Sanctum::actingAs($manager);
+
+        $this->getJson('/api/users')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $ownCashier->id);
+        $this->getJson("/api/users/{$otherCashier->id}")->assertNotFound();
+        $created = $this->postJson('/api/users', [
+            'name' => 'Station Cashier', 'email' => 'station-cashier@example.com', 'password' => 'secure-password',
+            'role' => UserRole::Admin->value, 'sex' => 'male', 'station_id' => $otherStation->id,
+        ])->assertCreated()->assertJsonPath('user.role', UserRole::EndUser->value)->assertJsonPath('user.station.id', $station->id);
+        $this->putJson('/api/users/'.$created->json('user.id'), [
+            'name' => 'Updated Cashier', 'email' => 'station-cashier@example.com', 'role' => UserRole::Admin->value,
+            'sex' => 'male', 'station_id' => $otherStation->id,
+        ])->assertOk()->assertJsonPath('user.role', UserRole::EndUser->value)->assertJsonPath('user.station.id', $station->id);
+    }
+
     public function test_admin_can_create_end_user_with_hashed_password(): void
     {
         Sanctum::actingAs(User::factory()->admin()->create());
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
 
         $response = $this->postJson('/api/users', [
             'name' => 'POS Operator',
@@ -66,6 +88,7 @@ class UserManagementApiTest extends TestCase
             'password' => 'secure-password',
             'role' => UserRole::EndUser->value,
             'sex' => 'female',
+            'station_id' => $station->id,
         ]);
 
         $response
@@ -118,7 +141,7 @@ class UserManagementApiTest extends TestCase
         $this->putJson("/api/users/{$userId}", [
             'name' => 'Station Employee', 'email' => 'station@example.com',
             'role' => UserRole::EndUser->value, 'sex' => 'female', 'station_id' => null,
-        ])->assertOk()->assertJsonPath('user.station', null);
+        ])->assertUnprocessable()->assertJsonValidationErrors('station_id');
 
         $this->getJson('/api/employee-options')->assertOk()->assertJsonCount(2, 'stations');
         $this->postJson('/api/users', [
@@ -155,7 +178,7 @@ class UserManagementApiTest extends TestCase
         return [
             'duplicate email' => [['email' => 'existing@example.com'], 'email'],
             'invalid email' => [['email' => 'not-an-email'], 'email'],
-            'invalid role' => [['role' => 'manager'], 'role'],
+            'invalid role' => [['role' => 'supervisor'], 'role'],
             'short password' => [['password' => 'short'], 'password'],
             'invalid sex' => [['sex' => 'unknown'], 'sex'],
         ];
@@ -164,9 +187,11 @@ class UserManagementApiTest extends TestCase
     public function test_admin_can_update_user_without_changing_password(): void
     {
         $admin = User::factory()->admin()->create();
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
         $user = User::factory()->endUser()->create([
             'email' => 'operator@example.com',
             'password' => Hash::make('original-password'),
+            'station_id' => $station->id,
         ]);
         $originalPasswordHash = $user->password;
         $user->createToken('pos-desktop');
@@ -177,6 +202,7 @@ class UserManagementApiTest extends TestCase
             'email' => 'operator@example.com',
             'role' => UserRole::EndUser->value,
             'sex' => 'female',
+            'station_id' => $station->id,
         ])
             ->assertOk()
             ->assertJsonPath('user.name', 'Updated Operator')
@@ -189,8 +215,10 @@ class UserManagementApiTest extends TestCase
     public function test_admin_can_update_user_password_securely(): void
     {
         $admin = User::factory()->admin()->create();
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
         $user = User::factory()->endUser()->create([
             'password' => Hash::make('original-password'),
+            'station_id' => $station->id,
         ]);
         $user->createToken('pos-desktop');
         Sanctum::actingAs($admin);
@@ -201,6 +229,7 @@ class UserManagementApiTest extends TestCase
             'password' => 'replacement-password',
             'role' => UserRole::EndUser->value,
             'sex' => $user->sex,
+            'station_id' => $station->id,
         ])
             ->assertOk()
             ->assertJsonMissingPath('user.password');
@@ -291,6 +320,7 @@ class UserManagementApiTest extends TestCase
         $currentAdmin = User::factory()->admin()->create();
         $lastOtherAdmin = User::factory()->admin()->create();
         Sanctum::actingAs($currentAdmin);
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
 
         DB::table('users')->where('id', $currentAdmin->id)->update([
             'role' => UserRole::EndUser->value,
@@ -301,6 +331,7 @@ class UserManagementApiTest extends TestCase
             'email' => $lastOtherAdmin->email,
             'role' => UserRole::EndUser->value,
             'sex' => $lastOtherAdmin->sex,
+            'station_id' => $station->id,
         ])
             ->assertConflict()
             ->assertJsonPath('message', 'The system must have at least one administrator.');
@@ -313,12 +344,14 @@ class UserManagementApiTest extends TestCase
         $currentAdmin = User::factory()->admin()->create();
         $otherAdmin = User::factory()->admin()->create();
         Sanctum::actingAs($currentAdmin);
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
 
         $this->putJson("/api/users/{$otherAdmin->id}", [
             'name' => $otherAdmin->name,
             'email' => $otherAdmin->email,
             'role' => UserRole::EndUser->value,
             'sex' => $otherAdmin->sex,
+            'station_id' => $station->id,
         ])
             ->assertOk()
             ->assertJsonPath('user.role', UserRole::EndUser->value);

@@ -1,5 +1,7 @@
 # Database Schema — legacy field notes
 
+> Phase 10.26 clean development schema (2026-11-24): the existing Item Delivery create migrations directly define status, sender/receiver notes, submitted/received timestamps, nullable receiver, `quantity_sent`, nullable `quantity_received`, and item receiver note. The temporary receiving alter migration was removed. `operational_notifications` has its own create migration. Privilege tables remain deprecated and inert.
+
 > Phase 10.25 clean development schema (2026-11-17): MISC is stored on the existing `orders` table through `transaction_type` and three nullable audit fields. The old `misc_collections` table is removed. A clean migration creates one transaction source only; no forward alter migration is added.
 
 > Phase 10.24 clean development schema (2026-11-16): `items.pos_shortcut` is nullable/unique. `orders` directly owns `customer_count`, `senior_count`, one nullable Senior identity (`senior_name`, `senior_id_number`), status, and full-void audit columns. No separate Senior identity table is needed. `order_item_voids` stores immutable quantity/amount/reason/actor/time rows linked to the Order and Order Item. Phase 10.25 supersedes the original standalone MISC schema. The owning create migrations contain current definitions; no Phase 10.24/10.25 alter migration remains.

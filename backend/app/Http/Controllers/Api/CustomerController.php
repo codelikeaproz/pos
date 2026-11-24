@@ -45,7 +45,11 @@ class CustomerController extends Controller
 
     public function update(StoreCustomerRequest $request, Customer $customer): JsonResponse
     {
-        $customer->update($request->validated());
+        $data = $request->validated();
+        if ($request->user()->role === UserRole::Manager) {
+            unset($data['credit_limit']);
+        }
+        $customer->update($data);
 
         return response()->json(['message' => 'Customer updated successfully.', 'customer' => (new CustomerResource($this->withBalances($customer)))->resolve($request)]);
     }

@@ -70,13 +70,39 @@
   gap: var(--space-4);
 }
 
+.page .page-filter-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.page .page-filter-bar > .ui-search-field:first-child {
+  flex: 0 1 760px;
+  width: 100%;
+  max-width: 760px;
+}
+
+.page .page-filter-bar > .ui-search-field:first-child + * { margin-left: auto; }
+
+.page .page-filter-bar > :not(.ui-search-field) {
+  flex: 0 0 11rem;
+  min-width: 0;
+}
+
 @media (max-width: 1100px) {
   .page__grid-2 {
     grid-template-columns: 1fr;
   }
+
+  .page .page-filter-bar { flex-wrap: wrap; }
+  .page .page-filter-bar > .ui-search-field:first-child { flex-basis: 100%; max-width: none; }
+  .page .page-filter-bar > .ui-search-field:first-child + * { margin-left: 0; }
 }
 
 @media (max-width: 760px) {
   .page__header { flex-direction: column; align-items: stretch; gap: var(--space-3); }
   .page__header > div:last-child:not(:first-child) { flex-shrink: 1; }
+  .page .page-filter-bar { flex-direction: column; align-items: stretch; }
+  .page .page-filter-bar > :not(.ui-search-field) { flex-basis: auto; width: 100%; }
 }

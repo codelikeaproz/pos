@@ -74,7 +74,7 @@ export function DashboardPage() {
   }
 
   const summary = data?.summary
-  const selectedStation = stations.find((station) => String(station.id) === stationId)?.name ?? 'All Stations'
+  const selectedStation = stationScoped ? currentUser?.station?.name ?? 'Assigned Station' : stations.find((station) => String(station.id) === stationId)?.name ?? 'All Stations'
   const date = data?.date ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(`${data.date}T12:00:00+08:00`)) : 'Today'
   const primaryKpis: Kpi[] = [
     { label: 'Today’s Sales', value: peso(summary?.sales ?? '0'), context: 'Persisted sales today' },

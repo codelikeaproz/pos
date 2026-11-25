@@ -1,4 +1,5 @@
-export type UserRole = 'admin' | 'manager' | 'cashier' | 'accounting' | 'delivery'
+export const userRoles = ['admin', 'manager', 'cashier', 'accounting', 'delivery'] as const
+export type UserRole = typeof userRoles[number]
 export type UserSex = 'male' | 'female'
 
 export type CurrentUser = {

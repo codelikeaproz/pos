@@ -11,10 +11,10 @@ Admin is global. Manager and Cashier are Station-scoped. Accounting retains glob
 ## Manager
 
 - Lands on a Station-locked operational Dashboard and may use POS.
-- May view own-Station inventory, create Spoilage, view Credit payment history, O.R/MISC, process remittance, use Sales/Cashier reports, and operate Monthly End without reconciliation authority.
+- May view own-Station inventory, create Spoilage, view Credit payment history, O.R/MISC, process remittance, and use Sales/Cashier reports. Phase 10.27 subsequently removed Monthly End from active Manager access.
 - Credit Monitoring is read-only and Customer credit limits are not editable.
 - User Management lists only own-Station Cashiers. Writes force `role=cashier` and the Manager's `station_id` regardless of client input.
-- Product, Price, Station administration, Credit payments, and reconciliation remain unavailable.
+- Product, Price, Station administration, Credit payments, and Monthly End reconciliation remain unavailable.
 
 ## Delivery receiving
 
@@ -35,7 +35,7 @@ Submission notifies all active Managers at the target Station. Confirmation noti
 
 ## Compatibility and schema
 
-Final-active-Admin protection remains. Manager and Cashier require a Station; Accounting and Delivery clear stale Stations. MISC, Credit authority, Accounting, POS, Product/Price administration, Monthly End snapshots, and Admin-only reconciliation remain unchanged.
+Final-active-Admin protection remains. Manager and Cashier require a Station; Accounting and Delivery clear stale Stations. MISC, Credit authority, Accounting, POS, and Product/Price administration remain unchanged. Phase 10.27 later made Monthly End snapshots and reconciliation stakeholder-deferred and inactive.
 
 Because the project remains in clean-development migration mode, the existing Item Delivery create migrations directly define status, notes, timestamps, nullable receiver, and sent/received quantities. The temporary receiving alter migration was removed. `operational_notifications` retains a separate create migration because it is a new table.
 
@@ -46,7 +46,9 @@ Delivery cancellation/rejection, received-Delivery reversal, Delivery PDF/Excel 
 ## Verification
 
 - Clean MySQL `migrate:fresh --seed` passed and created testable Admin, Manager, Cashier, Accounting, and Delivery accounts.
+- The frontend login response validator now reads the shared five-role runtime list. This fixes valid Manager and Delivery logins being rejected after the API had already authenticated them; backend authorization and Station scope are unchanged.
 - Full Laravel suite passed: **193 tests / 1,654 assertions**. Pint, TypeScript, and Electron production build passed. The latest Delivery modal refinements also passed TypeScript and Electron build. Graphify was refreshed.
+- Login regression verification passed: **16 Auth API tests / 80 assertions**, frontend TypeScript, and the Electron production build.
 - Manual Electron role and receiving checks remain pending.
 
 Related: [[../../Rules]], [[../../Architecture]], [[../../Requirement]], [[../../PRD]], [[../../Database Schema]], [[../../HandOff]], [[../../references/inventory]], [[../../references/reporting]], [[../../references/accounting]], and [[../../references/deferred]].

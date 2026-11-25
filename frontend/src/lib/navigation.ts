@@ -40,11 +40,10 @@ export const navItems: NavItem[] = [
   { path: '/sale-remittance', label: 'Sale Remittance', icon: AppIcons.payment, title: 'Sale Remittance', description: 'Record completed Cash sales as remitted.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'sales' },
   { path: '/sales-report', label: 'Sales Report', icon: AppIcons.transactions, title: 'Sales Report', description: 'Review historical sales and transaction activity.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'reports' },
   { path: '/cashier-report', label: 'Cashier Report', icon: AppIcons.cashierReport, title: 'Cashier Report', description: 'Review Product item totals by cashier and Station.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'reports' },
-  { path: '/monthly-end-inventory', label: 'Monthly End Inventory', icon: AppIcons.stationInventory, title: 'Monthly End Inventory', description: 'Record monthly physical inventory counts.', allowedRoles: ['admin', 'manager'], group: 'reports' },
   { path: '/stations', label: 'Stations', icon: AppIcons.station, title: 'Stations', description: 'Manage POS locations and Stations.', allowedRoles: ['admin'], group: 'administration' },
   { path: '/customer-management', label: 'Customer Management', icon: AppIcons.customerManagement, title: 'Customer Management', description: 'Manage Customers and credit limits.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'customers' },
   { path: '/employees', label: 'User Management', icon: AppIcons.employee, title: 'User Management', description: 'Manage users and their access roles.', allowedRoles: ['admin', 'manager'], group: 'administration' },
-  { path: '/notifications', label: 'Notifications', icon: AppIcons.warning, title: 'Notifications', description: 'Review Delivery workflow notifications.', allowedRoles: ['manager', 'delivery'], group: 'main' }
+  { path: '/notifications', label: 'Notifications', icon: AppIcons.warning, title: 'Notifications', description: 'Review Delivery workflow notifications.', allowedRoles: ['manager', 'delivery'], group: 'inventory' }
 ]
 
 // Existing pages stay routable without adding entries to the confirmed sidebar.
@@ -54,7 +53,11 @@ const otherPages: NavItem[] = [
 ]
 
 export function getNavGroupsForRole(role: UserRole): { key: NavGroupKey; label: string; items: NavItem[] }[] {
-  return navGroupOrder.map((key) => ({ key, label: navGroupLabels[key], items: navItems.filter((item) => item.group === key && item.allowedRoles.includes(role)) })).filter((group) => group.items.length > 0)
+  return navGroupOrder.map((key) => ({
+    key,
+    label: role === 'delivery' && key === 'inventory' ? 'Operations' : role === 'manager' && key === 'inventory' ? 'Inventory & Operations' : role === 'manager' && key === 'administration' ? 'Staff' : navGroupLabels[key],
+    items: navItems.filter((item) => item.group === key && item.allowedRoles.includes(role)).map((item) => role === 'manager' && item.path === '/employees' ? { ...item, label: 'Cashier Management', title: 'Cashier Management', description: 'Manage Cashiers assigned to your Station.' } : role === 'delivery' && item.path === '/item-deliveries' ? { ...item, description: 'Prepare and submit Deliveries to target Stations.' } : item)
+  })).filter((group) => group.items.length > 0)
 }
 
 export function getNavItemByPath(pathname: string): NavItem {

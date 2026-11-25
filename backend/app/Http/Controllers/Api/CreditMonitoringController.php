@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CreditMonitoringResource;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CreditMonitoringController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -23,9 +25,10 @@ class CreditMonitoringController extends Controller
             'status' => ['nullable', 'in:unpaid,partially_paid,paid'],
         ]);
         $search = trim($validated['search'] ?? '');
+        $stationId = $this->stationAccess->stationId($request->user());
         $effective = Order::effectiveAmountSql();
         $orders = Order::query()->where('payment_method', 'credit')
-            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
+            ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('or_number', 'like', "%{$search}%")
                 ->orWhere('order_number', 'like', "%{$search}%")
@@ -68,9 +71,7 @@ class CreditMonitoringController extends Controller
     public function show(Request $request, Order $order): JsonResponse
     {
         abort_unless($order->payment_method === 'credit', 404);
-        if ($request->user()->role === UserRole::Manager) {
-            abort_unless($order->station_id === $request->user()->station_id, 404);
-        }
+        $this->stationAccess->authorize($request->user(), $order->station_id);
         $order->load(['customer', 'station', 'cashier', 'creditPayments.recordedBy'])->loadSum('creditPayments', 'amount')->loadSum('itemVoids', 'amount');
 
         return response()->json(['order' => (new CreditMonitoringResource($order))->resolve($request)]);

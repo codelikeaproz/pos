@@ -9,6 +9,7 @@ import { Label } from '../components/ui/Label'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { SearchField } from '../components/ui/SearchField'
 import { Table, type TableColumn } from '../components/ui/Table'
+import { useAuth } from '../features/auth/AuthContext'
 import { formatManilaDate, formatManilaDateTime } from '../lib/dateTime'
 import { AppIcons, iconSize } from '../lib/icons'
 import { formatQuantity } from '../lib/posCalculations'
@@ -25,13 +26,15 @@ const todayInManila = () => new Intl.DateTimeFormat('en-CA', { year: 'numeric', 
 
 export function SpoilagesPage() {
   const [searchParams] = useSearchParams()
+  const { currentUser } = useAuth()
+  const stationScoped = currentUser?.role === 'manager'
   const [list, setList] = useState(EMPTY)
   const [options, setOptions] = useState(NO_OPTIONS)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
-  const [filterStation, setFilterStation] = useState(() => searchParams.get('stationId') ?? '')
+  const [filterStation, setFilterStation] = useState(() => currentUser?.role === 'manager' ? String(currentUser.station?.id ?? '') : searchParams.get('stationId') ?? '')
   const [stationId, setStationId] = useState('')
   const [reason, setReason] = useState('')
   const [incidentDate, setIncidentDate] = useState(todayInManila)
@@ -68,7 +71,7 @@ export function SpoilagesPage() {
     return () => controller.abort()
   }, [creating, stationId, itemSearch, optionsRevision])
 
-  function openForm() { setStationId(filterStation); setIncidentDate(todayInManila()); setReason(''); setCart([]); setItemSearchInput(''); setError(null); setCreating(true) }
+  function openForm() { setStationId(stationScoped ? String(currentUser.station?.id ?? '') : filterStation); setIncidentDate(todayInManila()); setReason(''); setCart([]); setItemSearchInput(''); setError(null); setCreating(true) }
   function submitForm() {
     if (!stationId || cart.length === 0 || cart.some((line) => !validQuantity(line.quantity) || Number(line.quantity) > Number(line.available))) {
       setError('Choose a Station and enter a positive quantity up to two decimal places, within the available stock, for each Item.')
@@ -136,13 +139,13 @@ export function SpoilagesPage() {
 
   return <section className="page spoilages-page">
     <header className="page__header"><div><h1 className="page__title">Spoilage Management</h1><p className="page__description">Record unusable Station stock and review completed Spoilage.</p></div><Button onClick={openForm} icon={<AppIcons.add size={iconSize} />}>Record Spoilage</Button></header>
-    <div className="spoilage-filters"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Spoilage number, Station, or employee..." label="Search Spoilage" /><div><Label htmlFor="spoilage-filter-station">Station</Label><select id="spoilage-filter-station" className="ui-input" value={filterStation} onChange={(event) => { setFilterStation(event.target.value); setPage(1) }}><option value="">All Stations</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div></div>
+    <div className="spoilage-filters page-filter-bar"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Spoilage number, Station, or employee..." label="Search Spoilage" />{!stationScoped ? <div><Label htmlFor="spoilage-filter-station">Station</Label><select id="spoilage-filter-station" className="ui-input" value={filterStation} onChange={(event) => { setFilterStation(event.target.value); setPage(1) }}><option value="">All Stations</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}</div>
     {!creating && error ? <Alert tone="error">{error}</Alert> : null}
     {loading ? <LoadingState label="Loading Spoilage…" /> : <><p className="page__description">{list.total} Spoilage record{list.total === 1 ? '' : 's'}</p><Table columns={columns} rows={list.spoilages} rowKey={(row) => String(row.id)} emptyMessage="No Spoilage found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Spoilage" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
 
     <Modal open={creating} size="large" title="Report Spoilage" onClose={() => { if (!submitting) setCreating(false) }} actions={<Button disabled={submitting} onClick={submitForm} icon={<AppIcons.save size={iconSize} />}>Submit Spoilage</Button>}>
       <div className="spoilage-report-header">
-        <div><Label htmlFor="spoilage-station" required>Station</Label><select id="spoilage-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setFilterStation(event.target.value); setPage(1); setCart([]); setError(null) }}><option value="">Select Station</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div>
+        {stationScoped ? <div><Label htmlFor="spoilage-station">Station</Label><select id="spoilage-station" className="ui-input" value={stationId} disabled><option value={stationId}>{currentUser.station?.name ?? 'Not assigned'}</option></select></div> : <div><Label htmlFor="spoilage-station" required>Station</Label><select id="spoilage-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setFilterStation(event.target.value); setPage(1); setCart([]); setError(null) }}><option value="">Select Station</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div>}
         <div><Label htmlFor="spoilage-incident-date" required>Incident Date</Label><Input id="spoilage-incident-date" type="date" max={todayInManila()} value={incidentDate} onChange={(event) => setIncidentDate(event.target.value)} /></div>
       </div>
       <div className="spoilage-item-search"><Label>Search Items</Label><SearchField value={itemSearchInput} onChange={setItemSearchInput} onClear={() => setItemSearchInput('')} placeholder="Search Item code or name..." label="Search Station Items" /></div>

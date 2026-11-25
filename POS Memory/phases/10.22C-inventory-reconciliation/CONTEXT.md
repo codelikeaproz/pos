@@ -1,6 +1,8 @@
 # Phase 10.22C — Inventory Reconciliation
 
-**STATUS: COMPLETE**
+**STATUS: HISTORICAL IMPLEMENTATION — CURRENTLY STAKEHOLDER-DEFERRED**
+
+This file preserves the accepted Phase 10.22C implementation history. Phase 10.27 removed the active reconciliation API, UI, model path, export, and tests pending stakeholder confirmation. Historical schema metadata and movements remain untouched. No replacement adjustment workflow is active.
 
 ## Goal
 

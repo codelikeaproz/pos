@@ -13,7 +13,6 @@ import { CashierHomePage } from '../pages/CashierHomePage'
 import { CashierReportPage } from '../pages/CashierReportPage'
 import { EmployeesPage } from '../pages/EmployeesPage'
 import { ItemsPage } from '../pages/ItemsPage'
-import { MonthlyEndInventoryPage } from '../pages/MonthlyEndInventoryPage'
 import { MiscCollectionsPage } from '../pages/MiscCollectionsPage'
 import { ItemDeliveriesPage } from '../pages/ItemDeliveriesPage'
 import { OrdersPage } from '../pages/OrdersPage'
@@ -46,7 +45,6 @@ export const appRoutes: RouteObject[] = [
               { path: 'dashboard', element: <DashboardPage /> },
               { path: 'employees', element: <EmployeesPage /> },
               { path: 'items', element: <RoleRoute allowedRoles={['admin']} /> , children: [{ index: true, element: <ItemsPage /> }] },
-              { path: 'monthly-end-inventory', element: <MonthlyEndInventoryPage /> },
               { path: 'prices', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <PricesPage /> }] },
               { path: 'stations', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <StationsPage /> }] },
               { path: 'station-inventory', element: <StationInventoryPage /> },
@@ -55,7 +53,6 @@ export const appRoutes: RouteObject[] = [
             ]
           },
           { element: <RoleRoute allowedRoles={['admin', 'accounting', 'manager']} />, children: [
-            { path: 'accounting-dashboard', element: <AccountingDashboardPage /> },
             { path: 'sale-remittance', element: <SaleRemittancesPage /> },
             { path: 'sales-report', element: <SalesReportPage /> },
             { path: 'cashier-report', element: <CashierReportPage /> },
@@ -64,6 +61,7 @@ export const appRoutes: RouteObject[] = [
             { path: 'credit-monitoring', element: <CreditMonitoringPage /> },
             { path: 'customer-management', element: <CustomerManagementPage /> }
           ] },
+          { element: <RoleRoute allowedRoles={['admin', 'accounting']} />, children: [{ path: 'accounting-dashboard', element: <AccountingDashboardPage /> }] },
           { element: <RoleRoute allowedRoles={['delivery']} />, children: [{ path: 'item-deliveries', element: <ItemDeliveriesPage /> }] },
           { element: <RoleRoute allowedRoles={['manager', 'delivery']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
           { element: <RoleRoute allowedRoles={['cashier']} />, children: [{ path: 'cashier-home', element: <CashierHomePage /> }] },

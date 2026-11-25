@@ -152,6 +152,27 @@ class UserManagementApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('station_id');
     }
 
+    public function test_delivery_user_is_global_and_cannot_be_assigned_to_a_station(): void
+    {
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $station = Station::query()->create(['name' => 'Main Station', 'location' => 'Main']);
+
+        $response = $this->postJson('/api/users', [
+            'name' => 'Delivery Officer', 'email' => 'global.delivery@example.com',
+            'password' => 'secure-password', 'role' => UserRole::Delivery->value,
+            'sex' => 'male', 'station_id' => $station->id,
+        ])->assertCreated()->assertJsonPath('user.station', null);
+
+        $userId = $response->json('user.id');
+        $this->assertDatabaseHas('users', ['id' => $userId, 'role' => UserRole::Delivery->value, 'station_id' => null]);
+
+        $this->putJson("/api/users/{$userId}", [
+            'name' => 'Delivery Officer', 'email' => 'global.delivery@example.com',
+            'role' => UserRole::Delivery->value, 'sex' => 'male', 'station_id' => $station->id,
+        ])->assertOk()->assertJsonPath('user.station', null);
+        $this->assertDatabaseHas('users', ['id' => $userId, 'station_id' => null]);
+    }
+
     /** @param array<string, string> $overrides */
     #[DataProvider('invalidUserDataProvider')]
     public function test_create_rejects_invalid_user_data(array $overrides, string $invalidField): void

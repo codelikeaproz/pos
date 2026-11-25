@@ -2,11 +2,81 @@
 ---
 
 # University HomeStay POS
+
+## Delivery global-scope User Management follow-up 2026-11-25
+
+User Management now presents Delivery as a global role with no Station selector and submits `station_id = null`. Backend create/update already enforced null even when a manipulated Station ID was sent; regression coverage now proves both paths. Delivery destination continues to come from each Draft, not the User account. No migration was required.
+
+UI follow-up: the global Station scope is shown as a full-width red-tinted notice. Delivery profiles omit Station entirely. Admin profiles show `Access Scope: Global Access`, and applicable Station/access cards span the full profile-detail width.
+
+## Phase 10.28F Handoff — Delivery variance and inventory posting review 2026-11-25
+
+Delivery variance is now consistently derived as `quantity_received - quantity_sent` using integer hundredths. Negative is SHORT, zero is MATCH, and positive is OVER. SHORT/OVER—including zero received when sent is positive—require meaningful Item-level notes. The pending receipt table provides a live preview, while the backend remains authoritative for variance, result, and final Delivery status.
+
+Receipt locks the frozen target Station before existing Station balances, safely serializing first receipt assignment. Only positive physical received quantities increase `station_items.quantity` and create exactly one positive DELIVERY movement per Item. Zero receipt creates neither a balance row nor a zero movement. No ADJUSTMENT movement represents Delivery discrepancy. Existing atomic rollback and duplicate-finalization protection remain intact. No migration was required.
+
+Focused verification passed with **62 tests / 638 assertions** and the full Laravel suite passed with **214 tests / 1,826 assertions**. Pint, frontend TypeScript, Electron production build, migration status, Graphify refresh, and `git diff --check` passed. Manual Electron MATCH/SHORT/OVER/ZERO walkthrough remains pending. See [[phases/10.28F-delivery-variance-inventory/CONTEXT|Phase 10.28F context]]. No commit or push was performed.
+
+## Phase 10.28E Handoff — Delivery send and receiving workflow 2026-11-25
+
+Item Delivery now has one explicit active lifecycle: `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`. Draft create/edit remains stock-neutral. Submission locks and revalidates the target Station, nonempty lines, positive quantities, and active Items before freezing the record and notifying eligible Managers. Receipt confirmation remains Admin or target-Station Manager only and atomically stores actual quantities, derives the final state, posts actual stock and matching DELIVERY movements, records receiver metadata, and notifies the sender.
+
+Duplicate submissions and receipts are rejected; finalized records are immutable. A simulated movement-write failure verifies complete rollback and safe retry. The Item Delivery UI uses consistent title-case states, explicit send/receive confirmation dialogs, loading guards, and authoritative detail reload after mutation failure. No migration was required.
+
+Verification passed with **45 focused tests / 408 assertions** and **211 full Laravel tests / 1,777 assertions**. Pint, frontend TypeScript, Electron production build, migration status, Graphify refresh, and `git diff --check` passed. Manual Electron send/receive walkthrough remains pending. See [[phases/10.28E-delivery-send-receive/CONTEXT|Phase 10.28E context]] and [[references/delivery|Delivery Workflow]]. No commit or push was performed.
+
+## Phase 10.28D Handoff — Delivery role access boundary 2026-11-25
+
+Delivery remains a normal, non-Station-bound User with `users.role = delivery`. The existing Item Delivery implementation already enforced the target architecture: sender-owned list/search/pagination and direct details, own Draft edit/submit, no sender mutation after submission, Admin global access, target-Station Manager receiving, recipient-owned notifications, and stock posting only during approved receipt confirmation.
+
+The Delivery sidebar is now grouped under Operations and the Item Delivery page uses sender-only wording. Focused negative coverage verifies authentication without a Station, inactive login denial, narrow Station/Item lookup, foreign Draft and submitted-record IDOR protection, sender-scoped pagination/search, receipt denial, zero inventory effect, and denial from unrelated modules. No migration or workflow redesign was required.
+
+Verification passed with **29 focused tests / 213 assertions** and **204 full Laravel tests / 1,694 assertions**. Pint, frontend TypeScript, Electron production build, migration status, and `git diff --check` passed. Manual Electron role walkthrough remains pending. See [[phases/10.28D-delivery-role-access/CONTEXT|Phase 10.28D context]]. No commit or push was performed.
+
+## Phase 10.28C Handoff — Manager operational access 2026-11-25
+
+Manager operational access was reconciled to authenticated Station scope. Station Inventory, Spoilage, Credit Monitoring, and Sale Remittance now use the shared Station guard, including missing-Station denial. Manager Station selectors were removed from Station Inventory, Spoilage, and O.R Transactions; Dashboard and Item Delivery show assigned Station context. Manager navigation names Cashier Management, and the Accounting Dashboard frontend route matches backend role access. The established Customer Credit Limit and Credit payment restrictions remain in force.
+
+The final reconciliation also moved direct O.R/MISC and Sales Report detail authorization onto `StationAccessService`. A Manager without a Station now consistently receives 409 even on direct detail URLs, while foreign-Station records remain concealed with 404. The focused direct-detail regression passed with **16 tests / 186 assertions**.
+
+Search/filter presentation is also standardized across the operational sidebar pages. Transaction History, O.R Transactions, Credit Monitoring, Spoilage, Station Inventory, and Cashier Report follow the Sale Remittance layout with search or Period on the left and secondary filters grouped on the right, plus responsive stacking for narrow windows. Frontend TypeScript and the Electron production build passed after this UI-only change.
+
+The Manager Report Spoilage modal displays the assigned Station in a disabled dropdown. This preserves the form layout without allowing Station changes; server-side Station enforcement remains authoritative.
+
+Focused tests passed (59 / 570 assertions); the non-export backend suite passed (197 / 1,622). TypeScript, Electron build, and migration status passed. Manual role walkthrough and sandbox-limited Excel workbook reopening remain pending. See [[phases/10.28C-manager-operational-access/CONTEXT|Phase 10.28C context]]. No commit or push was performed.
+
+## Phase 10.28B Handoff — Manager Cashier management 2026-11-24
+
+Manager User Management is now explicitly Cashier-only and own-Station-only. `StationAccessService` denies a Manager without a Station before list/options/create or direct target operations. Existing server-forced Cashier role and Manager Station behavior remains authoritative against manipulated requests. Direct foreign Cashier, Admin, Manager, Accounting, and Delivery IDs cannot be shown, edited, deactivated, or reactivated. Deactivation revokes tokens and preserves history; User deletion remains unavailable.
+
+The Manager UI is labeled Cashier Management and presents Role: Cashier plus the assigned Station as read-only context; Admin retains editable global Role and Station controls. Focused security coverage was added in `ManagerUserManagementApiTest`.
+
+Verification passed with **53 focused tests / 279 assertions** and **197 non-export backend tests / 1,622 assertions**. The unchanged Excel-download test reached its file response but remained blocked by generated-file readability in the managed Windows sandbox. Pint, frontend TypeScript checking, Electron production build, migration status, Graphify refresh, and `git diff --check` passed. Manual Electron role walkthrough remains pending. See [[phases/10.28B-manager-user-management/CONTEXT|Phase 10.28B context]]. No commit or push was performed.
+
+## Phase 10.28A Handoff — Manager Station scope foundation 2026-11-24
+
+Manager remains the fixed `users.role = manager` role and requires one valid Station during User creation or role transition. `StationAccessService` now also protects the general Order list/detail and void paths: authenticated Manager Station scope overrides manipulated query parameters, foreign-Station Order IDs return 404, and a legacy Manager without a Station receives 409 instead of an unscoped result. Existing Dashboard, POS, inventory, Spoilage, Delivery receipt, Credit, O.R/MISC, remittance, and report scoping was retained. No migration or permission framework was added.
+
+Focused verification passed with **66 tests / 587 assertions**; the full Laravel suite passed with **185 tests / 1,565 assertions**. Pint, TypeScript, Electron build, migration status, and `git diff --check` passed. The development-data audit found no Manager without a Station. Manual Electron role walkthrough remains pending. See [[phases/10.28A-manager-station-scope/CONTEXT|Phase 10.28A context]]. No commit or push was performed.
+
+## Phase 10.26A Handoff — Privilege retirement finalized 2026-11-24
+
+Privilege and Privilege Assignment are absent from active navigation, frontend routes/pages/types/API clients, backend routes/controllers/resources, User relations, authentication payloads, User Management, My Profile, tests, factories, and seeders. The final unused `Privilege` model, icon registrations, and profile CSS selector were removed. `users.role` remains the sole authorization authority for the already implemented Admin, Manager, Cashier, Accounting, and Delivery roles; this cleanup does not change any role scope.
+
+The committed `privileges` and `user_privilege` migrations remain unchanged and their tables are legacy/inert. Active code does not read or write them. The current-user test deliberately asserts that no `privileges` field is returned. See [[phases/10.26A-privilege-removal/CONTEXT|Phase 10.26A context]].
+
+## Phase 10.27 Handoff — 2026-11-24
+
+Monthly End Inventory and its dependent Inventory Reconciliation workflow are removed from the active application. The sidebar entry, React route/page/service/types, Laravel routes/controller/requests/resource/models, Monthly End Excel exporter, and feature coverage are gone. Admin and Manager no longer have an active count, finalization, reconciliation, or Monthly End export path.
+
+The committed migration and physical tables for `monthly_end_reports` and `monthly_end_report_items` remain legacy/inert. No active code reads or writes them, no drop migration was added, and historical rows or associated ADJUSTMENT movements are not deleted or reversed. Phase 10.22B and 10.22C documentation remains as historical design evidence and is marked stakeholder-deferred.
+
+Operational inventory behavior is unchanged: `station_items.quantity` remains authoritative, confirmed Delivery adds stock, SALE and Spoilage subtract stock, and VOID restores stock through the existing movement ledger. No replacement physical count, manual adjustment, or reconciliation workflow was introduced. See [[phases/10.27-monthly-end-removal/CONTEXT|Phase 10.27 context]] for the exact removal and verification record.
 ## Development Handoff
 
 ## Phase 10.26 Handoff — 2026-11-24
 
-Phase 10.26 adds Manager and Delivery roles while making `users.role` the only active authorization authority. Privilege UI/API/business paths are removed; legacy privilege tables remain deprecated and inert. Managers are server-scoped to their assigned Station across Dashboard, POS, inventory, Spoilage, Credit read-only history, O.R/MISC, remittance, reports, Monthly End, Customer basic management, and own-Station Cashier management. Manager User writes are forced to Cashier and the Manager's Station.
+Phase 10.26 adds Manager and Delivery roles while making `users.role` the only active authorization authority. Privilege UI/API/business paths are removed; legacy privilege tables remain deprecated and inert. Managers are server-scoped to their assigned Station across Dashboard, POS, Station Inventory, Spoilage, Credit read-only history, O.R/MISC, remittance, active reports, Customer basic management, and own-Station Cashier management. Manager User writes are forced to Cashier and the Manager's Station. Phase 10.27 subsequently removed Monthly End access.
 
 Item Delivery is now a two-party receiving workflow. Delivery/Admin senders create editable Drafts and submit them without changing stock. A target-Station Manager or Admin confirms actual quantities; SHORT/OVER notes are mandatory, and only confirmation posts actual received quantity to Station Inventory and a DELIVERY movement. Persistent recipient-scoped notifications connect submission to Manager review and confirmation back to the sender.
 

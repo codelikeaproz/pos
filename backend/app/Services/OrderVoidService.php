@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class OrderVoidService
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function full(Order $order, User $actor, string $reason): Order
     {
         return DB::transaction(function () use ($order, $actor, $reason) {
@@ -78,6 +80,7 @@ class OrderVoidService
     private function eligibleOrder(Order $order, User $actor): Order
     {
         $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+        $this->stationAccess->authorize($actor, $locked->station_id);
         abort_if($actor->role->value === 'cashier' && ($actor->station_id !== $locked->station_id || $actor->id !== $locked->cashier_id), 404);
         abort_if($locked->transaction_type === 'MISC', 409, 'MISC reversal is not available.');
         abort_if($locked->status === 'VOIDED', 409, 'This Order is already fully voided.');

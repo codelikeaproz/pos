@@ -2,11 +2,36 @@
 
 ## Development Rules
 
+> Phase 10.28F (2026-11-25): `variance = quantity_received - quantity_sent`. Negative is SHORT, zero is MATCH, and positive is OVER. SHORT/OVER require meaningful Item-level notes. Zero received is valid SHORT when sent is positive, posts no stock, and creates no movement. Inventory increases only by positive `quantity_received`; never post sent quantity plus an ADJUSTMENT.
+
+> Delivery account scope clarification (2026-11-25): Delivery is global and must have `users.station_id = null`. User Management does not request a Station for Delivery; the destination is selected and frozen per Delivery Draft.
+
+> Phase 10.28E (2026-11-25): Delivery uses only `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`. Submission freezes Station, Item lines, and sent quantities after locked revalidation. Draft/edit/submit have no inventory effect. Receipt atomically posts actual received quantities, positive DELIVERY movements, receiver metadata, final status, and notification exactly once; final states cannot transition backward.
+
+### Phase 10.27 inventory workflow rules
+
+- Monthly End Inventory and Inventory Reconciliation are inactive and must not appear in navigation, routes, APIs, exports, or authorization maps.
+- Preserve the committed `monthly_end_reports` and `monthly_end_report_items` migration/tables as legacy and inert. Do not add a drop migration or active runtime dependency.
+- Do not introduce a replacement physical count, manual adjustment, or reconciliation workflow without a new stakeholder-approved phase.
+- `station_items.quantity` remains authoritative. SALE and SPOILAGE reduce it; VOID and confirmed DELIVERY increase it through their existing traceable movements.
+- The Phase 10.22B, 10.22C, and Monthly End export rules below are historical only and are superseded while the workflow is deferred.
+
+### Phase 10.26A authorization cleanup rules
+
+- `users.role` is the sole active authorization authority. Never consult legacy Privilege rows for route, navigation, profile, or workflow access.
+- Do not expose Privilege or Privilege Assignment navigation, pages, APIs, resources, models, relations, payload fields, selectors, or seed data.
+- Keep the legacy `privileges` and `user_privilege` migrations inert for historical compatibility. A future configurable RBAC design requires a separately approved phase.
+- Historical Privilege rules below are retained as implementation history only and are not current requirements.
+
 ### Phase 10.26 operational authorization rules
 
 - `users.role` is the sole active authorization authority; Privileges are not permissions.
-- Manager access is constrained to the authenticated Manager's Station. Manager User writes force Cashier and that Station; Manager cannot edit Customer credit limits.
+- Manager is a fixed Station-scoped operational supervisor and must have exactly one assigned Station. Manager scope is derived server-side from the authenticated User's `station_id`; client Station parameters and direct foreign resource IDs must never broaden it. Manager User writes currently force Cashier and that Station; Manager cannot edit Customer credit limits.
+- Manager User Management lists, searches, paginates, creates, updates, deactivates, and reactivates only Cashiers at the authenticated Manager's Station. Manager-submitted Role and Station values never override the server-forced Cashier role and Manager Station. Other roles and foreign-Station Cashiers return 404 for direct operations.
 - Delivery users own sender Drafts/history. Submission never posts inventory.
+- Delivery does not require `users.station_id`. Its selected Delivery target is `item_deliveries.station_id`; sender-side list/search/detail/edit/submit remain constrained to `delivered_by_id`.
+- Delivery may read the narrow Station and active Item options required to prepare a Draft, but may not manage Items, Prices, Stations, Station Inventory, or any financial/User module.
+- Delivery cannot confirm receipt. Only Admin or the target-Station Manager may receive and post the actual quantity.
 - Only the target-Station Manager or Admin confirms receipt. Inventory increases by actual received quantity exactly once. SHORT/OVER requires a line note.
 
 ### Developer context architecture
@@ -22,16 +47,16 @@
 
 ### Phase 10.23UI — Profile and navigation rules
 
-- `users.role` remains the only system authorization boundary. Sidebar groups and displayed Privileges must not grant access or replace backend route guards.
+- `users.role` remains the only system authorization boundary. Sidebar groups must not grant access or replace backend route guards.
 - `users.sex` is required as `male` or `female` and selects the matching repository-owned profile avatar. It has no authorization effect.
-- The navbar profile trigger shows avatar, name, and System Role. Email, Privileges, Station, My Profile, and Logout belong in its dropdown. My Profile uses a separated identity row, readable left-aligned details, and an Edit icon; do not add a separate User Settings menu item.
-- Every authenticated User may update only their own name, email, sex, and optional confirmed password through My Profile. System Role, Privileges, and Station remain read-only there and retain their existing Admin-controlled authorization paths.
+- The navbar profile trigger shows avatar, name, and System Role. Email, Station, My Profile, and Logout belong in its dropdown. My Profile uses a separated identity row, readable left-aligned details, and an Edit icon; do not add a separate User Settings menu item.
+- Every authenticated User may update only their own name, email, sex, and optional confirmed password through My Profile. System Role and Station remain read-only there and retain their existing Admin-controlled authorization paths.
 - The shared non-POS header shows the local HomeStay logo, fixed `University HomeStay POS` name, and right-edge profile menu. Do not restore dynamic page titles or a separate Logout control.
 - Every non-POS page uses the compact shared Central Mindanao University footer. Preserve the POS route's dedicated operational footer without adding a second footer.
-- Business Privileges in the profile dropdown are informational. Keep RBAC and Privilege-to-route decisions deferred to stakeholder review.
+- Keep configurable RBAC deferred to stakeholder review.
 - Keep Cashier login, POS exit, and Cashier Home behavior unchanged.
 
-### Phase 10.22D — Excel export rules
+### Historical Phase 10.22D — Excel export rules (Monthly End portion inactive)
 
 - Excel exports are Admin-only, authenticated, synchronous, and read-only. Business Privileges never grant access around `users.role`.
 - Sales export must use the same Manila period, Station, Payment Method, and search rules as the Sales Report screen and include every matching Order regardless of UI pagination.
@@ -40,7 +65,7 @@
 - Workbook generation must not write Orders, inventory, movements, reports, reconciliation, tax, remittance, or credit state.
 - Keep PDF, CSV, formal report printing, charts, and comparative analytics deferred.
 
-### Phase 10.22B — Monthly End Inventory rules
+### Historical Phase 10.22B — Monthly End Inventory rules (inactive)
 
 - Monthly End Inventory is Admin-only. Business Privileges never grant access around the Admin system role.
 - Allow one report per Station, month, and year. Creation must snapshot every assigned Station Item, including zero-stock, inactive, and unpriced Items.
@@ -184,7 +209,7 @@ Retain the ADJUSTMENT movement type and existing backend compatibility, but do n
 
 Only completed Cash Orders may be remitted. Credit Orders are never eligible. The backend is authoritative: lock submitted Orders in ascending ID order, calculate the Remit Total from stored decimal Order totals, and update `remitted_at` and `remitted_by_id` atomically. Reject missing, Credit, already-remitted, or duplicate selections without partial writes. Remittance is read-only after completion and creates no inventory movement or financial mutation. Select All means eligible rows on the current page only.
 
-### Phase 10.17 Privilege rules
+### Historical Phase 10.17 Privilege rules (retired by Phase 10.26A)
 
 Keep `users.role` as the sole application authorization source. Privileges are business classifications only: they may be assigned many-to-many, but must never grant Admin middleware access, generate role-based navigation, or change a User's role. Synchronize assignments in a database transaction and validate every submitted ID, including duplicate IDs.
 
@@ -1101,7 +1126,7 @@ Unnecessary dependencies
 The goal is not to create the largest POS system.
 
 The goal is to create a reliable system that matches the actual business workflow.
-### Phase 10.22C — Inventory Reconciliation rules
+### Historical Phase 10.22C — Inventory Reconciliation rules (stakeholder-deferred)
 
 - Admins may reconcile only non-zero discrepancies in FINALIZED Monthly End reports, once per report item.
 - The server derives variance from stored Physical Count minus System Count and applies it to locked current `station_items.quantity`; it never overwrites current stock with the old physical count.

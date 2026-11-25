@@ -1,6 +1,20 @@
 
 ---
 # University HomeStay POS
+
+> Phase 10.28F status (2026-11-25): Delivery variance and inventory posting were audited and hardened. Server-derived SHORT/MATCH/OVER uses exact hundredths; target-Station stock and DELIVERY movements use physical quantity received. Zero receipt remains valid history with no fabricated stock or movement. No schema change was required.
+
+> Phase 10.28E status (2026-11-25): Delivery send/receive is hardened around `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`. Submission performs locked final validation and freezes the Draft; receipt posts actual received quantities and matching Inventory movements atomically and exactly once. Finalized records are immutable. No schema change was required.
+
+> Phase 10.28D status (2026-11-25): Delivery is the non-Station-bound sender role. It can prepare, edit, submit, search, and view only sender-owned Deliveries using narrow Station/Item lookups. It cannot receive, post stock directly, or access unrelated operational, financial, reporting, customer, or User modules. Admin remains global and Manager receiving remains target-Station scoped.
+
+> Phase 10.28B status (2026-11-24): Manager User Management is Cashier-only and own-Station-only. List/search/pagination are server-scoped before results; create/update forces Cashier plus the authenticated Manager Station; direct foreign IDs and protected roles cannot be viewed, edited, deactivated, or reactivated. The Manager form shows read-only Role/Station context while Admin keeps global controls.
+
+> Phase 10.28A status (2026-11-24): Manager is verified as the fixed Station-scoped operational role. Manager creation/role transition requires a valid Station, runtime scope comes from the authenticated User, and query manipulation or direct foreign Order IDs cannot cross Stations. Order voids now apply the same server-side Station authorization. No schema or permission framework was added; detailed Manager User Management and module reconciliation remain 10.28B/10.28C.
+
+> Phase 10.26A current-state clarification (2026-11-24): Privilege and Privilege Assignment are fully retired from active application code. `users.role` is the sole authorization authority for the currently implemented Admin, Manager, Cashier, Accounting, and Delivery roles. Legacy Privilege tables remain inert for migration compatibility and are not read, written, seeded, or returned by active APIs.
+
+> Phase 10.27 status (2026-11-24): Monthly End Inventory and Inventory Reconciliation are removed from the active product. No role can access their screens or APIs, and no replacement counting or stock-adjustment flow was added. The legacy report tables remain inert. Station Inventory plus SALE, VOID, DELIVERY, and SPOILAGE remain the operational inventory authority. Earlier 10.22B/10.22C and Monthly End export requirements are retained only as historical records.
 ## Requirements
 
 > Phase 10.26 status (2026-11-24): active roles are Admin, Manager, Cashier, Accounting, and Delivery, using role plus Station scope without generic RBAC. Managers receive a fixed-Station operational experience and limited own-Station Cashier management. Delivery users create/edit Drafts and submit without stock impact; target-Station Managers/Admin record actual received quantities and post inventory once. Persistent notifications link both sides. Privilege UI/API behavior is removed while legacy tables remain inert.
@@ -15,9 +29,9 @@
 
 > User lifecycle update (2026-10-26): User Management uses Active/Inactive status instead of deletion. Deactivation immediately revokes the User's tokens and blocks login while preserving sales, inventory, report, tax, remittance, and delivery history. Reactivation restores login eligibility. The signed-in User and final active Admin are protected.
 
-> Phase 10.22D status (2026-10-22): Admin can download valid `.xlsx` files for the current filtered Sales Report and for Finalized Monthly End Inventory/Reconciliation. Sales export contains the complete filtered dataset and persisted financial values, independent of page size. Monthly End export preserves snapshot identity, counts, variance, result, and reconciliation audit fields. Both exports are authenticated and read-only; PDF, CSV, and formal report printing remain deferred.
+> Historical Phase 10.22D status (2026-10-22): Sales Excel export remains active. The former Finalized Monthly End Inventory/Reconciliation export described here was removed from active runtime by Phase 10.27 and is stakeholder-deferred.
 
-> Phase 10.22B status (2026-10-21): Monthly End Inventory is an Admin-only monthly Station count. A report snapshots all assigned Station Items and their current two-decimal System Counts, including zero-stock, inactive, and unpriced Items. Drafts accept nullable Physical Counts, derive Variance and Short/Match/Over/Uncounted status, and can finalize only after every Item is counted. Finalized reports are read-only. This phase does not adjust Station stock or create Inventory Movements; reconciliation remains Phase 10.22C.
+> Historical Phase 10.22B status (2026-10-21): This internally implemented Monthly End design is stakeholder-deferred and absent from active runtime under Phase 10.27. Its historical snapshot/count contract remains design evidence only.
 
 > Phase 10.22A status (2026-10-21): Admin Sales Report provides This Month by default plus Today, Yesterday, Monday-based This Week, and inclusive Custom Range. Station, Payment Method, and Search apply consistently to SQL-derived summary values and the server-paginated transaction table. Total/Cash/Credit sales use persisted `orders.total_amount`; Transactions count Orders; Senior Discounts sum persisted `orders.discount_amount`. Historical detail reuses Order and Order Item snapshots. The module is read-only and creates no reporting table. Credit / Utang is recorded Credit sales, not an Accounting Office outstanding balance.
 
@@ -489,7 +503,7 @@ A feature is considered complete when:
 - Code follows naming conventions
 - Documentation is updated
 - Changes are committed to Git
-> Phase 10.22C status (2026-10-21): Admin can reconcile selected non-zero discrepancies from a FINALIZED Monthly End report. The API derives the signed variance from immutable snapshots, applies it to locked current Station stock, rejects negative results, creates a traceable ADJUSTMENT movement, and prevents duplicate reconciliation. Selected batches succeed or roll back together.
+> Historical Phase 10.22C status (2026-10-21): The former Monthly End-based reconciliation implementation is stakeholder-deferred and absent from active runtime under Phase 10.27. This section is historical design evidence only.
 # Phase 10.23A Requirements
 
 - Support Accounting as a system role with its own Dashboard and limited financial/customer navigation.

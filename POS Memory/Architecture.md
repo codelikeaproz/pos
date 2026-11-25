@@ -1,6 +1,30 @@
 # University HomeStay POS
 ## Architecture
 
+> Phase 10.28F (2026-11-25): Delivery variance is `quantity_received - quantity_sent`, calculated in integer hundredths. Receipt posts only positive actual received quantity to the frozen target Station and one positive DELIVERY movement per positive line; zero creates no stock row or movement. The target Station and existing balances are locked, and finalization remains atomic and exactly once. See [[phases/10.28F-delivery-variance-inventory/CONTEXT|Phase 10.28F]].
+
+> Phase 10.28E (2026-11-25): Item Delivery follows `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`. Locked submission revalidates the destination, nonempty lines, positive sent quantities, and active Items before freezing the Draft. Locked receipt confirmation atomically stores actual quantities, derives the final state, posts actual stock and matching DELIVERY movements, and notifies the sender. Final states are immutable and duplicate transitions cannot repeat side effects. See [[references/delivery|Delivery Workflow]].
+
+### Phase 10.28B — Manager Cashier management (2026-11-24)
+
+Phase 10.28D confirms Delivery as the global, non-Station-bound sender role on the existing `users` table. Delivery list/search/pagination and direct detail/update/submit access are constrained by `item_deliveries.delivered_by_id`. Operational Station and active Item lookup supports Draft preparation without granting master-data management. Receipt confirmation remains Admin or target-Station Manager only, so Draft/edit/submit cannot post inventory.
+
+Manager User Management is one constrained view over `users`: only Cashiers whose persisted `station_id` matches the authenticated Manager are queryable or mutable. Search and pagination operate after that scope. Manager create/update forces Cashier role and the authenticated Manager Station; direct User IDs require both role and Station ownership. Admin retains the global form and policies. No separate Manager/Cashier model or permission layer exists.
+
+### Phase 10.28A — Manager Station authorization foundation (2026-11-24)
+
+Manager remains `users.role = manager` with exactly one assigned `users.station_id`; no Manager table or permission framework exists. `StationAccessService` derives Manager scope from the authenticated User for Station-owned queries and direct resources. Client Station parameters cannot broaden access, and Order detail/void paths now enforce the persisted Order Station before returning data or restoring inventory. Admin remains global; Cashier, Accounting, and Delivery behavior is unchanged.
+
+### Phase 10.26A — Privilege retirement (current-state clarification, 2026-11-24)
+
+`users.role` is the sole active authorization authority. Privilege and Privilege Assignment have no active navigation, pages, routes, APIs, resources, models, User relations, payload fields, selectors, or seed writes. The legacy `privileges` and `user_privilege` migrations remain physically present but inert; active application code never reads or writes them. Historical Privilege sections below describe retired behavior only.
+
+### Phase 10.27 — Monthly End Inventory removal (2026-11-24)
+
+Monthly End Inventory and its dependent reconciliation workflow are stakeholder-deferred and inactive. Their React routes/pages/services/types and Laravel routes/controllers/requests/resources/models/export path are removed. No operational role can count, finalize, reconcile, or export a Monthly End report. The committed historical migration and its tables remain legacy/inert for compatibility and possible requirements re-evaluation; active code does not read or write them.
+
+Operational inventory continues exclusively through Station Inventory and the existing SALE, VOID, DELIVERY, and SPOILAGE movements. Phase 10.27 adds no replacement count, adjustment, or reconciliation workflow. The Phase 10.22B, 10.22C, and Monthly End portion of 10.22D sections below are historical implementation records superseded by this decision.
+
 ### Phase 10.26 — Role + Station authorization and Delivery receiving (2026-11-24)
 
 `users.role` authorizes Admin, Manager, Cashier, Accounting, and Delivery. `StationAccessService` applies Manager/Cashier Station scope; Privilege tables are legacy-only. Delivery Draft/submission stores sent snapshots but never stock. Target-Station Manager/Admin receipt locks the Delivery, stores actual quantities, derives variance, posts one actual-quantity DELIVERY movement, and closes it. Persistent notifications connect sender and receiver without granting authority.
@@ -31,21 +55,21 @@ Sales Excel export streams Orders in bounded chunks while retaining eager-loaded
 
 ### Phase 10.23UI — Sidebar Profile and Navigation (2026-10-22)
 
-The shared navbar profile trigger displays the authenticated User's sex-based local avatar, readable name, and System Role. Its focused dropdown reuses current-user state for email, System Role, informational business Privileges, Station, My Profile, and Logout. My Profile separates avatar/name/email identity from left-aligned metadata cards and exposes an Edit icon. Edit mode calls authenticated `PATCH /api/current-user` and may change only the signed-in User's name, email, sex, and optional confirmed password; role, Privileges, and Station are excluded from validation and updates. The User model's hashed cast stores a changed password securely, and the returned User replaces frontend auth state immediately. Outside click and Escape close only the dropdown. Profile actions share consistent text and icon sizing. The navigation-only Admin sidebar groups existing modules under Main, Inventory & Products, Sales & Transactions, Reports, and Administration while preserving every existing role check and route guard.
+The shared navbar profile trigger displays the authenticated User's sex-based local avatar, readable name, and System Role. Its focused dropdown reuses current-user state for email, System Role, Station, My Profile, and Logout. My Profile separates avatar/name/email identity from left-aligned metadata cards and exposes an Edit icon. Edit mode calls authenticated `PATCH /api/current-user` and may change only the signed-in User's name, email, sex, and optional confirmed password; role and Station are excluded from validation and updates. The User model's hashed cast stores a changed password securely, and the returned User replaces frontend auth state immediately. Outside click and Escape close only the dropdown. Profile actions share consistent text and icon sizing. The navigation-only Admin sidebar groups existing modules under Main, Inventory & Products, Sales & Transactions, Reports, and Administration while preserving every existing role check and route guard.
 
 The shared non-POS header uses the local CMU HomeStay logo, fixed `University HomeStay POS` identity, and a right-edge profile menu instead of a dynamic page title or standalone Logout. A compact shared footer identifies `Copyright © 2026 Software Development Department. All Rights Reserved.` on non-POS pages. The POS route retains its dedicated operational footer and does not render the shared footer.
 
-The fresh `users` schema stores required `sex` as `male` or `female`; User Management creates and edits it and the existing User resource supplies it to authentication and management views. It selects the supplied local profile artwork only and does not change authentication, `users.role`, Privilege relationships, API middleware, or Cashier routing.
+The fresh `users` schema stores required `sex` as `male` or `female`; User Management creates and edits it and the existing User resource supplies it to authentication and management views. It selects the supplied local profile artwork only and does not change authentication, `users.role`, API middleware, or Cashier routing.
 
 User lifecycle is status-based rather than destructive. `users.is_active` defaults true; Admin User Management can deactivate or reactivate another account. Deactivation revokes all bearer tokens and inactive credentials receive the same generic login failure as invalid credentials. User rows and historical relationships remain intact. Self-deactivation and deactivation or demotion of the final active Admin return HTTP 409.
 
-### Phase 10.22D — Excel Report Export (2026-10-22)
+### Historical Phase 10.22D — Excel Report Export (2026-10-22; Monthly End portion inactive)
 
 Laravel generates Admin-only, read-only `.xlsx` workbooks for Sales Report and finalized Monthly End Inventory/Reconciliation. The Sales screen and export share one validated filter and query path; export omits pagination and therefore contains every matching Order. Financial values come from persisted Order totals and discounts. Monthly End export uses frozen Item and count snapshots plus persisted reconciliation audit metadata, never current Item names or live stock.
 
 `openspout/openspout` 4.28 generates real workbooks synchronously on PHP 8.2 without the unavailable GD extension. The renderer requests authenticated files through the existing bearer-token API client and browser Blob download, preserving Electron `contextIsolation`, disabled `nodeIntegration`, and sandboxing. No database schema, queue, public URL, PDF, CSV, or printer path was added.
 
-### Phase 10.22B — Monthly End Inventory (2026-10-21)
+### Historical Phase 10.22B — Monthly End Inventory (2026-10-21; inactive)
 
 The Admin-only `/monthly-end-inventory` module records a Station inventory count for one month and year. Creating a report snapshots every assigned `station_items` row, including zero-stock, inactive, and unpriced Items, into `monthly_end_reports` and `monthly_end_report_items`. The snapshot freezes Item code, name, unit, and the current two-decimal system count so later inventory or Item changes do not rewrite history. One report is allowed per Station and period.
 
@@ -177,7 +201,7 @@ Completed Cash Orders are the Sale Remittance source of truth. `orders.remitted_
 
 Batch remittance validates IDs, sorts and locks Order rows inside one database transaction, recalculates the authoritative total from stored Order amounts, rejects stale or ineligible batches atomically, and changes only remittance metadata. It does not modify Order financial snapshots, Station inventory, or Inventory Movements. Sale Remittance is separate from Checkout and from external Credit settlement.
 
-### Phase 10.17 Privilege and Privilege Assignment (2026-10-01)
+### Historical Phase 10.17 Privilege and Privilege Assignment (2026-10-01; retired by Phase 10.26A)
 
 `users.role` remains the authoritative application authorization boundary. Laravel's `admin` middleware and the React role routes continue to use only the existing `admin` and `end_user` role values.
 
@@ -810,7 +834,7 @@ MySQL
 
 The current `items` table stores `id`, unique required `item_code`, required `name`, readable `units_backup`, legacy unit code `unit`, `reorder_point DECIMAL(12,2) NOT NULL DEFAULT 10.00`, fixed-precision `price DECIMAL(10,2)`, active state, and timestamps. Stock quantity remains in Station Inventory.
 
-The boundaries are explicit: Item stores Product identity, unit metadata, Price history, active state, and the shared reorder point. Station Inventory owns station-specific quantity and compares it with the Item threshold for presentation. Inventory writes continue through the implemented checkout, delivery, spoilage, and reconciliation workflows.
+The boundaries are explicit: Item stores Product identity, unit metadata, Price history, active state, and the shared reorder point. Station Inventory owns station-specific quantity and compares it with the Item threshold for presentation. Active inventory writes continue through checkout, Delivery receiving, Spoilage, Void restoration, and approved Station Inventory operations. The former Monthly End reconciliation workflow is stakeholder-deferred.
 
 Item currently has no Consignee, Consignment, Station, Inventory, Order, or user relationship. Management routes are Admin-only; future End User read access for ordering must be introduced deliberately with the Orders/POS requirements.
 
@@ -968,7 +992,7 @@ The first objective is:
 Modernize and reproduce the existing University HomeStay POS workflow using a maintainable technology stack.
 
 New features should only be added after the existing workflow is stable and verified.
-### Phase 10.22C — Inventory Reconciliation (2026-10-21)
+### Historical Phase 10.22C — Inventory Reconciliation (2026-10-21; stakeholder-deferred)
 
 Finalized Monthly End report items are the sole source for reconciliation. One Admin batch endpoint locks the report, selected report items, and matching `station_items` in stable order, validates the full selection, then applies each persisted signed variance to current live stock inside one transaction. Each result creates an `ADJUSTMENT` `inventory_movement` linked by `reference_type = monthly_end_report_item` and `reference_id`, while the report item records the actor, timestamp, and movement foreign key. Any invalid item rolls back the full batch.
 # Phase 10.23A — Accounting and Credit Architecture

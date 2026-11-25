@@ -4,11 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Customer;
 use App\Models\InventoryMovement;
-use App\Models\Item;
-use App\Models\MonthlyEndReport;
 use App\Models\Order;
 use App\Models\Station;
-use App\Models\StationItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
@@ -53,43 +50,6 @@ class ReportExcelExportApiTest extends TestCase
         $this->assertSame(10, $rows[$header + 1][10]);
         $this->assertSame($before, [Order::query()->count(), InventoryMovement::query()->count()]);
         Date::setTestNow();
-    }
-
-    public function test_finalized_monthly_end_export_uses_snapshots_and_reconciliation_audit(): void
-    {
-        $station = Station::query()->create(['name' => 'Main Gate', 'location' => 'Main']);
-        $admin = User::factory()->admin()->create(['name' => 'Ralph Admin']);
-        $report = MonthlyEndReport::query()->create(['station_id' => $station->id, 'created_by_id' => $admin->id, 'report_month' => 10, 'report_year' => 2026, 'status' => 'FINALIZED', 'finalized_by_id' => $admin->id, 'finalized_at' => now()]);
-        $rows = [];
-        foreach ([['Batchoy', '50.00', '48.00'], ['Rice', '30.00', '30.00'], ['Coke', '20.00', '22.00']] as [$name, $system, $physical]) {
-            $item = Item::query()->create(['item_code' => strtoupper($name), 'name' => $name, 'units_backup' => 'pc', 'unit' => 'pc', 'price' => '10.00']);
-            $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => $system]);
-            $rows[$name] = $report->items()->create(['item_id' => $item->id, 'item_code_snapshot' => strtoupper($name), 'item_name_snapshot' => $name, 'unit_snapshot' => 'pc', 'system_count' => $system, 'physical_count' => $physical]);
-            if ($name === 'Batchoy') {
-                $movement = InventoryMovement::query()->create(['station_item_id' => $stock->id, 'item_id' => $item->id, 'quantity_change' => '-2.00', 'type' => 'ADJUSTMENT', 'reference_type' => 'monthly_end_report_item', 'reference_id' => $rows[$name]->id, 'actor_id' => $admin->id]);
-                $rows[$name]->update(['reconciled_at' => now(), 'reconciled_by_id' => $admin->id, 'reconciliation_movement_id' => $movement->id]);
-            }
-            $item->update(['name' => "Current {$name}"]);
-        }
-        $before = [$report->fresh()->getAttributes(), InventoryMovement::query()->count(), StationItem::query()->pluck('quantity', 'item_id')->all()];
-        Sanctum::actingAs($admin);
-
-        $response = $this->get("/api/monthly-end-reports/{$report->id}/export")->assertOk();
-        [$sheet, $workbookRows] = $this->workbook($response->baseResponse->getFile()->getPathname());
-        $header = collect($workbookRows)->search(fn ($row) => ($row[0] ?? null) === 'Item');
-        $batchoy = $workbookRows[$header + 1];
-        $rice = $workbookRows[$header + 2];
-        $coke = $workbookRows[$header + 3];
-
-        $this->assertSame('Monthly End Inventory', $sheet);
-        $this->assertSame(['Batchoy', 'BATCHOY', 'pc', 50, 48, -2, 'Short', 'Reconciled', -2, 'Ralph Admin'], array_slice($batchoy, 0, 10));
-        $this->assertSame('No Adjustment Required', $rice[7]);
-        $this->assertSame('Pending Reconciliation', $coke[7]);
-        $this->assertSame('', $coke[11]);
-        $this->assertSame($before, [$report->fresh()->getAttributes(), InventoryMovement::query()->count(), StationItem::query()->pluck('quantity', 'item_id')->all()]);
-
-        $draft = MonthlyEndReport::query()->create(['station_id' => $station->id, 'created_by_id' => $admin->id, 'report_month' => 11, 'report_year' => 2026, 'status' => 'DRAFT']);
-        $this->get("/api/monthly-end-reports/{$draft->id}/export")->assertUnprocessable();
     }
 
     private function order(Station $station, User $cashier, string $number, string $method, string $total, string $discount = '0.00', ?Customer $customer = null): Order

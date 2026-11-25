@@ -6,6 +6,7 @@ import type {
   LoginResponse,
   ProfileInput
 } from '../types/auth'
+import { userRoles } from '../types/auth'
 
 function isCurrentUser(value: unknown): value is CurrentUser {
   if (!value || typeof value !== 'object') {
@@ -26,7 +27,7 @@ function isCurrentUser(value: unknown): value is CurrentUser {
     typeof record.name === 'string' &&
     typeof record.email === 'string' &&
     (record.sex === 'male' || record.sex === 'female') &&
-    (record.role === 'admin' || record.role === 'cashier' || record.role === 'accounting') &&
+    userRoles.some((role) => role === record.role) &&
     hasValidStation
   )
 }

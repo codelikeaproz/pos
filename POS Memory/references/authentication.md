@@ -2,11 +2,15 @@
 
 ## Stable invariants
 
-- Laravel Sanctum protects authenticated API routes; `users.role` (`admin`, `cashier`, `accounting`) remains the hard authorization boundary.
+- Laravel Sanctum protects authenticated API routes; `users.role` (`admin`, `manager`, `cashier`, `accounting`, `delivery`) remains the hard authorization boundary.
 - Accounting has explicit shared access only to Customer, Credit/payment, O.R, remittance, and Sales Report APIs; it does not inherit Admin, inventory, Product, User, Station, Tax, or POS access.
 - Desktop personal access tokens expire after 720 minutes.
 - Changing a password through My Profile or Admin User Management revokes every token for the affected User. Non-password profile edits retain existing sessions.
 - Inactive Users cannot log in. Admin deactivation revokes every token immediately and preserves the User row for audit history; reactivation restores login eligibility.
 - Final-Admin demotion and deletion lock the current Admin rows in one transaction before the write.
-- A User referenced by Orders, remittance, deliveries, spoilage, inventory movements, Monthly End activity, reconciliation, or Tax Settings is retained and deletion returns HTTP 409.
-- Privileges remain descriptive business assignments and never grant Admin API access.
+- A User referenced by Orders, remittance, deliveries, spoilage, inventory movements, or Tax Settings is retained and deletion returns HTTP 409.
+- Privilege and Privilege Assignment are retired. Legacy tables are inert and active authorization reads only `users.role` plus applicable Station scope.
+- Frontend authentication validates API users against the shared runtime role list (`admin`, `manager`, `cashier`, `accounting`, `delivery`) so every backend-supported role can complete login without duplicating a narrower role check.
+- Delivery uses the same Sanctum lifecycle and does not require a Station assignment. Its authorization is sender ownership on Item Delivery records; it has no separate login, token, account table, or permission layer.
+- Manager must have one valid Station. Station-owned API scope is derived from the authenticated Manager's `station_id`; client parameters and direct resource IDs cannot broaden it. A Manager missing a Station is denied scoped runtime operations rather than assigned an arbitrary Station.
+- In User Management, Manager scope is additionally limited to Cashier targets. Create/update server-forces Cashier and the Manager Station; direct show/edit/status operations require an own-Station Cashier. Deactivation revokes tokens and preserves the User and historical references.

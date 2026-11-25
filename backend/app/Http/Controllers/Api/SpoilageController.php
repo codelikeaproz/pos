@@ -11,6 +11,7 @@ use App\Models\Item;
 use App\Models\Spoilage;
 use App\Models\Station;
 use App\Models\StationItem;
+use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -21,16 +22,18 @@ use Illuminate\Validation\ValidationException;
 
 class SpoilageController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'station_id' => ['nullable', 'integer', 'exists:stations,id'],
         ]);
+        $stationId = $this->stationAccess->stationId($request->user(), isset($validated['station_id']) ? (int) $validated['station_id'] : null);
         $search = trim($validated['search'] ?? '');
         $spoilages = Spoilage::query()->with(['station', 'recordedBy'])->withCount('items')
-            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
-            ->when(isset($validated['station_id']), fn ($query) => $query->where('station_id', $validated['station_id']))
+            ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('spoilage_number', 'like', "%{$search}%")
                 ->orWhere('reason', 'like', "%{$search}%")
@@ -48,7 +51,7 @@ class SpoilageController extends Controller
             'item_search' => ['nullable', 'string', 'max:100'],
         ]);
         $search = trim($validated['item_search'] ?? '');
-        $stationId = $request->user()->role === UserRole::Manager ? $request->user()->station_id : ($validated['station_id'] ?? null);
+        $stationId = $this->stationAccess->stationId($request->user(), isset($validated['station_id']) ? (int) $validated['station_id'] : null);
         $stock = $stationId ? StationItem::query()->with('item')
             ->where('station_items.station_id', $stationId)->where('station_items.quantity', '>', 0)
             ->when($search !== '', fn ($query) => $query->whereHas('item', fn ($item) => $item
@@ -70,9 +73,7 @@ class SpoilageController extends Controller
 
     public function show(Request $request, Spoilage $spoilage): JsonResponse
     {
-        if ($request->user()->role === UserRole::Manager) {
-            abort_unless($spoilage->station_id === $request->user()->station_id, 404);
-        }
+        $this->stationAccess->authorize($request->user(), $spoilage->station_id);
 
         return response()->json(['spoilage' => (new SpoilageResource($spoilage->load(['station', 'recordedBy', 'items'])->loadCount('items')))->resolve($request)]);
     }
@@ -81,7 +82,7 @@ class SpoilageController extends Controller
     {
         $data = $request->validated();
         if ($request->user()->role === UserRole::Manager) {
-            $data['stationId'] = $request->user()->station_id;
+            $data['stationId'] = $this->stationAccess->stationId($request->user());
         }
         $spoilage = DB::transaction(function () use ($request, $data) {
             $incidentDate = $data['incidentDate'] ?? CarbonImmutable::now('Asia/Manila')->toDateString();

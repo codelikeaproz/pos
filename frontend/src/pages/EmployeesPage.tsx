@@ -51,6 +51,7 @@ function fieldErrorsFrom(error: unknown): EmployeeFieldErrors {
 
 export function EmployeesPage() {
   const { currentUser, refreshCurrentUser } = useAuth()
+  const managerMode = currentUser?.role === 'manager'
   const { showToast } = useToast()
   const [employeeList, setEmployeeList] = useState<EmployeeList>(EMPTY_LIST)
   const [searchInput, setSearchInput] = useState('')
@@ -187,20 +188,20 @@ export function EmployeesPage() {
     <section className="page employee-page">
       <header className="page__header employee-page__header">
         <div>
-          <h1 className="page__title">User Management</h1>
+          <h1 className="page__title">{managerMode ? 'Cashier Management' : 'User Management'}</h1>
           <p className="page__description">
-            Manage the administrators and end users who can access the POS.
+            {managerMode ? `Manage Cashier accounts assigned to ${currentUser.station?.name ?? 'your Station'}.` : 'Manage the users who can access the POS.'}
           </p>
         </div>
         <Button
           onClick={openCreateDialog}
           icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}
         >
-          Add Employee
+          {managerMode ? 'Add Cashier' : 'Add Employee'}
         </Button>
       </header>
 
-      <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search employees by name or email..." label="Search employees by name or email" />
+      <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder={`Search ${managerMode ? 'Cashiers' : 'users'} by name or email...`} label={`Search ${managerMode ? 'Cashiers' : 'users'} by name or email`} />
 
       {pageError ? (
         <Alert tone="error" title="Employees could not be loaded">
@@ -218,7 +219,7 @@ export function EmployeesPage() {
       ) : (
         <>
           <div className="employee-page__summary">
-            {employeeList.total} employee{employeeList.total === 1 ? '' : 's'}
+            {employeeList.total} {managerMode ? 'Cashier' : 'user'}{employeeList.total === 1 ? '' : 's'}
           </div>
           <EmployeeTable
             employees={employeeList.employees}
@@ -235,7 +236,7 @@ export function EmployeesPage() {
 
       <Modal
         open={formDialog !== null}
-        title={editingEmployee ? 'Edit Employee' : 'Add Employee'}
+        title={editingEmployee ? `Edit ${managerMode ? 'Cashier' : 'User'}` : `Add ${managerMode ? 'Cashier' : 'User'}`}
         onClose={closeFormDialog}
         actions={
             <Button
@@ -244,7 +245,7 @@ export function EmployeesPage() {
               disabled={submitting}
               icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}
             >
-              {submitting ? 'Saving…' : 'Save Employee'}
+              {submitting ? 'Saving…' : `Save ${managerMode ? 'Cashier' : 'User'}`}
             </Button>
         }
       >
@@ -261,7 +262,7 @@ export function EmployeesPage() {
             errors={fieldErrors}
             disabled={submitting}
             options={options}
-            managerMode={currentUser?.role === 'manager'}
+            managerMode={managerMode}
             onSubmit={(input) => void handleSave(input)}
           />
         ) : null}
@@ -269,7 +270,7 @@ export function EmployeesPage() {
 
       <Modal
         open={statusTarget !== null}
-        title={`${statusTarget?.is_active ? 'Deactivate' : 'Reactivate'} Employee?`}
+        title={`${statusTarget?.is_active ? 'Deactivate' : 'Reactivate'} ${managerMode ? 'Cashier' : 'User'}?`}
         onClose={() => {
           if (!submitting) {
             setStatusTarget(null)
@@ -283,12 +284,12 @@ export function EmployeesPage() {
               onClick={() => void handleStatusChange()}
               icon={statusTarget?.is_active ? <AppIcons.deactivate size={iconSize} strokeWidth={iconStroke} /> : <AppIcons.activate size={iconSize} strokeWidth={iconStroke} />}
             >
-              {submitting ? 'Saving…' : `${statusTarget?.is_active ? 'Deactivate' : 'Reactivate'} Employee`}
+              {submitting ? 'Saving…' : `${statusTarget?.is_active ? 'Deactivate' : 'Reactivate'} ${managerMode ? 'Cashier' : 'User'}`}
             </Button>
         }
       >
         {formError ? (
-          <Alert tone="error" title="Employee status could not be changed">
+          <Alert tone="error" title={`${managerMode ? 'Cashier' : 'User'} status could not be changed`}>
             {formError}
           </Alert>
         ) : null}

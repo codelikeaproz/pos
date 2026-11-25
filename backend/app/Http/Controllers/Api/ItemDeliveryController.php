@@ -29,7 +29,7 @@ class ItemDeliveryController extends Controller
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'], 'station_id' => ['nullable', 'integer', 'exists:stations,id'],
-            'status' => ['nullable', 'in:DRAFT,PENDING_RECEIPT,RECEIVED,RECEIVED_WITH_VARIANCE,CANCELLED'],
+            'status' => ['nullable', 'in:DRAFT,PENDING_RECEIPT,RECEIVED,RECEIVED_WITH_VARIANCE'],
             'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
         $user = $request->user();
@@ -106,6 +106,18 @@ class ItemDeliveryController extends Controller
         $delivery = DB::transaction(function () use ($itemDelivery) {
             $locked = ItemDelivery::query()->whereKey($itemDelivery->id)->lockForUpdate()->firstOrFail();
             abort_unless($locked->status === ItemDelivery::STATUS_DRAFT, 409, 'Only Draft deliveries may be submitted.');
+            Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
+            $lines = $locked->items()->orderBy('item_id')->lockForUpdate()->get();
+            if ($lines->isEmpty()) {
+                throw ValidationException::withMessages(['items' => ['A Delivery must contain at least one Item before submission.']]);
+            }
+            if ($lines->contains(fn ($line) => self::toCents((string) $line->quantity_sent) <= 0)) {
+                throw ValidationException::withMessages(['items' => ['Every sent quantity must be greater than zero.']]);
+            }
+            $items = Item::query()->whereIn('id', $lines->pluck('item_id'))->orderBy('id')->lockForUpdate()->get();
+            if ($items->count() !== $lines->count() || $items->contains(fn ($item) => ! $item->is_active)) {
+                throw ValidationException::withMessages(['items' => ['All delivery items must still be active when the Draft is submitted.']]);
+            }
             $locked->update(['status' => ItemDelivery::STATUS_PENDING_RECEIPT, 'submitted_at' => now()]);
             $managers = User::query()->where('role', UserRole::Manager->value)->where('station_id', $locked->station_id)->where('is_active', true)->get();
             foreach ($managers as $manager) {
@@ -160,6 +172,7 @@ class ItemDeliveryController extends Controller
             if ($submitted->count() !== $lines->count() || $lines->contains(fn ($line) => ! $submitted->has($line->id))) {
                 throw ValidationException::withMessages(['items' => ['Enter a received quantity for every Delivery item.']]);
             }
+            Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
             $stock = StationItem::query()->where('station_id', $locked->station_id)->whereIn('item_id', $lines->pluck('item_id'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');
             $hasVariance = false;
             foreach ($lines as $line) {
@@ -170,7 +183,7 @@ class ItemDeliveryController extends Controller
                     throw ValidationException::withMessages(['items' => ["A note is required for {$line->item_name} because the received quantity differs."]]);
                 }
                 $hasVariance = $hasVariance || $received !== $sent;
-                $line->update(['quantity_received' => self::fromCents($received), 'receiver_note' => $input['receiverNote'] ?? null]);
+                $line->update(['quantity_received' => self::fromCents($received), 'receiver_note' => filled($input['receiverNote'] ?? null) ? trim($input['receiverNote']) : null]);
                 if ($received === 0) {
                     continue;
                 }

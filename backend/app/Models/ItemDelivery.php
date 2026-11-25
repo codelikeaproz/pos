@@ -16,8 +16,6 @@ class ItemDelivery extends Model
 
     public const STATUS_RECEIVED_WITH_VARIANCE = 'RECEIVED_WITH_VARIANCE';
 
-    public const STATUS_CANCELLED = 'CANCELLED';
-
     protected $fillable = ['delivery_number', 'status', 'station_id', 'delivered_by_id', 'received_by_id', 'sender_note', 'receiver_note', 'delivered_at', 'submitted_at', 'received_at'];
 
     protected function casts(): array

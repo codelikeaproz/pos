@@ -1,4 +1,4 @@
-export type DeliveryStatus = 'DRAFT' | 'PENDING_RECEIPT' | 'RECEIVED' | 'RECEIVED_WITH_VARIANCE' | 'CANCELLED'
+export type DeliveryStatus = 'DRAFT' | 'PENDING_RECEIPT' | 'RECEIVED' | 'RECEIVED_WITH_VARIANCE'
 export type DeliveryItem = { id: number; itemId: number; itemCode: string; itemName: string; unit: string; quantitySent: string; quantityReceived: string | null; variance: string | null; result: 'SHORT' | 'MATCH' | 'OVER' | null; receiverNote: string | null }
 export type ItemDelivery = {
   id: number

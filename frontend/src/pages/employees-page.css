@@ -44,6 +44,44 @@
   font-size: var(--font-size-secondary);
 }
 
+.employee-form__scope {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.employee-form__scope > div {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+
+.employee-form__scope span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-secondary);
+}
+
+.employee-form__scope p {
+  margin: var(--space-1) 0 0;
+}
+
+.employee-form__scope--global {
+  grid-template-columns: 1fr;
+}
+
+.employee-form__scope--global > div {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 7%, white);
+}
+
+.employee-form__scope--global p,
+.employee-form__scope--global p span {
+  color: var(--color-danger);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
 .ui-modal__body > .ui-alert {
   margin-bottom: var(--space-4);
 }

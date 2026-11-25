@@ -43,6 +43,7 @@ export function EmployeeForm({
   const [sex, setSex] = useState<UserSex>(employee?.sex ?? 'male')
   const [stationId, setStationId] = useState(employee?.station?.id ?? 0)
   const effectiveStationId = managerMode ? (options.stations[0]?.id ?? stationId) : stationId
+  const globalRole = role === 'delivery' || role === 'accounting'
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -50,9 +51,9 @@ export function EmployeeForm({
     const input: EmployeeInput = {
       name: name.trim(),
       email: email.trim(),
-      role,
+      role: managerMode ? 'cashier' : role,
       sex,
-      station_id: effectiveStationId || null
+      station_id: globalRole ? null : effectiveStationId || null
     }
 
     if (password) {
@@ -156,21 +157,24 @@ export function EmployeeForm({
         {errors.sex ? <span id={`${formId}-sex-error`} className="page__field-error">{errors.sex}</span> : null}
       </div>
 
-      <div className="employee-form__field">
-        <Label htmlFor={`${formId}-station`} required={managerMode || role === 'manager' || role === 'cashier'}>Station</Label>
+      {managerMode ? <div className="employee-form__scope" aria-label="Cashier assignment">
+        <div><span>Role</span><p>Cashier</p></div>
+        <div><span>Station</span><p>{options.stations[0]?.name ?? 'No Station assigned'}</p></div>
+      </div> : <>{globalRole ? <div className="employee-form__scope employee-form__scope--global" aria-label="Global role assignment">
+        <div><span>Station Scope</span><p>Global <span aria-hidden="true">|</span> No Station Assignment</p></div>
+      </div> : <div className="employee-form__field">
+        <Label htmlFor={`${formId}-station`} required={role === 'manager' || role === 'cashier'}>Station</Label>
         <Select
           id={`${formId}-station`}
-          value={effectiveStationId || ''}
+          value={stationId || ''}
           onChange={(event) => setStationId(Number(event.target.value))}
-          options={[...(managerMode ? [] : [{ value: '', label: 'No Station' }]), ...options.stations.map((station) => ({ value: String(station.id), label: station.name }))]}
-          disabled={disabled || managerMode}
-          required={managerMode || role === 'manager' || role === 'cashier'}
+          options={[{ value: '', label: 'No Station' }, ...options.stations.map((station) => ({ value: String(station.id), label: station.name }))]}
+          disabled={disabled}
+          required={role === 'manager' || role === 'cashier'}
           error={Boolean(errors.station_id)}
         />
         {errors.station_id ? <span className="page__field-error">{errors.station_id}</span> : null}
-      </div>
-
-      {!managerMode ? <div className="employee-form__field">
+      </div>}<div className="employee-form__field">
         <Label htmlFor={`${formId}-role`} required>
           Role
         </Label>
@@ -189,7 +193,7 @@ export function EmployeeForm({
             {errors.role}
           </span>
         ) : null}
-      </div> : null}
+      </div></>}
     </form>
   )
 }

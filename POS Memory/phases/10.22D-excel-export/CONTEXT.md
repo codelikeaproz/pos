@@ -1,5 +1,7 @@
 # Phase 10.22D — Excel Report Export
 
+**CURRENT STATUS NOTE:** Sales Excel export remains active. The Monthly End/Reconciliation portion below is a historical implementation removed from active runtime by Phase 10.27 and is stakeholder-deferred.
+
 **STATUS: COMPLETE**
 
 ## Goal

@@ -1,5 +1,9 @@
 # POS Memory Context Router
 
+Current Delivery variance and stock-posting authority: [[phases/10.28F-delivery-variance-inventory/CONTEXT|Phase 10.28F]].
+
+Current Delivery routing: [[references/delivery|Delivery Workflow]], [[phases/10.28D-delivery-role-access/CONTEXT|Phase 10.28D access boundary]], and [[phases/10.28E-delivery-send-receive/CONTEXT|Phase 10.28E send/receive workflow]].
+
 POS Memory is the canonical business and domain documentation. Load the smallest relevant reference first, then follow it to a canonical document or current source.
 
 ## Obsidian + Graphify + ICM

@@ -26,7 +26,6 @@
 .app-sidebar__profile-meta div { display: grid; gap: 3px; }
 .app-sidebar__profile-meta dt, .app-sidebar__profile-details dt { color: var(--color-text-muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .app-sidebar__profile-meta dd, .app-sidebar__profile-details dd { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
-.app-sidebar__privileges { display: flex; flex-wrap: wrap; gap: 4px; }
 .app-sidebar__profile-actions { display: grid; padding: 6px; }
 .app-sidebar__profile-actions button { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font: 500 13px/1.25 var(--font-family); text-align: left; cursor: pointer; }
 .app-sidebar__profile-actions button > svg { width: 18px; height: 18px; flex-shrink: 0; }
@@ -45,6 +44,7 @@
 .app-sidebar__profile-edit { width: 34px; height: 34px; min-height: 34px; margin-left: auto; padding: 0; }
 .app-sidebar__profile-details dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; }
 .app-sidebar__profile-details dl > div { display: grid; align-content: start; gap: 5px; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-offwhite); }
+.app-sidebar__profile-details .app-sidebar__profile-scope { grid-column: 1 / -1; }
 .app-sidebar__settings-form { display: grid; gap: var(--space-4); }
 .app-sidebar__settings-form > div { display: grid; gap: var(--space-2); }
 .app-sidebar__settings-help { color: var(--color-text-secondary); font-size: var(--font-size-secondary); }

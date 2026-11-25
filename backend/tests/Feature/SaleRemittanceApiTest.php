@@ -45,7 +45,7 @@ class SaleRemittanceApiTest extends TestCase
         $this->getJson('/api/sale-remittances')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('meta.last_page', 2);
     }
 
-    public function test_end_user_and_business_admin_privilege_cannot_access_remittance(): void
+    public function test_cashier_cannot_access_remittance(): void
     {
         $user = User::factory()->endUser()->create();
         Sanctum::actingAs($user);

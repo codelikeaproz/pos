@@ -9,6 +9,7 @@ import { SearchField } from '../components/ui/SearchField'
 import type { CustomerSort } from '../components/ui/CustomerSortHeader'
 import { OrderDetailView } from '../features/orders/OrderDetailView'
 import { OrTransactionTable } from '../features/orders/OrTransactionTable'
+import { useAuth } from '../features/auth/AuthContext'
 import { getUserFacingApiMessage } from '../services/apiClient'
 import { loadOrTransactionDetail, loadOrTransactions } from '../services/orderService'
 import { loadStationItemOptions } from '../services/stationItemService'
@@ -19,6 +20,8 @@ import './transactions-page.css'
 const EMPTY: OrderHistoryList = { orders: [], currentPage: 1, lastPage: 1, total: 0 }
 
 export function OrTransactionsPage() {
+  const { currentUser } = useAuth()
+  const stationScoped = currentUser?.role === 'manager'
   const [list, setList] = useState(EMPTY)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -41,10 +44,11 @@ export function OrTransactionsPage() {
   }, [searchInput])
 
   useEffect(() => {
+    if (stationScoped) return
     const controller = new AbortController()
     void loadStationItemOptions('', controller.signal).then((options) => setStations(options.stations)).catch(() => setStations([]))
     return () => controller.abort()
-  }, [])
+  }, [stationScoped])
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError(null)
@@ -69,11 +73,11 @@ export function OrTransactionsPage() {
 
   return <section className="page transactions-page">
     <header className="page__header"><div><h1 className="page__title">O.R Transactions</h1><p className="page__description">View completed POS Orders as read-only O.R transactions.</p></div></header>
-    <div className="transaction-filters">
+    <div className="transaction-filters page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order number, Customer, Station, or Cashier..." label="Search O.R transactions" className="transaction-search" />
       <div><Label htmlFor="or-from-date">From</Label><Input id="or-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div>
       <div><Label htmlFor="or-to-date">To</Label><Input id="or-to-date" type="date" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} /></div>
-      <div><Label htmlFor="or-station">Station</Label><select id="or-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div>
+      {!stationScoped ? <div><Label htmlFor="or-station">Station</Label><select id="or-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
     <div className="transaction-summary">{list.total} O.R transaction{list.total === 1 ? '' : 's'}</div>

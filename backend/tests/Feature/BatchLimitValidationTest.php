@@ -3,11 +3,9 @@
 namespace Tests\Feature;
 
 use App\Http\Requests\CheckoutOrderRequest;
-use App\Http\Requests\ReconcileMonthlyEndItemsRequest;
 use App\Http\Requests\StoreItemDeliveryRequest;
 use App\Http\Requests\StoreSaleRemittanceRequest;
 use App\Http\Requests\StoreSpoilageRequest;
-use App\Http\Requests\UpdateMonthlyEndCountsRequest;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
@@ -19,8 +17,6 @@ class BatchLimitValidationTest extends TestCase
             [CheckoutOrderRequest::class, 'items'],
             [StoreItemDeliveryRequest::class, 'items'],
             [StoreSpoilageRequest::class, 'items'],
-            [UpdateMonthlyEndCountsRequest::class, 'counts'],
-            [ReconcileMonthlyEndItemsRequest::class, 'itemIds'],
             [StoreSaleRemittanceRequest::class, 'order_ids'],
         ] as [$requestClass, $field]) {
             $rules = (new $requestClass)->rules()[$field];

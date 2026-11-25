@@ -8,12 +8,15 @@ use App\Http\Resources\OrderDetailResource;
 use App\Http\Resources\OrderHistoryResource;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $this->validateFilters($request);
@@ -21,8 +24,7 @@ class OrderController extends Controller
         if ($user->role === UserRole::EndUser && ! $user->station_id) {
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
-
-        $stationId = in_array($user->role, [UserRole::EndUser, UserRole::Manager], true) ? $user->station_id : ($validated['station_id'] ?? null);
+        $stationId = $this->stationAccess->stationId($user, $validated['station_id'] ?? null);
 
         return $this->history($request, $validated, $stationId, null, $user->role === UserRole::EndUser ? $user->id : null);
     }
@@ -31,14 +33,14 @@ class OrderController extends Controller
     {
         $validated = $this->validateFilters($request);
 
-        return $this->history($request, $validated, $request->user()->role === UserRole::Manager ? $request->user()->station_id : ($validated['station_id'] ?? null));
+        return $this->history($request, $validated, $this->stationAccess->stationId($request->user(), $validated['station_id'] ?? null));
     }
 
     public function miscOrders(Request $request): JsonResponse
     {
         $validated = $this->validateFilters($request);
 
-        return $this->history($request, $validated, $request->user()->role === UserRole::Manager ? $request->user()->station_id : ($validated['station_id'] ?? null), 'MISC');
+        return $this->history($request, $validated, $this->stationAccess->stationId($request->user(), $validated['station_id'] ?? null), 'MISC');
     }
 
     public function miscOrder(Request $request, Order $order): JsonResponse
@@ -107,9 +109,11 @@ class OrderController extends Controller
         if ($user->role === UserRole::EndUser && ! $user->station_id) {
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
+        $this->stationAccess->stationId($user);
         if ($user->role === UserRole::EndUser && ($order->station_id !== $user->station_id || $order->cashier_id !== $user->id)) {
             abort(404);
         }
+        $this->stationAccess->authorize($user, $order->station_id);
 
         return response()->json(['order' => (new OrderDetailResource($this->loadDetail($order)))->resolve($request)]);
     }
@@ -134,9 +138,8 @@ class OrderController extends Controller
 
     private function detail(Request $request, Order $order): JsonResponse
     {
-        if ($request->user()->role === UserRole::Manager) {
-            abort_unless($order->station_id === $request->user()->station_id, 404);
-        }
+        $this->stationAccess->stationId($request->user());
+        $this->stationAccess->authorize($request->user(), $order->station_id);
 
         return response()->json(['order' => (new OrderDetailResource($this->loadDetail($order)))->resolve($request)]);
     }

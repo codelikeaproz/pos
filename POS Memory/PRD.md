@@ -2,9 +2,23 @@
 ---
 
 # University HomeStay POS
+
+> Phase 10.28F status (2026-11-25): Pending receipt shows live SHORT/MATCH/OVER variance and required discrepancy notes. Finalized details remain read-only. Inventory increases by actual received quantity at the frozen destination; zero received records the discrepancy without creating stock or a zero movement.
+
+> Phase 10.28E status (2026-11-25): Item Delivery has one explicit, irreversible send/receive lifecycle: Draft, Pending Receipt, then Received or Received with Variance. Send confirmation freezes the Draft after server revalidation. Target-Station receipt posts actual received quantities and stock movements as one transaction. Duplicate transitions and repeated inventory effects are rejected.
 ## Product Requirements Document
 
-> Phase 10.26 status (2026-11-24): Managers supervise one assigned Station across POS, inventory, operational history/reports, Customers, Monthly End, receiving, and Cashier accounts without global Admin configuration. Delivery staff use a focused Draft/submit/history workflow. Stock changes only after receipt confirmation using actual received quantity, with SHORT/MATCH/OVER results and recipient-scoped notifications.
+> Phase 10.28B status (2026-11-24): Managers receive a Cashier Management experience for their assigned Station. They can maintain Cashier identity/password and active status, but cannot select another Role or Station or discover/manage another Station's accounts. Admin global User Management remains unchanged.
+
+> Phase 10.28D status (2026-11-25): Delivery is a focused sender role using the normal User/Sanctum account. It needs no assigned User Station; each Draft selects its destination. Delivery sees and manages only its own sender-side records, may read only the Station/Item options needed for preparation, cannot confirm receipt, and has no POS, financial, reporting, customer, inventory-management, or User-management access.
+
+> Phase 10.28A status (2026-11-24): a Manager is an operational supervisor for one assigned Station. The API, not the frontend, determines that Station from the authenticated User. Another Station ID or direct foreign Order ID cannot expose or mutate another Station's data. Admin remains global and the other fixed roles retain their existing boundaries.
+
+> Phase 10.26A current-state clarification (2026-11-24): The product has no active Privilege or Privilege Assignment feature. Authorization, navigation, profile presentation, and API access use fixed `users.role` values only. Legacy Privilege tables remain inert and must not be interpreted as configurable RBAC.
+
+> Phase 10.27 status (2026-11-24): Monthly End Inventory and its dependent Inventory Reconciliation are inactive. Navigation, pages, APIs, exports, and active tests have been removed without adding a replacement workflow. Historical database tables remain inert. Current inventory operations remain Station Inventory, Delivery receiving, Spoilage, SALE deduction, and VOID restoration. Earlier 10.22B/10.22C and Monthly End export descriptions below are historical only.
+
+> Phase 10.26 status (2026-11-24, updated by Phase 10.27): Managers supervise one assigned Station across POS, Station Inventory, operational history/active reports, Customers, receiving, and Cashier accounts without global Admin configuration. Delivery staff use a focused Draft/submit/history workflow. Stock changes only after receipt confirmation using actual received quantity, with SHORT/MATCH/OVER results and recipient-scoped notifications. Monthly End is no longer active.
 
 > Phase 10.25 status (2026-11-17): POS F8 converts the current item cart into an audited MISC Order without disturbing it. MISC reuses normal Cash/Credit checkout, discounts, stock, O.R, and printing while remaining separate from regular Product Sales reporting. POS F11 and the Admin/Accounting Cashier Report show a Manila-aware, Station-scoped regular Product Sale table for every cashier with Item Code, Item Name, net Qty with Unit, historical Price, net Amount, and actual Product Total.
 
@@ -16,9 +30,9 @@
 
 > Phase 10.23UI status (2026-10-22): The shared navbar has an accessible profile dropdown using the User's stored Male/Female sex to select the supplied avatar. My Profile separates its identity row from left-aligned detail cards and provides an Edit icon. Any authenticated User can update their own name, email, sex, and optional confirmed password there, while role, Privileges, and Station remain Admin-controlled. The navbar shows the HomeStay logo, fixed product name, and right-edge profile menu containing Logout; non-POS pages share a compact institutional footer. The navigation-only Admin sidebar groups the long module list under stable headings. Privileges remain descriptive business assignments and do not grant Admin access.
 
-> Phase 10.22D status (2026-10-22): Sales Report provides an Admin-only Export Excel action using the active period, Station, Payment Method, and search filters across all matching transactions. Finalized Monthly End detail provides an Admin-only Export Excel action containing its frozen inventory snapshot and reconciliation audit. Downloads are real styled `.xlsx` workbooks and do not change application data. Draft Monthly End reports cannot be exported.
+> Historical Phase 10.22D status (2026-10-22): Sales Report Excel export remains active. The former Monthly End export described here was removed from active runtime by Phase 10.27 and is stakeholder-deferred.
 
-> Phase 10.22B status (2026-10-21): Admin can create one Monthly End Inventory report per Station and month/year, enter and save physical counts, review derived variances, and finalize a completed count. Reports preserve the historical Item identity and System Count even when current inventory changes. All Station Items are included, while uncounted and zero remain distinct. Finalization records accountability and locks editing without changing operational inventory. Reconciliation, export, and formal printing are later phases.
+> Historical Phase 10.22B status (2026-10-21): The internally implemented Monthly End workflow is stakeholder-deferred and absent from active runtime under Phase 10.27. Its historical behavior remains design evidence only.
 
 > Phase 10.22A status (2026-10-21): Sales Report is an Admin-only historical reporting page sourced from completed Orders. It supports predefined Manila periods, inclusive Custom Range, Station, Payment Method, Search, full-filter summary metrics, 10/20/50/100 pagination, and read-only snapshot detail. The five metrics are Total Sales, Transactions, Cash Sales, Credit / Utang sales, and Senior Discounts. It does not modify operational data or provide export, charts, settlement, O.R assignment, or inventory reconciliation.
 
@@ -357,7 +371,7 @@ The future customer system may display:
 - Availability status
 
 This is outside the initial release.
-> Phase 10.22C status (2026-10-21): Finalized Monthly End details now show reconciliation counts, pending selection, a current-stock/result preview, and reconciliation audit details. Reconciliation changes live Station inventory through signed ADJUSTMENT movements while preserving the historical report. Generic adjustments, reversal, and exports remain deferred.
+> Historical Phase 10.22C status (2026-10-21): The former Monthly End-based reconciliation UI and API are stakeholder-deferred and absent from active runtime under Phase 10.27. This section is historical evidence only.
 # Phase 10.23A Product Outcome
 
 Accounting staff can sign in to a focused workspace, maintain Customers and Credit Limits, monitor outstanding Credit Orders, record partial payments, remit Cash sales, and review O.R transactions and Sales Reports without receiving inventory or User Administration access. Cashiers see available Customer credit during selection and receive clear server errors when a Credit sale exceeds the limit. Receipts lead with the automatically generated O.R Number while retaining the internal dash-free Order Number.

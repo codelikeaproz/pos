@@ -1,6 +1,9 @@
 .cashier-report { display: grid; gap: var(--space-4); min-width: 0; }
-.cashier-report__filters { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: var(--space-2); align-items: end; }
-.cashier-report__filters--fixed-station { grid-template-columns: minmax(220px, 1fr) 245px 245px; }
+.cashier-report__filters { display: flex; align-items: end; gap: var(--space-3); min-width: 0; }
+.cashier-report__filters > div:first-child { flex: 0 1 760px; width: 100%; }
+.cashier-report__filters > div:first-child + div { margin-left: auto; }
+.cashier-report__filters > div:not(:first-child) { flex: 0 0 11rem; min-width: 0; }
+.cashier-report__filters > div:last-child:not(:nth-child(3)) { flex-basis: 14rem; }
 .cashier-report__filters > div { display: grid; gap: var(--space-1); }
 .cashier-report__empty { margin: 0; padding: var(--space-4); border: 1px solid var(--color-border); background: var(--color-bg-surface); color: var(--color-text-secondary); }
 .cashier-report__document { display: grid; gap: var(--space-5); padding: var(--space-4); border: 1px solid var(--color-border); background: var(--color-bg-surface); }
@@ -15,5 +18,5 @@
 .cashier-report__cashier .ui-table :is(th, td):nth-child(4), .cashier-report__cashier .ui-table :is(th, td):nth-child(5) { text-align: right; }
 .cashier-report__total { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-4); justify-self: stretch; width: 100%; box-sizing: border-box; border-top: 1px solid var(--color-border); padding: var(--space-2) 10px 0; color: var(--color-text); font-size: var(--font-size-secondary); }
 .cashier-report__total strong { font-weight: 400; }
-@media (max-width: 900px) { .cashier-report__filters, .cashier-report__filters--fixed-station { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 600px) { .cashier-report__filters { grid-template-columns: 1fr; } .cashier-report__document-header { display: grid; } .cashier-report__document-header h2 { text-align: left; } }
+@media (max-width: 1100px) { .cashier-report__filters { flex-wrap: wrap; } .cashier-report__filters > div:first-child { flex-basis: 100%; } .cashier-report__filters > div:first-child + div { margin-left: 0; } }
+@media (max-width: 600px) { .cashier-report__filters { flex-direction: column; align-items: stretch; } .cashier-report__filters > div:not(:first-child) { flex-basis: auto; width: 100%; } .cashier-report__document-header { display: grid; } .cashier-report__document-header h2 { text-align: left; } }

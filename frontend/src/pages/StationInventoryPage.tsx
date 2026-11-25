@@ -7,6 +7,7 @@ import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { Label } from '../components/ui/Label'
 import { Select } from '../components/ui/Select'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../features/auth/AuthContext'
 import { StationInventoryTable } from '../features/stationInventory/StationInventoryTable'
 import { AppIcons, iconSize, iconStroke } from '../lib/icons'
 import { getUserFacingApiMessage } from '../services/apiClient'
@@ -19,6 +20,8 @@ const EMPTY_OPTIONS: StationItemOptions = { stations: [], items: [] }
 
 export function StationInventoryPage() {
   const navigate = useNavigate()
+  const { currentUser } = useAuth()
+  const stationScoped = currentUser?.role === 'manager'
   const [options, setOptions] = useState(EMPTY_OPTIONS)
   const [list, setList] = useState(EMPTY_LIST)
   const [stationId, setStationId] = useState(0)
@@ -35,10 +38,10 @@ export function StationInventoryPage() {
 
   const emptyMessage = search ? 'No station inventory items found.' : 'No items assigned to this station.'
   return <section className="page station-inventory-page">
-    <header className="page__header station-inventory-page__header"><div><h1 className="page__title">Station Inventory</h1><p className="page__description">Monitor current stock and recorded inventory activity for each Station.</p></div><Button variant="outline" disabled={!stationId} onClick={() => navigate(`/spoilages?stationId=${stationId}`)} icon={<AppIcons.view size={iconSize} strokeWidth={iconStroke} />}>View Spoilage</Button></header>
-    <div className="station-inventory-page__toolbar">
+    <header className="page__header station-inventory-page__header"><div><h1 className="page__title">Station Inventory</h1><p className="page__description">{stationScoped ? `Station: ${currentUser.station?.name ?? 'Not assigned'}` : 'Monitor current stock and recorded inventory activity for each Station.'}</p></div><Button variant="outline" disabled={!stationId} onClick={() => navigate(`/spoilages?stationId=${stationId}`)} icon={<AppIcons.view size={iconSize} strokeWidth={iconStroke} />}>View Spoilage</Button></header>
+    <div className="station-inventory-page__toolbar page-filter-bar">
       <SearchField className="station-inventory-page__search" value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search assigned items..." label="Search station inventory" />
-      <div className="station-inventory-page__station"><Label htmlFor="inventory-station" required>Station</Label><Select id="inventory-station" value={stationId || ''} onChange={(event) => selectStation(Number(event.target.value))} options={[{ value: '', label: 'Select Station' }, ...options.stations.map((station) => ({ value: String(station.id), label: station.name }))]} /></div>
+      {!stationScoped ? <div className="station-inventory-page__station"><Label htmlFor="inventory-station" required>Station</Label><Select id="inventory-station" value={stationId || ''} onChange={(event) => selectStation(Number(event.target.value))} options={[{ value: '', label: 'Select Station' }, ...options.stations.map((station) => ({ value: String(station.id), label: station.name }))]} /></div> : null}
     </div>
     {pageError ? <Alert tone="error" title="Station inventory could not be loaded">{pageError}</Alert> : null}
     {loading ? <LoadingState label="Loading station inventory…" /> : <><div className="station-inventory-page__summary">{list.total} inventory item{list.total === 1 ? '' : 's'}</div><StationInventoryTable rows={list.stationItems} emptyMessage={emptyMessage} /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Station inventory" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}

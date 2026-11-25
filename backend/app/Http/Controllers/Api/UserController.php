@@ -9,19 +9,23 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $search = $request->string('search')->trim()->toString();
+        $managerStationId = $this->managerStationId($request);
 
         $users = User::query()->with('station')
             ->when($request->user()->role === UserRole::Manager, fn ($query) => $query
-                ->where('role', UserRole::EndUser->value)->where('station_id', $request->user()->station_id))
+                ->where('role', UserRole::EndUser->value)->where('station_id', $managerStationId))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($searchQuery) use ($search) {
                     $searchQuery
@@ -39,9 +43,11 @@ class UserController extends Controller
 
     public function options(Request $request): JsonResponse
     {
+        $managerStationId = $this->managerStationId($request);
+
         return response()->json([
             'stations' => $request->user()->role === UserRole::Manager
-                ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name'])
+                ? Station::query()->whereKey($managerStationId)->get(['id', 'name'])
                 : Station::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -49,9 +55,10 @@ class UserController extends Controller
     public function store(StoreUserRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $managerStationId = $this->managerStationId($request);
         if ($request->user()->role === UserRole::Manager) {
             $data['role'] = UserRole::EndUser->value;
-            $data['station_id'] = $request->user()->station_id;
+            $data['station_id'] = $managerStationId;
         }
         if (in_array($data['role'], [UserRole::Accounting->value, UserRole::Delivery->value], true)) {
             $data['station_id'] = null;
@@ -145,7 +152,15 @@ class UserController extends Controller
     private function authorizeManagerTarget(Request $request, User $user): void
     {
         if ($request->user()->role === UserRole::Manager) {
-            abort_unless($user->role === UserRole::EndUser && $user->station_id === $request->user()->station_id, 404);
+            $stationId = $this->stationAccess->stationId($request->user());
+            abort_unless($user->role === UserRole::EndUser && $user->station_id === $stationId, 404);
         }
+    }
+
+    private function managerStationId(Request $request): ?int
+    {
+        return $request->user()->role === UserRole::Manager
+            ? $this->stationAccess->stationId($request->user())
+            : null;
     }
 }

@@ -1,6 +1,8 @@
 # Phase 10.22B — Monthly End Inventory
 
-**STATUS: COMPLETE**
+**STATUS: HISTORICAL IMPLEMENTATION — CURRENTLY STAKEHOLDER-DEFERRED**
+
+This file preserves the accepted Phase 10.22B implementation history. Phase 10.27 removed its active navigation, frontend module, API, models, export path, and tests pending stakeholder confirmation. The committed historical migration/tables remain inert. Do not use the runtime or test paths below as current implementation references.
 
 Phase 10.22B.1 keeps the detail modal open when Escape dismisses the Finalize confirmation. This interaction patch does not change report or inventory behavior.
 

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSaleRemittanceRequest;
 use App\Http\Resources\SaleRemittanceResource;
 use App\Models\Order;
+use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class SaleRemittanceController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -22,9 +24,10 @@ class SaleRemittanceController extends Controller
             'to_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from_date'],
             'status_sort' => ['nullable', 'in:asc,desc'],
         ]);
+        $stationId = $this->stationAccess->stationId($request->user());
         $search = trim($validated['search'] ?? '');
         $orders = Order::query()->where('payment_method', 'cash')->where('status', '!=', 'VOIDED')->withSum('itemVoids', 'amount')
-            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
+            ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
             ->with(['customer', 'station', 'cashier', 'remittedBy'])
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('order_number', 'like', "%{$search}%")
@@ -44,8 +47,9 @@ class SaleRemittanceController extends Controller
 
     public function store(StoreSaleRemittanceRequest $request): JsonResponse
     {
+        $managerStationId = $this->stationAccess->stationId($request->user());
         $ids = collect($request->validated('order_ids'))->sort()->values();
-        $result = DB::transaction(function () use ($ids, $request) {
+        $result = DB::transaction(function () use ($ids, $request, $managerStationId) {
             $orders = Order::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
             if ($orders->count() !== $ids->count()) {
                 abort(409, 'One or more selected Orders no longer exist. Nothing was remitted.');
@@ -53,7 +57,7 @@ class SaleRemittanceController extends Controller
             if ($orders->contains(fn (Order $order) => $order->payment_method !== 'cash' || $order->remitted_at !== null)) {
                 abort(409, 'One or more selected Orders are no longer eligible. Nothing was remitted.');
             }
-            if ($request->user()->role === UserRole::Manager && $orders->contains(fn (Order $order) => $order->station_id !== $request->user()->station_id)) {
+            if ($managerStationId && $orders->contains(fn (Order $order) => $order->station_id !== $managerStationId)) {
                 abort(404);
             }
             $totalCents = $orders->sum(function (Order $order) {

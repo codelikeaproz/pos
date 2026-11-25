@@ -1,5 +1,17 @@
 # Database Schema — legacy field notes
 
+> Phase 10.28F schema decision (2026-11-25): no migration is required. Existing two-decimal sent/received quantities, Delivery Item snapshots, unique Station-Item balance, and movement references represent exact variance and actual-quantity posting without a variance or reconciliation table.
+
+> Phase 10.28E schema decision (2026-11-25): no migration is needed. Existing Delivery header/detail status, quantity, note, sender/receiver, timestamp, Station balance, Inventory movement, and operational notification fields fully support locked submission and atomic receipt finalization.
+
+> Phase 10.28D schema decision (2026-11-25): no migration is needed. Delivery uses `users.role = delivery` with optional/null `users.station_id`; sender ownership is the existing `item_deliveries.delivered_by_id`, while `item_deliveries.station_id` is the per-record target. No Delivery role, permission, ownership, or pivot table was added.
+
+> Phase 10.28B schema decision (2026-11-24): no migration is needed. Manager Cashier management uses existing `users.role`, `users.station_id`, and `users.is_active`; deactivation preserves all historical User foreign keys and revokes tokens. No `manager_users`, `manager_cashiers`, or permission table was introduced.
+
+> Phase 10.28A schema decision (2026-11-24): no migration is required. Manager remains a User with `users.role = manager` and one required valid `users.station_id` during create/update. The column remains nullable for roles that do not require a Station. No `managers`, Manager-Station pivot, or permission table was added.
+
+> Phase 10.26A schema decision (2026-11-24): `privileges` and `user_privilege` remain as legacy/inert migration tables only. No active model, relation, API, resource, profile, User Management path, authorization check, factory, or seeder reads or writes them. `users.role` is the sole active authorization field.
+
 > Phase 10.26 clean development schema (2026-11-24): the existing Item Delivery create migrations directly define status, sender/receiver notes, submitted/received timestamps, nullable receiver, `quantity_sent`, nullable `quantity_received`, and item receiver note. The temporary receiving alter migration was removed. `operational_notifications` has its own create migration. Privilege tables remain deprecated and inert.
 
 > Phase 10.25 clean development schema (2026-11-17): MISC is stored on the existing `orders` table through `transaction_type` and three nullable audit fields. The old `misc_collections` table is removed. A clean migration creates one transaction source only; no forward alter migration is added.
@@ -12,7 +24,7 @@
 
 > User lifecycle update (2026-10-26): `users.is_active BOOLEAN NOT NULL DEFAULT TRUE` is defined directly in the original Users creation migration and supports deactivation without deleting operational identity or orphaning history. The development database was rebuilt and seeded from the clean migration set.
 
-> Phase 10.22B schema (2026-10-21): `monthly_end_reports` stores `station_id`, `created_by_id`, month, year, Draft/Finalized status, nullable finalizer and finalization time, timestamps, and a unique Station/month/year key. `monthly_end_report_items` belongs to a report and stores `item_id`, Item code/name/unit snapshots, `system_count DECIMAL(12,2)`, nullable `physical_count DECIMAL(12,2)`, timestamps, and a unique report/Item key. Header actors and Station use restrictive foreign keys; report items cascade only when their parent report is removed. These tables are historical count records and do not replace or update `station_items` or `inventory_movements`.
+> Historical Phase 10.22B schema (legacy/inert in Phase 10.27): `monthly_end_reports` and `monthly_end_report_items` remain physically present through their committed migration for schema compatibility and possible requirements re-evaluation. No active model, API, page, export, factory, or seeder reads or writes them.
 
 > Historical Phase 10.21 schema (superseded by Phase 10.24): `tax_settings` and nullable Order tax snapshots remain for compatibility. They are no longer active configuration; new Orders store `NON_VAT`, a null VAT rate, and final Amount Due as VAT Exempt Sales.
 
@@ -123,7 +135,7 @@ unit ->varchar
 
 
 
-<!-- privilege table-->
+<!-- LEGACY / INERT privilege table — retired by Phase 10.26A -->
 
 priv_no -> int
 desc ->varchar [Admin, Cashier, Stock Room Incharge, Clerck, Purchaser, Collector, Baggage]
@@ -313,12 +325,16 @@ amount ->varchar
 cpd_id ->int
 cpay_id ->int
 consign_id ->int
-### Phase 10.22C reconciliation additions
+### Inactive Monthly End structures (Phase 10.27)
+
+`monthly_end_reports` and `monthly_end_report_items` remain legacy/inert and stakeholder-deferred. Phase 10.27 adds no schema migration and leaves historical records and reconciliation metadata untouched. The following 10.22C description is historical design context only.
+
+### Historical Phase 10.22C reconciliation additions
 
 `monthly_end_report_items` includes nullable `reconciled_at`, `reconciled_by_id` → `users.id`, and `reconciliation_movement_id` → `inventory_movements.id`. A reconciled discrepancy points to one signed ADJUSTMENT movement; that movement also points back through `reference_type = monthly_end_report_item` and `reference_id = monthly_end_report_items.id`. The original System Count, Physical Count, and Item snapshots are unchanged.
 # Phase 10.23A Schema
 
-- `users.role`: `admin`, `cashier`, or `accounting`.
+- `users.role`: `admin`, `manager`, `cashier`, `accounting`, or `delivery`.
 - `customers`: `employee_number` nullable unique, `first_name`, `middle_name` nullable, `last_name`, `sex` nullable, `birth_date` nullable DATE, `address`, `credit_limit DECIMAL(12,2) DEFAULT 500.00`, `is_active`.
 - `orders.or_number`: nullable unique for legacy compatibility; mandatory through checkout for every new sale. `orders.order_number` remains unique and dash-free.
 - `credit_payments`: unique `payment_number`, Order FK, two-decimal amount, `paid_at`, optional description, recording User FK, timestamps. No duplicated Customer FK.

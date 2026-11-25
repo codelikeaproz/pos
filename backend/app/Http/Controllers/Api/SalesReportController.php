@@ -9,6 +9,7 @@ use App\Http\Resources\OrderHistoryResource;
 use App\Models\Order;
 use App\Models\Station;
 use App\Services\ReportExportService;
+use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SalesReportController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $filters = $this->filters($request);
@@ -73,9 +76,8 @@ class SalesReportController extends Controller
     public function show(Request $request, Order $order): JsonResponse
     {
         abort_unless(in_array($order->transaction_type, ['SALE', 'MISC'], true), 404);
-        if ($request->user()->role === UserRole::Manager) {
-            abort_unless($order->station_id === $request->user()->station_id, 404);
-        }
+        $this->stationAccess->stationId($request->user());
+        $this->stationAccess->authorize($request->user(), $order->station_id);
 
         return response()->json(['order' => (new OrderDetailResource($order->load(['station', 'cashier', 'customer', 'voidedBy', 'orderItems.voids.voidedBy'])->loadSum('itemVoids', 'amount')))->resolve($request)]);
     }
@@ -113,9 +115,9 @@ class SalesReportController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
         ]);
-        if ($request->user()->role === UserRole::Manager) {
-            abort_unless($request->user()->station_id, 409, 'This account is not assigned to a Station.');
-            $filters['station_id'] = $request->user()->station_id;
+        $stationId = $this->stationAccess->stationId($request->user(), $filters['station_id'] ?? null);
+        if ($stationId !== null) {
+            $filters['station_id'] = $stationId;
         }
 
         return $filters;

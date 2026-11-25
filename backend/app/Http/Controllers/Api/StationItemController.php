@@ -11,19 +11,22 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Station;
 use App\Models\StationItem;
+use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class StationItemController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate(['station_id' => ['nullable', 'integer', 'exists:stations,id']]);
+        $stationId = $this->stationAccess->stationId($request->user(), isset($validated['station_id']) ? (int) $validated['station_id'] : null);
         $searchTerm = $request->string('search')->trim()->toString();
         $stationItems = StationItem::query()->with(['station', 'item'])->withExists('movements')
-            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query->where('station_id', $request->user()->station_id))
-            ->when(isset($validated['station_id']), fn ($query) => $query->where('station_id', $validated['station_id']))
+            ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
             ->when($searchTerm !== '', fn ($query) => $query->whereHas('item', fn ($itemQuery) => $itemQuery
                 ->where('name', 'like', "%{$searchTerm}%")
                 ->orWhere('item_code', 'like', "%{$searchTerm}%")
@@ -37,10 +40,11 @@ class StationItemController extends Controller
 
     public function options(Request $request): JsonResponse
     {
+        $stationId = $this->stationAccess->stationId($request->user());
         $searchTerm = $request->string('item_search')->trim()->toString();
 
         return response()->json([
-            'stations' => $request->user()->role === UserRole::Manager ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name']) : Station::query()->orderBy('name')->get(['id', 'name']),
+            'stations' => $request->user()->role === UserRole::Manager ? Station::query()->whereKey($stationId)->get(['id', 'name']) : Station::query()->orderBy('name')->get(['id', 'name']),
             'items' => Item::query()
                 ->when($searchTerm !== '', fn ($query) => $query->where(fn ($search) => $search
                     ->where('name', 'like', "%{$searchTerm}%")->orWhere('item_code', 'like', "%{$searchTerm}%")))

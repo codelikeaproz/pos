@@ -7,6 +7,7 @@ export type OperationalNotification = {
   related_entity_id: number | null
   read_at: string | null
   created_at: string
+  delivery_status: 'DRAFT' | 'PENDING_RECEIPT' | 'RECEIVED' | 'RECEIVED_WITH_VARIANCE' | null
 }
 
 export type NotificationList = { notifications: OperationalNotification[]; currentPage: number; lastPage: number; total: number; unread: number }

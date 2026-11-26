@@ -38,7 +38,8 @@ class ItemDeliveryController extends Controller
         if ($user->role === UserRole::Delivery) {
             $query->where('delivered_by_id', $user->id);
         } elseif ($user->role === UserRole::Manager) {
-            $query->where('station_id', $this->stationAccess->stationId($user));
+            $query->where('station_id', $this->stationAccess->stationId($user))
+                ->where('status', '!=', ItemDelivery::STATUS_DRAFT);
         } elseif (isset($validated['station_id'])) {
             $query->where('station_id', $validated['station_id']);
         }
@@ -106,7 +107,7 @@ class ItemDeliveryController extends Controller
         $delivery = DB::transaction(function () use ($itemDelivery) {
             $locked = ItemDelivery::query()->whereKey($itemDelivery->id)->lockForUpdate()->firstOrFail();
             abort_unless($locked->status === ItemDelivery::STATUS_DRAFT, 409, 'Only Draft deliveries may be submitted.');
-            Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
+            $station = Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
             $lines = $locked->items()->orderBy('item_id')->lockForUpdate()->get();
             if ($lines->isEmpty()) {
                 throw ValidationException::withMessages(['items' => ['A Delivery must contain at least one Item before submission.']]);
@@ -123,7 +124,7 @@ class ItemDeliveryController extends Controller
             foreach ($managers as $manager) {
                 OperationalNotification::query()->create([
                     'recipient_user_id' => $manager->id, 'type' => 'DELIVERY_SUBMITTED', 'title' => 'New Delivery Awaiting Receipt',
-                    'message' => "{$locked->delivery_number} is awaiting receipt at your Station.", 'related_entity_type' => 'item_delivery', 'related_entity_id' => $locked->id,
+                    'message' => "{$locked->delivery_number} is awaiting receipt at {$station->name}.", 'related_entity_type' => 'item_delivery', 'related_entity_id' => $locked->id,
                 ]);
             }
 
@@ -172,7 +173,7 @@ class ItemDeliveryController extends Controller
             if ($submitted->count() !== $lines->count() || $lines->contains(fn ($line) => ! $submitted->has($line->id))) {
                 throw ValidationException::withMessages(['items' => ['Enter a received quantity for every Delivery item.']]);
             }
-            Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
+            $station = Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
             $stock = StationItem::query()->where('station_id', $locked->station_id)->whereIn('item_id', $lines->pluck('item_id'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');
             $hasVariance = false;
             foreach ($lines as $line) {
@@ -198,7 +199,7 @@ class ItemDeliveryController extends Controller
             $locked->update(['status' => $hasVariance ? ItemDelivery::STATUS_RECEIVED_WITH_VARIANCE : ItemDelivery::STATUS_RECEIVED, 'received_by_id' => $request->user()->id, 'receiver_note' => $data['receiverNote'] ?? null, 'received_at' => now()]);
             OperationalNotification::query()->create([
                 'recipient_user_id' => $locked->delivered_by_id, 'type' => 'DELIVERY_RECEIVED', 'title' => 'Delivery Receipt Confirmed',
-                'message' => "{$locked->delivery_number} was ".($hasVariance ? 'received with variance.' : 'received.'), 'related_entity_type' => 'item_delivery', 'related_entity_id' => $locked->id,
+                'message' => "{$locked->delivery_number} for {$station->name} was ".($hasVariance ? 'received with variance.' : 'received.'), 'related_entity_type' => 'item_delivery', 'related_entity_id' => $locked->id,
             ]);
 
             return $locked;
@@ -214,6 +215,7 @@ class ItemDeliveryController extends Controller
             abort_unless($delivery->delivered_by_id === $user->id, 404);
         } elseif ($user->role === UserRole::Manager) {
             $this->stationAccess->authorize($user, $delivery->station_id);
+            abort_if($delivery->status === ItemDelivery::STATUS_DRAFT, 404);
         }
     }
 

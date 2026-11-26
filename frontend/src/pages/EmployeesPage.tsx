@@ -30,7 +30,8 @@ const EMPTY_LIST: EmployeeList = {
   employees: [],
   currentPage: 1,
   lastPage: 1,
-  total: 0
+  total: 0,
+  protectedAdminId: null
 }
 const EMPTY_OPTIONS: EmployeeOptions = { stations: [] }
 
@@ -263,6 +264,7 @@ export function EmployeesPage() {
             disabled={submitting}
             options={options}
             managerMode={managerMode}
+            roleLocked={editingEmployee?.id === employeeList.protectedAdminId}
             onSubmit={(input) => void handleSave(input)}
           />
         ) : null}

@@ -2,6 +2,8 @@
 
 ## Development Rules
 
+> Phase 10.28G (2026-11-26): Notifications may be listed or marked read only by their `recipient_user_id`. Submission creates one row per active target-Station Manager and receipt creates one row for the original sender, both exactly once with their successful state transition. Manager history excludes sender-private Drafts; authorization scope is applied before Delivery search, filters, totals, and pagination.
+
 > Phase 10.28F (2026-11-25): `variance = quantity_received - quantity_sent`. Negative is SHORT, zero is MATCH, and positive is OVER. SHORT/OVER require meaningful Item-level notes. Zero received is valid SHORT when sent is positive, posts no stock, and creates no movement. Inventory increases only by positive `quantity_received`; never post sent quantity plus an ADJUSTMENT.
 
 > Delivery account scope clarification (2026-11-25): Delivery is global and must have `users.station_id = null`. User Management does not request a Station for Delivery; the destination is selected and frozen per Delivery Draft.

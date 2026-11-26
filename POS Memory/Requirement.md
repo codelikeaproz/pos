@@ -2,6 +2,8 @@
 ---
 # University HomeStay POS
 
+> Phase 10.28G status (2026-11-26): Delivery notifications and history are hardened without a new subsystem. Notification ownership, unread counts, mark-read, workflow references, duplicate prevention, Manager Draft privacy, role-scoped history, and finalized sent/received/variance detail are verified. No schema change was required.
+
 > Phase 10.28F status (2026-11-25): Delivery variance and inventory posting were audited and hardened. Server-derived SHORT/MATCH/OVER uses exact hundredths; target-Station stock and DELIVERY movements use physical quantity received. Zero receipt remains valid history with no fabricated stock or movement. No schema change was required.
 
 > Phase 10.28E status (2026-11-25): Delivery send/receive is hardened around `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`. Submission performs locked final validation and freezes the Draft; receipt posts actual received quantities and matching Inventory movements atomically and exactly once. Finalized records are immutable. No schema change was required.

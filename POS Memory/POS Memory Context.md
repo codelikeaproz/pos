@@ -1,5 +1,7 @@
 # POS Memory Context Router
 
+Current Delivery notification and history authority: [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]].
+
 Current Delivery variance and stock-posting authority: [[phases/10.28F-delivery-variance-inventory/CONTEXT|Phase 10.28F]].
 
 Current Delivery routing: [[references/delivery|Delivery Workflow]], [[phases/10.28D-delivery-role-access/CONTEXT|Phase 10.28D access boundary]], and [[phases/10.28E-delivery-send-receive/CONTEXT|Phase 10.28E send/receive workflow]].

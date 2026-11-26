@@ -48,7 +48,6 @@ export const appRoutes: RouteObject[] = [
               { path: 'prices', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <PricesPage /> }] },
               { path: 'stations', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <StationsPage /> }] },
               { path: 'station-inventory', element: <StationInventoryPage /> },
-              { path: 'item-deliveries', element: <ItemDeliveriesPage /> },
               { path: 'spoilages', element: <SpoilagesPage /> }
             ]
           },
@@ -62,7 +61,7 @@ export const appRoutes: RouteObject[] = [
             { path: 'customer-management', element: <CustomerManagementPage /> }
           ] },
           { element: <RoleRoute allowedRoles={['admin', 'accounting']} />, children: [{ path: 'accounting-dashboard', element: <AccountingDashboardPage /> }] },
-          { element: <RoleRoute allowedRoles={['delivery']} />, children: [{ path: 'item-deliveries', element: <ItemDeliveriesPage /> }] },
+          { element: <RoleRoute allowedRoles={['admin', 'manager', 'delivery']} />, children: [{ path: 'item-deliveries', element: <ItemDeliveriesPage /> }] },
           { element: <RoleRoute allowedRoles={['manager', 'delivery']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
           { element: <RoleRoute allowedRoles={['cashier']} />, children: [{ path: 'cashier-home', element: <CashierHomePage /> }] },
           { element: <RoleRoute allowedRoles={['admin', 'cashier']} />, children: [{ path: 'transactions', element: <TransactionsPage /> }] },

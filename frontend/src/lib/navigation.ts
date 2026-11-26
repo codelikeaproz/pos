@@ -42,12 +42,12 @@ export const navItems: NavItem[] = [
   { path: '/cashier-report', label: 'Cashier Report', icon: AppIcons.cashierReport, title: 'Cashier Report', description: 'Review Product item totals by cashier and Station.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'reports' },
   { path: '/stations', label: 'Stations', icon: AppIcons.station, title: 'Stations', description: 'Manage POS locations and Stations.', allowedRoles: ['admin'], group: 'administration' },
   { path: '/customer-management', label: 'Customer Management', icon: AppIcons.customerManagement, title: 'Customer Management', description: 'Manage Customers and credit limits.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'customers' },
-  { path: '/employees', label: 'User Management', icon: AppIcons.employee, title: 'User Management', description: 'Manage users and their access roles.', allowedRoles: ['admin', 'manager'], group: 'administration' },
-  { path: '/notifications', label: 'Notifications', icon: AppIcons.warning, title: 'Notifications', description: 'Review Delivery workflow notifications.', allowedRoles: ['manager', 'delivery'], group: 'inventory' }
+  { path: '/employees', label: 'User Management', icon: AppIcons.employee, title: 'User Management', description: 'Manage users and their access roles.', allowedRoles: ['admin', 'manager'], group: 'administration' }
 ]
 
 // Existing pages stay routable without adding entries to the confirmed sidebar.
 const otherPages: NavItem[] = [
+  { path: '/notifications', label: 'Notifications', icon: AppIcons.notification, title: 'Notifications', description: 'Review Delivery workflow notifications.', allowedRoles: ['manager', 'delivery'], group: 'inventory' },
   { path: '/cashier-home', label: 'Cashier Home', icon: AppIcons.orders, title: 'Cashier Home', description: 'Open POS.', allowedRoles: ['cashier'], group: 'main' },
   { path: '/transactions', label: 'Transactions', icon: AppIcons.transactions, title: 'Transaction History', description: 'View completed sales.', allowedRoles: ['admin', 'cashier'], group: 'sales' }
 ]

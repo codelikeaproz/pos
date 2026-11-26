@@ -16,6 +16,7 @@ type EmployeeFormProps = {
   disabled?: boolean
   options: EmployeeOptions
   managerMode?: boolean
+  roleLocked?: boolean
   onSubmit: (input: EmployeeInput) => void
 }
 
@@ -34,6 +35,7 @@ export function EmployeeForm({
   disabled = false,
   options,
   managerMode = false,
+  roleLocked = false,
   onSubmit
 }: EmployeeFormProps) {
   const [name, setName] = useState(employee?.name ?? '')
@@ -184,10 +186,11 @@ export function EmployeeForm({
           onChange={(event) => setRole(event.target.value as UserRole)}
           options={ROLES}
           required
-          disabled={disabled}
+          disabled={disabled || roleLocked}
           error={Boolean(errors.role)}
-          aria-describedby={errors.role ? `${formId}-role-error` : undefined}
+          aria-describedby={[roleLocked ? `${formId}-role-help` : '', errors.role ? `${formId}-role-error` : ''].filter(Boolean).join(' ') || undefined}
         />
+        {roleLocked ? <span id={`${formId}-role-help`} className="employee-form__help">Role cannot be changed because this is the only active Admin.</span> : null}
         {errors.role ? (
           <span id={`${formId}-role-error`} className="page__field-error">
             {errors.role}

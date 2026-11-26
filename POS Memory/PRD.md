@@ -3,6 +3,8 @@
 
 # University HomeStay POS
 
+> Phase 10.28G status (2026-11-26): An active target-Station Manager receives a submitted Delivery notification and the original sender receives the committed receipt result. Each user sees only their own notifications. Delivery sees own history, Manager sees submitted/finalized records for the assigned Station, and Admin sees global history. Finalized detail preserves sender, receiver, timestamps, notes, Item snapshots, sent/received quantities, and signed variance.
+
 > Phase 10.28F status (2026-11-25): Pending receipt shows live SHORT/MATCH/OVER variance and required discrepancy notes. Finalized details remain read-only. Inventory increases by actual received quantity at the frozen destination; zero received records the discrepancy without creating stock or a zero movement.
 
 > Phase 10.28E status (2026-11-25): Item Delivery has one explicit, irreversible send/receive lifecycle: Draft, Pending Receipt, then Received or Received with Variance. Send confirmation freezes the Draft after server revalidation. Target-Station receipt posts actual received quantities and stock movements as one transaction. Duplicate transitions and repeated inventory effects are rejected.

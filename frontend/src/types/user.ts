@@ -26,4 +26,5 @@ export type EmployeeList = {
   currentPage: number
   lastPage: number
   total: number
+  protectedAdminId: number | null
 }

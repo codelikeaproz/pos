@@ -1,6 +1,6 @@
 # Delivery Workflow Reference
 
-Use this reference for the active Item Delivery lifecycle. See [[phases/10.28D-delivery-role-access/CONTEXT|Phase 10.28D]] for access boundaries and [[phases/10.28E-delivery-send-receive/CONTEXT|Phase 10.28E]] for the hardened send/receive implementation.
+Use this reference for the active Item Delivery lifecycle. See [[phases/10.28D-delivery-role-access/CONTEXT|Phase 10.28D]] for access boundaries, [[phases/10.28E-delivery-send-receive/CONTEXT|Phase 10.28E]] for the hardened send/receive implementation, and [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]] for notification and history authority.
 
 - Canonical lifecycle: `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`.
 - Delivery users are sender-only, need no assigned User Station, and are scoped by `item_deliveries.delivered_by_id`.
@@ -14,3 +14,6 @@ Use this reference for the active Item Delivery lifecycle. See [[phases/10.28D-d
 - Variance is `quantity_received - quantity_sent`, using exact hundredths: negative SHORT, zero MATCH, positive OVER.
 - SHORT/OVER require meaningful Item-level receiver notes; an overall note does not replace them.
 - Zero received is valid SHORT when sent is positive and creates no stock increase or zero movement.
+- Submission notifies each active Manager assigned to the target Station; receipt notifies the original sender inside the successful receipt transaction.
+- Notifications, unread counts, and mark-read are always scoped to `recipient_user_id`.
+- Delivery history is sender-owned; Manager history is assigned-Station-owned and excludes unsubmitted Drafts; Admin history is global.

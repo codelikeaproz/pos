@@ -3,6 +3,7 @@ import { apiRequest } from './apiClient'
 
 type PaginatedUsersResponse = {
   data: Employee[]
+  protected_admin_id: number | null
   meta: {
     current_page: number
     last_page: number
@@ -35,7 +36,8 @@ export async function loadEmployees(
     employees: response.data,
     currentPage: response.meta.current_page,
     lastPage: response.meta.last_page,
-    total: response.meta.total
+    total: response.meta.total,
+    protectedAdminId: response.protected_admin_id
   }
 }
 

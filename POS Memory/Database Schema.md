@@ -1,5 +1,7 @@
 # Database Schema — legacy field notes
 
+> Phase 10.28G schema decision (2026-11-26): no migration is required. Existing `operational_notifications.recipient_user_id`, Delivery reference fields, read timestamp, and Delivery header/detail ownership and snapshot columns support recipient-specific notifications and role-scoped immutable history. No shared-notification pivot or second history table was added.
+
 > Phase 10.28F schema decision (2026-11-25): no migration is required. Existing two-decimal sent/received quantities, Delivery Item snapshots, unique Station-Item balance, and movement references represent exact variance and actual-quantity posting without a variance or reconciliation table.
 
 > Phase 10.28E schema decision (2026-11-25): no migration is needed. Existing Delivery header/detail status, quantity, note, sender/receiver, timestamp, Station balance, Inventory movement, and operational notification fields fully support locked submission and atomic receipt finalization.

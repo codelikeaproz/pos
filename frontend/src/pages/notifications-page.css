@@ -1,0 +1,13 @@
+.notification-history { display: grid; gap: var(--space-2); width: 100%; }
+.notification-history__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-surface); }
+.notification-history__item.is-unread { border-left: 3px solid var(--color-brand-yellow); background: var(--color-bg-subtle); }
+.notification-history__item h2, .notification-history__item p { margin: 0; }
+.notification-history__item h2 { font-size: var(--font-size-section); font-weight: 600; }
+.notification-history__badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.notification-history__item p { margin-block: 4px; }
+.notification-history__item small { color: var(--color-text-secondary); }
+
+@media (max-width: 620px) {
+  .notification-history__item { grid-template-columns: 1fr; }
+  .notification-history__item .ui-btn { width: 100%; }
+}

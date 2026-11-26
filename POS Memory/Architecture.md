@@ -1,6 +1,8 @@
 # University HomeStay POS
 ## Architecture
 
+> Phase 10.28G (2026-11-26): Delivery workflow notifications remain recipient-owned rows in `operational_notifications`. Submission notifies each active Manager at the frozen target Station; receipt notifies the original sender inside the receipt transaction. Delivery history is scoped before search/filter/pagination: sender-owned for Delivery, non-Draft target-Station records for Manager, and global for Admin. See [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]].
+
 > Phase 10.28F (2026-11-25): Delivery variance is `quantity_received - quantity_sent`, calculated in integer hundredths. Receipt posts only positive actual received quantity to the frozen target Station and one positive DELIVERY movement per positive line; zero creates no stock row or movement. The target Station and existing balances are locked, and finalization remains atomic and exactly once. See [[phases/10.28F-delivery-variance-inventory/CONTEXT|Phase 10.28F]].
 
 > Phase 10.28E (2026-11-25): Item Delivery follows `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`. Locked submission revalidates the destination, nonempty lines, positive sent quantities, and active Items before freezing the Draft. Locked receipt confirmation atomically stores actual quantities, derives the final state, posts actual stock and matching DELIVERY movements, and notifies the sender. Final states are immutable and duplicate transitions cannot repeat side effects. See [[references/delivery|Delivery Workflow]].

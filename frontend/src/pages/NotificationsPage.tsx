@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Button } from '../components/ui/Button'
+import { Badge } from '../components/ui/Badge'
 import { Pagination } from '../components/ui/Pagination'
 import { formatManilaDateTime } from '../lib/dateTime'
 import { loadNotifications, markNotificationRead } from '../services/notificationService'
 import type { NotificationList } from '../types/notification'
+import './notifications-page.css'
 
 const EMPTY: NotificationList = { notifications: [], currentPage: 1, lastPage: 1, total: 0, unread: 0 }
+const deliveryStatusLabel = (status: string | null) => status ? ({ DRAFT: 'Draft', PENDING_RECEIPT: 'Pending Receipt', RECEIVED: 'Received', RECEIVED_WITH_VARIANCE: 'Received with Variance' }[status] ?? status) : null
 
 export function NotificationsPage() {
   const navigate = useNavigate()
@@ -19,7 +22,7 @@ export function NotificationsPage() {
   async function open(id: number, relatedId: number | null) { await markNotificationRead(id); if (relatedId) navigate(`/item-deliveries?delivery=${relatedId}`); else await refresh() }
 
   return <section className="page"><header className="page__header"><div><h1 className="page__title">Notifications</h1><p className="page__description">{list.unread} unread Delivery notification{list.unread === 1 ? '' : 's'}.</p></div></header>
-    {loading ? <LoadingState label="Loading notifications…" /> : <div className="notification-list">{list.notifications.map((notice) => <article key={notice.id} className={`pos-panel${notice.read_at ? '' : ' is-unread'}`}><div><h2>{notice.title}</h2><p>{notice.message}</p><small>{formatManilaDateTime(notice.created_at)}</small></div><Button variant="outline" onClick={() => void open(notice.id, notice.related_entity_id)}>View Delivery</Button></article>)}{list.notifications.length === 0 ? <p>No notifications found.</p> : null}</div>}
+    {loading ? <LoadingState label="Loading notifications…" /> : <div className="notification-history">{list.notifications.map((notice) => <article key={notice.id} className={`notification-history__item${notice.read_at ? '' : ' is-unread'}`}><div><h2>{notice.title}</h2><div className="notification-history__badges"><Badge tone={notice.read_at ? 'neutral' : 'accent'}>{notice.read_at ? 'Read' : 'Unread'}</Badge>{notice.delivery_status ? <Badge tone={notice.delivery_status === 'PENDING_RECEIPT' ? 'warning' : 'success'}>{deliveryStatusLabel(notice.delivery_status)}</Badge> : null}</div><p>{notice.message}</p><small>{formatManilaDateTime(notice.created_at)}</small></div><Button onClick={() => void open(notice.id, notice.related_entity_id)}>View Delivery</Button></article>)}{list.notifications.length === 0 ? <p>No notifications found.</p> : null}</div>}
     <Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Notification" onPageChange={setPage} />
   </section>
 }

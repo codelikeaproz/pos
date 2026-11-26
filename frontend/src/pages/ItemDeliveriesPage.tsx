@@ -102,6 +102,7 @@ export function ItemDeliveriesPage() {
     { key: 'sender', header: 'Sender', render: (row) => row.deliveredBy.name },
     { key: 'status', header: 'Status', render: (row) => deliveryStatusLabel(row.status) },
     { key: 'date', header: 'Created', render: (row) => formatManilaDateTime(row.deliveredAt) },
+    { key: 'receiver', header: 'Received By', render: (row) => row.receivedBy?.name ?? '—' },
     { key: 'view', header: 'View', align: 'center', render: (row) => <Button className="table-icon-action" variant="outline" aria-label={`View ${row.deliveryNumber}`} onClick={() => void view(row)} icon={<AppIcons.view size={iconSize} />} /> }
   ]
   const availableColumns: TableColumn<DeliveryOptions['items'][number]>[] = [
@@ -116,9 +117,9 @@ export function ItemDeliveriesPage() {
     { key: 'remove', header: 'Action', render: (row) => <Button className="delivery-remove-action" variant="ghost" onClick={() => setCart((current) => current.filter((line) => line.id !== row.id))}>Remove</Button> }
   ]
   const detailColumns: TableColumn<NonNullable<ItemDelivery['items']>[number]>[] = [
-    { key: 'item', header: 'Item', render: (row) => row.itemName }, { key: 'unit', header: 'Unit', render: (row) => row.unit },
+    { key: 'code', header: 'Item Code', render: (row) => row.itemCode }, { key: 'item', header: 'Item', render: (row) => row.itemName }, { key: 'unit', header: 'Unit', render: (row) => row.unit },
     { key: 'sent', header: 'Sent', render: (row) => formatQuantity(row.quantitySent) }, { key: 'received', header: 'Received', render: (row) => row.quantityReceived === null ? '—' : formatQuantity(row.quantityReceived) },
-    { key: 'variance', header: 'Variance', render: (row) => row.variance ?? '—' }, { key: 'result', header: 'Result', render: (row) => row.result ?? 'Awaiting receipt' },
+    { key: 'variance', header: 'Variance', render: (row) => row.variance === null ? '—' : `${row.result === 'OVER' ? '+' : ''}${formatQuantity(row.variance)}` }, { key: 'result', header: 'Result', render: (row) => row.result ?? 'Awaiting receipt' },
     { key: 'note', header: 'Receiver Note', render: (row) => row.receiverNote ?? '—' }
   ]
   const receiptColumns: TableColumn<NonNullable<ItemDelivery['items']>[number]>[] = [
@@ -142,7 +143,7 @@ export function ItemDeliveriesPage() {
     </Modal>
 
     <Modal open={detail !== null} size="wide" title={detail?.deliveryNumber ?? 'Delivery Details'} onClose={() => !submitting && setDetail(null)} actions={detail?.status === 'DRAFT' && canSend ? <><Button variant="outline" disabled={submitting} onClick={editDraft}>Edit Draft</Button><Button disabled={submitting} onClick={() => setConfirmingSubmit(true)}>Submit Delivery</Button></> : detail?.status === 'PENDING_RECEIPT' && canReceive ? <Button disabled={submitting} onClick={() => setConfirmingReceipt(true)}>Confirm Receipt</Button> : undefined}>
-      {detail ? <><div className="delivery-detail-meta"><p><span>Station</span>{detail.station.name}</p><p><span>Sender</span>{detail.deliveredBy.name}</p><p><span>Status</span>{deliveryStatusLabel(detail.status)}</p><p><span>Sender Note</span>{detail.senderNote || '—'}</p>{detail.receivedBy ? <p><span>Receiver</span>{detail.receivedBy.name}</p> : null}</div>
+      {detail ? <><div className="delivery-detail-meta"><p><span>Station</span>{detail.station.name}</p><p><span>Sender</span>{detail.deliveredBy.name}</p><p><span>Status</span>{deliveryStatusLabel(detail.status)}</p><p><span>Submitted</span>{detail.submittedAt ? formatManilaDateTime(detail.submittedAt) : '—'}</p><p><span>Sender Note</span>{detail.senderNote || '—'}</p>{detail.receivedBy ? <p><span>Receiver</span>{detail.receivedBy.name}</p> : null}{detail.receivedAt ? <p><span>Received</span>{formatManilaDateTime(detail.receivedAt)}</p> : null}{detail.receivedAt ? <p><span>Overall Receiver Note</span>{detail.receiverNote || '—'}</p> : null}</div>
         {detail.status === 'PENDING_RECEIPT' && canReceive ? <div className="delivery-receipt-grid"><div className="delivery-receipt-table"><Table columns={receiptColumns} rows={detail.items ?? []} rowKey={(row) => String(row.id)} emptyMessage="No Delivery items." /></div><div className="delivery-receipt-overall"><Label htmlFor="receiver-note">Overall Receiver Note</Label><Input id="receiver-note" value={receiverNote} onChange={(event) => setReceiverNote(event.target.value)} /></div></div> : <Table columns={detailColumns} rows={detail.items ?? []} rowKey={(row) => String(row.id)} emptyMessage="No Delivery items." />}</> : null}
     </Modal>
     <Modal open={confirmingSubmit} title="Submit Delivery?" onClose={() => !submitting && setConfirmingSubmit(false)} actions={<Button disabled={submitting} onClick={() => void submitDraft()}>{submitting ? 'Submitting…' : 'Submit Delivery'}</Button>}><p>Target Station, Items, and sent quantities will be frozen. The destination Manager or an Admin will confirm receipt.</p></Modal>

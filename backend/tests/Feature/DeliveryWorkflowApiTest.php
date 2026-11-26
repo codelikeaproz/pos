@@ -187,12 +187,18 @@ class DeliveryWorkflowApiTest extends TestCase
         $this->assertTrue($delivery->items()->whereNotNull('quantity_received')->doesntExist());
         $this->assertDatabaseCount('station_items', 0);
         $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseMissing('operational_notifications', [
+            'recipient_user_id' => $sender->id,
+            'type' => 'DELIVERY_RECEIVED',
+            'related_entity_id' => $delivery->id,
+        ]);
 
         InventoryMovement::flushEventListeners();
         $this->withExceptionHandling()->postJson("/api/item-deliveries/{$delivery->id}/receive", $payload)->assertOk();
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->postJson("/api/item-deliveries/{$delivery->id}/receive", $payload)->assertConflict();
         $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('operational_notifications', 2);
     }
 
     /** @return array{Station, Item, User, User} */

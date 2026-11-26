@@ -3,6 +3,22 @@
 
 # University HomeStay POS
 
+## Sole active Admin role-lock follow-up 2026-11-26
+
+Admin User Management now identifies the sole active Admin in its list response. Editing that account disables the Role selector and explains that another active Admin is required before the role can change. With two or more active Admins, Role remains editable. The existing transaction and locked backend last-Admin rejection remains authoritative against manipulated requests and concurrent changes.
+
+## POS Available Items row selection follow-up 2026-11-26
+
+Positive-stock Available Items rows are now pointer- and keyboard-selectable. Clicking a row, or pressing Enter/Space while it is focused, adds one unit through the existing validated cart path; repeated activation increments the same cart line. Zero-stock rows remain non-interactive. Shortcut, exact-code, and Enter-based item entry are unchanged.
+
+## Phase 10.28G Handoff — Delivery notifications and history 2026-11-26
+
+The existing operational notification system is retained and hardened. A successful submission creates one recipient-owned notification for every active Manager assigned to the target Station; no Manager is not an error. A successful receipt creates one notification for the original sender inside the receipt transaction. Rejected duplicate transitions create no duplicate notification, unread totals and mark-read remain recipient-specific, and notification navigation continues through normal Delivery authorization.
+
+Delivery history is scoped before search, filters, counts, and pagination. Delivery sees only sender-owned records including Drafts. Manager sees only Pending/Received records targeting the authenticated Station and cannot discover or open sender-private Drafts. Admin remains global; Cashier and Accounting remain denied. Finalized detail now includes Item Code, sender/receiver, submitted/received timestamps, overall and per-Item notes, actual received quantity, signed variance, and result. No migration was required. See [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G context]].
+
+Notification navigation was moved from the sidebar to a compact navbar bell for Manager and Delivery. The bell displays the current user's unread count and opens the five latest records in a dialog. Read/Unread is shown separately from the live Delivery state, so completed work clearly displays Received or Received with Variance instead of relying on the historical submission title. View All Notifications opens the full-width protected history page. Notification actions remain brand green because red is reserved for destructive/error actions. Pending Receipt column widths now prioritize Receiver Note over Quantity Received.
+
 ## Delivery global-scope User Management follow-up 2026-11-25
 
 User Management now presents Delivery as a global role with no Station selector and submits `station_id = null`. Backend create/update already enforced null even when a manipulated Station ID was sent; regression coverage now proves both paths. Delivery destination continues to come from each Draft, not the User account. No migration was required.

@@ -38,7 +38,13 @@ class UserController extends Controller
             ->paginate($this->pageSize($request))
             ->withQueryString();
 
-        return UserResource::collection($users)->response();
+        $activeAdminIds = $request->user()->role === UserRole::Admin
+            ? User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->limit(2)->pluck('id')
+            : collect();
+
+        return UserResource::collection($users)
+            ->additional(['protected_admin_id' => $activeAdminIds->count() === 1 ? $activeAdminIds->first() : null])
+            ->response();
     }
 
     public function options(Request $request): JsonResponse

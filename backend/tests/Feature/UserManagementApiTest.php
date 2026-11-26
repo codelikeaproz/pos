@@ -360,6 +360,19 @@ class UserManagementApiTest extends TestCase
         $this->assertSame(UserRole::Admin, $lastOtherAdmin->fresh()->role);
     }
 
+    public function test_user_list_identifies_the_only_active_admin_for_role_locking(): void
+    {
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/users')->assertOk()
+            ->assertJsonPath('protected_admin_id', $admin->id);
+
+        User::factory()->admin()->create();
+        $this->getJson('/api/users')->assertOk()
+            ->assertJsonPath('protected_admin_id', null);
+    }
+
     public function test_admin_can_change_role_when_another_admin_remains(): void
     {
         $currentAdmin = User::factory()->admin()->create();

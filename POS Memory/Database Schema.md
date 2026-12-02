@@ -1,5 +1,9 @@
 # Database Schema — legacy field notes
 
+> Phase 10.29B schema decision (2026-12-02): `prices.station_id` is a required restrictive foreign key defined directly in `create_prices_table`. The active lookup index is `(station_id, item_id, is_active)`, and transactional Station/Product locking enforces one active record in supported write paths. `items.price` is nullable legacy data defined directly in `create_items_table` and is not a selling-price authority. Development schema was rebuilt from these clean table definitions.
+
+> Phase 10.29A role decision (2026-12-02): `users.role` remains `VARCHAR(32)` and stores the active values `admin`, `manager`, `cashier`, `accounting`, `production`, and `costing`. No role or permission table is added. Development data was rebuilt with active roles directly; no Delivery-to-Production transition migration remains. Historical Delivery-domain table names remain unchanged.
+
 > Phase 10.28G schema decision (2026-11-26): no migration is required. Existing `operational_notifications.recipient_user_id`, Delivery reference fields, read timestamp, and Delivery header/detail ownership and snapshot columns support recipient-specific notifications and role-scoped immutable history. No shared-notification pivot or second history table was added.
 
 > Phase 10.28F schema decision (2026-11-25): no migration is required. Existing two-decimal sent/received quantities, Delivery Item snapshots, unique Station-Item balance, and movement references represent exact variance and actual-quantity posting without a variance or reconciliation table.
@@ -26,7 +30,7 @@
 
 > User lifecycle update (2026-10-26): `users.is_active BOOLEAN NOT NULL DEFAULT TRUE` is defined directly in the original Users creation migration and supports deactivation without deleting operational identity or orphaning history. The development database was rebuilt and seeded from the clean migration set.
 
-> Historical Phase 10.22B schema (legacy/inert in Phase 10.27): `monthly_end_reports` and `monthly_end_report_items` remain physically present through their committed migration for schema compatibility and possible requirements re-evaluation. No active model, API, page, export, factory, or seeder reads or writes them.
+> Phase 10.27 schema update (2026-11-26): the clean development migration set no longer creates `monthly_end_reports` or `monthly_end_report_items`. No active model, API, page, export, factory, seeder, or migration owns them. Existing local databases retain previously applied tables until explicitly rebuilt.
 
 > Historical Phase 10.21 schema (superseded by Phase 10.24): `tax_settings` and nullable Order tax snapshots remain for compatibility. They are no longer active configuration; new Orders store `NON_VAT`, a null VAT rate, and final Amount Due as VAT Exempt Sales.
 
@@ -327,9 +331,9 @@ amount ->varchar
 cpd_id ->int
 cpay_id ->int
 consign_id ->int
-### Inactive Monthly End structures (Phase 10.27)
+### Historical Monthly End structures (removed from clean schema)
 
-`monthly_end_reports` and `monthly_end_report_items` remain legacy/inert and stakeholder-deferred. Phase 10.27 adds no schema migration and leaves historical records and reconciliation metadata untouched. The following 10.22C description is historical design context only.
+`monthly_end_reports` and `monthly_end_report_items` are absent from the clean development migration set. No forward drop migration was added. The following 10.22C description is historical design context only and does not describe tables created by a fresh database.
 
 ### Historical Phase 10.22C reconciliation additions
 

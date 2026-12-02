@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
 class Item extends Model
@@ -19,7 +18,6 @@ class Item extends Model
         'units_backup',
         'unit',
         'reorder_point',
-        'price',
         'is_active',
     ];
 
@@ -29,7 +27,6 @@ class Item extends Model
         return [
             'reorder_point' => 'decimal:2',
             'pos_shortcut' => 'integer',
-            'price' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
@@ -64,16 +61,11 @@ class Item extends Model
         return $this->hasMany(Price::class);
     }
 
-    public function activePrice(): HasOne
+    public function activePriceAmountForStation(int $stationId): string
     {
-        return $this->hasOne(Price::class)->where('is_active', true);
-    }
-
-    public function activePriceAmount(): string
-    {
-        $active = $this->prices()->where('is_active', true)->limit(2)->get();
+        $active = $this->prices()->where('station_id', $stationId)->where('is_active', true)->limit(2)->get();
         if ($active->count() !== 1) {
-            throw new LogicException("Item {$this->id} must have exactly one active price.");
+            throw new LogicException("Item {$this->id} must have exactly one active price at Station {$stationId}.");
         }
 
         return $active->first()->amount;

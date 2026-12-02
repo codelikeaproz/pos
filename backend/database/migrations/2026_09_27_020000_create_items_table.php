@@ -16,7 +16,8 @@ return new class extends Migration
             $table->string('units_backup', 50);
             $table->string('unit', 20);
             $table->decimal('reorder_point', 12, 2)->default(10);
-            $table->decimal('price', 10, 2);
+            $table->decimal('price', 10, 2)->nullable();
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }

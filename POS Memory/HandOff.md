@@ -3,6 +3,20 @@
 
 # University HomeStay POS
 
+## Phase 10.29B Handoff — Station-specific selling price (2026-12-02)
+
+Selling-price authority is now `Price.station_id + Price.item_id`. Admin can filter, create, and reactivate history for any explicit Station. Costing receives its Station from the authenticated account, sees only that Station's history, and cannot broaden scope through query parameters, request payloads, or direct Price IDs. Manager, Cashier, Accounting, and Production remain denied.
+
+POS listings and checkout select exactly one active Price for the signed-in POS Station. Missing or conflicting own-Station Prices make a Product unsellable; there is no cross-Station fallback. Stale-cart comparison includes Station, so another Station's price change does not invalidate the cart. Successful Order Items preserve the actual Station selling price as an immutable snapshot. Product Management no longer accepts or presents a global price.
+
+Because the project remains in development, the Station foreign key and composite lookup index were folded directly into `create_prices_table`; nullable legacy `items.price` and `items.is_active` are defined directly in `create_items_table`. The two temporary `2026_12_02` forward migrations were removed, and the real development database was successfully rebuilt with `migrate:fresh --seed`.
+
+## Phase 10.29A Handoff — Role and Station-scope architecture revision (2026-12-02)
+
+Active roles are now Admin, Manager, Cashier, Accounting, Production, and Costing. `users.role` remains the only authorization authority. Admin remains global; `StationAccessService` treats every other role as Station-scoped and returns 409 when its Station is missing. Admin User Management requires Station for every non-Admin role, retains final-active-Admin protection, removes Delivery from role choices, and preserves Manager own-Station Cashier-only management.
+
+The active Delivery role is replaced by Production without renaming or deleting the Delivery domain. The development database was rebuilt with Production and Costing directly in seed data, so no legacy role-transition migration remains. Existing Delivery-domain table names and relationships remain unchanged. Product approval, Daily Reading, and the deep Accounting Station-query reconciliation remain deferred.
+
 ## Sole active Admin role-lock follow-up 2026-11-26
 
 Admin User Management now identifies the sole active Admin in its list response. Editing that account disables the Role selector and explains that another active Admin is required before the role can change. With two or more active Admins, Role remains editable. The existing transaction and locked backend last-Admin rejection remains authoritative against manipulated requests and concurrent changes.
@@ -85,7 +99,7 @@ The committed `privileges` and `user_privilege` migrations remain unchanged and 
 
 Monthly End Inventory and its dependent Inventory Reconciliation workflow are removed from the active application. The sidebar entry, React route/page/service/types, Laravel routes/controller/requests/resource/models, Monthly End Excel exporter, and feature coverage are gone. Admin and Manager no longer have an active count, finalization, reconciliation, or Monthly End export path.
 
-The committed migration and physical tables for `monthly_end_reports` and `monthly_end_report_items` remain legacy/inert. No active code reads or writes them, no drop migration was added, and historical rows or associated ADJUSTMENT movements are not deleted or reversed. Phase 10.22B and 10.22C documentation remains as historical design evidence and is marked stakeholder-deferred.
+The clean development migration that created `monthly_end_reports` and `monthly_end_report_items` was removed on 2026-11-26. No forward drop migration was added and no destructive database rebuild was run automatically. Existing local tables remain until the developer explicitly runs a clean rebuild. Phase 10.22B and 10.22C documentation remains historical design evidence and is marked stakeholder-deferred.
 
 Operational inventory behavior is unchanged: `station_items.quantity` remains authoritative, confirmed Delivery adds stock, SALE and Spoilage subtract stock, and VOID restores stock through the existing movement ledger. No replacement physical count, manual adjustment, or reconciliation workflow was introduced. See [[phases/10.27-monthly-end-removal/CONTEXT|Phase 10.27 context]] for the exact removal and verification record.
 ## Development Handoff

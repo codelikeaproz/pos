@@ -152,25 +152,41 @@ class UserManagementApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('station_id');
     }
 
-    public function test_delivery_user_is_global_and_cannot_be_assigned_to_a_station(): void
+    public function test_all_non_admin_roles_require_and_keep_a_station(): void
     {
         Sanctum::actingAs(User::factory()->admin()->create());
         $station = Station::query()->create(['name' => 'Main Station', 'location' => 'Main']);
 
-        $response = $this->postJson('/api/users', [
-            'name' => 'Delivery Officer', 'email' => 'global.delivery@example.com',
-            'password' => 'secure-password', 'role' => UserRole::Delivery->value,
-            'sex' => 'male', 'station_id' => $station->id,
-        ])->assertCreated()->assertJsonPath('user.station', null);
+        foreach ([UserRole::Manager, UserRole::EndUser, UserRole::Accounting, UserRole::Production, UserRole::Costing] as $role) {
+            $email = $role->value.'@example.com';
+            $this->postJson('/api/users', [
+                'name' => $role->label(), 'email' => $email, 'password' => 'secure-password',
+                'role' => $role->value, 'sex' => 'male', 'station_id' => null,
+            ])->assertUnprocessable()->assertJsonValidationErrors('station_id');
 
-        $userId = $response->json('user.id');
-        $this->assertDatabaseHas('users', ['id' => $userId, 'role' => UserRole::Delivery->value, 'station_id' => null]);
+            $this->postJson('/api/users', [
+                'name' => $role->label(), 'email' => $email, 'password' => 'secure-password',
+                'role' => $role->value, 'sex' => 'male', 'station_id' => $station->id,
+            ])->assertCreated()->assertJsonPath('user.station.id', $station->id);
+        }
+    }
 
-        $this->putJson("/api/users/{$userId}", [
-            'name' => 'Delivery Officer', 'email' => 'global.delivery@example.com',
-            'role' => UserRole::Delivery->value, 'sex' => 'male', 'station_id' => $station->id,
-        ])->assertOk()->assertJsonPath('user.station', null);
-        $this->assertDatabaseHas('users', ['id' => $userId, 'station_id' => null]);
+    public function test_admin_without_station_is_allowed_and_role_transition_requires_station(): void
+    {
+        $currentAdmin = User::factory()->admin()->create();
+        $otherAdmin = User::factory()->admin()->create();
+        Sanctum::actingAs($currentAdmin);
+
+        $this->putJson("/api/users/{$otherAdmin->id}", [
+            'name' => $otherAdmin->name, 'email' => $otherAdmin->email,
+            'role' => UserRole::Production->value, 'sex' => $otherAdmin->sex, 'station_id' => null,
+        ])->assertUnprocessable()->assertJsonValidationErrors('station_id');
+
+        $accounting = User::factory()->accounting()->create();
+        $this->putJson("/api/users/{$accounting->id}", [
+            'name' => $accounting->name, 'email' => $accounting->email,
+            'role' => UserRole::Admin->value, 'sex' => $accounting->sex, 'station_id' => null,
+        ])->assertOk()->assertJsonPath('user.role', UserRole::Admin->value);
     }
 
     /** @param array<string, string> $overrides */
@@ -200,6 +216,7 @@ class UserManagementApiTest extends TestCase
             'duplicate email' => [['email' => 'existing@example.com'], 'email'],
             'invalid email' => [['email' => 'not-an-email'], 'email'],
             'invalid role' => [['role' => 'supervisor'], 'role'],
+            'retired delivery role' => [['role' => 'delivery'], 'role'],
             'short password' => [['password' => 'short'], 'password'],
             'invalid sex' => [['sex' => 'unknown'], 'sex'],
         ];

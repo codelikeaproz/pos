@@ -25,6 +25,8 @@ import { StationsPage } from '../pages/StationsPage'
 import { StationInventoryPage } from '../pages/StationInventoryPage'
 import { SpoilagesPage } from '../pages/SpoilagesPage'
 import { TransactionsPage } from '../pages/TransactionsPage'
+import { RoleHomePage } from '../pages/RoleHomePage'
+import { homePathForRole } from '../types/auth'
 
 export const appRoutes: RouteObject[] = [
   {
@@ -45,7 +47,6 @@ export const appRoutes: RouteObject[] = [
               { path: 'dashboard', element: <DashboardPage /> },
               { path: 'employees', element: <EmployeesPage /> },
               { path: 'items', element: <RoleRoute allowedRoles={['admin']} /> , children: [{ index: true, element: <ItemsPage /> }] },
-              { path: 'prices', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <PricesPage /> }] },
               { path: 'stations', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <StationsPage /> }] },
               { path: 'station-inventory', element: <StationInventoryPage /> },
               { path: 'spoilages', element: <SpoilagesPage /> }
@@ -61,8 +62,10 @@ export const appRoutes: RouteObject[] = [
             { path: 'customer-management', element: <CustomerManagementPage /> }
           ] },
           { element: <RoleRoute allowedRoles={['admin', 'accounting']} />, children: [{ path: 'accounting-dashboard', element: <AccountingDashboardPage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'manager', 'delivery']} />, children: [{ path: 'item-deliveries', element: <ItemDeliveriesPage /> }] },
-          { element: <RoleRoute allowedRoles={['manager', 'delivery']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
+          { element: <RoleRoute allowedRoles={['admin', 'manager', 'production']} />, children: [{ path: 'item-deliveries', element: <ItemDeliveriesPage /> }] },
+          { element: <RoleRoute allowedRoles={['manager', 'production']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
+          { element: <RoleRoute allowedRoles={['costing']} />, children: [{ path: 'role-home', element: <RoleHomePage /> }] },
+          { element: <RoleRoute allowedRoles={['admin', 'costing']} />, children: [{ path: 'prices', element: <PricesPage /> }] },
           { element: <RoleRoute allowedRoles={['cashier']} />, children: [{ path: 'cashier-home', element: <CashierHomePage /> }] },
           { element: <RoleRoute allowedRoles={['admin', 'cashier']} />, children: [{ path: 'transactions', element: <TransactionsPage /> }] },
           { element: <PosRoute />, children: [{ path: 'orders', element: <OrdersPage /> }] },
@@ -75,5 +78,5 @@ export const appRoutes: RouteObject[] = [
 
 function RoleLanding() {
   const { currentUser } = useAuth()
-  return <Navigate to={currentUser?.role === 'admin' || currentUser?.role === 'manager' ? '/dashboard' : currentUser?.role === 'accounting' ? '/accounting-dashboard' : currentUser?.role === 'delivery' ? '/item-deliveries' : '/cashier-home'} replace />
+  return <Navigate to={currentUser ? homePathForRole(currentUser.role) : '/login'} replace />
 }

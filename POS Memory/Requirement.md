@@ -2,6 +2,10 @@
 ---
 # University HomeStay POS
 
+> Phase 10.29B status (2026-12-02): approved selling prices are Station-specific. `Price.station_id + Price.item_id` is the active-price authority; Admin manages any explicit Station and Costing manages only its authenticated Station. POS/checkout reject Products without an active Price at the current Station, stale checks are Station-aware, and historical OrderItem price snapshots remain unchanged. Product Management no longer accepts a global initial price.
+
+> Phase 10.29A status (2026-12-02): the canonical active roles are Admin, Manager, Cashier, Accounting, Production, and Costing. Admin alone is global; all other roles require authenticated Station scope. Delivery is retired as a User role but its domain tables and historical data remain intact. Production and Costing workflow features, Station-specific pricing, Product approval, Daily Reading, and full Accounting query reconciliation remain later phases.
+
 > Phase 10.28G status (2026-11-26): Delivery notifications and history are hardened without a new subsystem. Notification ownership, unread counts, mark-read, workflow references, duplicate prevention, Manager Draft privacy, role-scoped history, and finalized sent/received/variance detail are verified. No schema change was required.
 
 > Phase 10.28F status (2026-11-25): Delivery variance and inventory posting were audited and hardened. Server-derived SHORT/MATCH/OVER uses exact hundredths; target-Station stock and DELIVERY movements use physical quantity received. Zero receipt remains valid history with no fabricated stock or movement. No schema change was required.
@@ -16,7 +20,7 @@
 
 > Phase 10.26A current-state clarification (2026-11-24): Privilege and Privilege Assignment are fully retired from active application code. `users.role` is the sole authorization authority for the currently implemented Admin, Manager, Cashier, Accounting, and Delivery roles. Legacy Privilege tables remain inert for migration compatibility and are not read, written, seeded, or returned by active APIs.
 
-> Phase 10.27 status (2026-11-24): Monthly End Inventory and Inventory Reconciliation are removed from the active product. No role can access their screens or APIs, and no replacement counting or stock-adjustment flow was added. The legacy report tables remain inert. Station Inventory plus SALE, VOID, DELIVERY, and SPOILAGE remain the operational inventory authority. Earlier 10.22B/10.22C and Monthly End export requirements are retained only as historical records.
+> Phase 10.27 status (updated 2026-11-26): Monthly End Inventory and Inventory Reconciliation are removed from the active product and clean development schema. No role can access their screens or APIs, and fresh migration no longer creates their tables. Station Inventory plus SALE, VOID, DELIVERY, and SPOILAGE remain the operational inventory authority. Earlier 10.22B/10.22C and Monthly End export requirements are retained only as historical records.
 ## Requirements
 
 > Phase 10.26 status (2026-11-24): active roles are Admin, Manager, Cashier, Accounting, and Delivery, using role plus Station scope without generic RBAC. Managers receive a fixed-Station operational experience and limited own-Station Cashier management. Delivery users create/edit Drafts and submit without stock impact; target-Station Managers/Admin record actual received quantities and post inventory once. Persistent notifications link both sides. Privilege UI/API behavior is removed while legacy tables remain inert.

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Price extends Model
 {
-    protected $fillable = ['item_id', 'amount', 'is_active'];
+    protected $fillable = ['station_id', 'item_id', 'amount', 'is_active'];
 
     protected function casts(): array
     {
@@ -17,5 +17,10 @@ class Price extends Model
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
+    }
+
+    public function station(): BelongsTo
+    {
+        return $this->belongsTo(Station::class);
     }
 }

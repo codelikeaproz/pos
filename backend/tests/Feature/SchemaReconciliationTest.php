@@ -14,7 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
-use LogicException;
 use Tests\TestCase;
 
 class SchemaReconciliationTest extends TestCase
@@ -28,34 +27,21 @@ class SchemaReconciliationTest extends TestCase
         $this->assertSame('10.00', $item->fresh()->reorder_point);
     }
 
-    public function test_backfill_is_repeatable_and_uses_item_ids_even_for_duplicate_names(): void
-    {
-        $first = $this->item('ONE', 'Same', '20.00');
-        $second = $this->item('TWO', 'Same', '25.00');
-        $migration = require database_path('migrations/2026_09_30_000000_create_prices_table.php');
-        $migration->backfillPrices();
-        $migration->backfillPrices();
-
-        $this->assertSame(1, $first->prices()->count());
-        $this->assertSame(1, $second->prices()->count());
-        $this->assertSame('20.00', $first->activePriceAmount());
-        $this->assertSame('25.00', $second->activePrice->amount);
-    }
-
     public function test_activation_keeps_history_and_ambiguous_active_prices_are_rejected(): void
     {
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
         $item = $this->item();
         Sanctum::actingAs(User::factory()->admin()->create());
-        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '25.00'])->assertCreated();
-        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '30.00'])->assertCreated();
-        $this->assertSame('30.00', $item->activePriceAmount());
+        $this->postJson('/api/prices', ['station_id' => $station->id, 'item_id' => $item->id, 'amount' => '25.00'])->assertCreated();
+        $this->postJson('/api/prices', ['station_id' => $station->id, 'item_id' => $item->id, 'amount' => '30.00'])->assertCreated();
+        $this->assertSame('30.00', $item->activePriceAmountForStation($station->id));
         $this->assertSame(2, $item->prices()->count());
         $this->assertSame(1, $item->prices()->where('is_active', true)->count());
         $this->assertSame($item->id, $item->prices()->first()->item->id);
 
         Price::query()->where('item_id', $item->id)->update(['is_active' => true]);
-        $this->expectException(LogicException::class);
-        $item->activePriceAmount();
+        $this->expectException(\LogicException::class);
+        $item->activePriceAmountForStation($station->id);
     }
 
     public function test_inactive_item_is_hidden_from_pos_and_rejected_at_checkout_without_losing_history(): void
@@ -64,7 +50,7 @@ class SchemaReconciliationTest extends TestCase
         Sanctum::actingAs($user);
         $this->postJson('/api/pos/checkout', $this->checkout($item->id))->assertCreated();
         $snapshot = OrderItem::query()->firstOrFail();
-        $item->update(['is_active' => false, 'price' => '99.00']);
+        $item->update(['is_active' => false]);
 
         $this->getJson('/api/pos/items')->assertOk()->assertJsonCount(0, 'data');
         $this->postJson('/api/pos/checkout', $this->checkout($item->id))->assertUnprocessable();
@@ -124,9 +110,9 @@ class SchemaReconciliationTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 2);
     }
 
-    private function item(string $code = 'ONE', string $name = 'Item', string $price = '20.00'): Item
+    private function item(string $code = 'ONE', string $name = 'Item'): Item
     {
-        return Item::query()->create(['item_code' => $code, 'name' => $name, 'units_backup' => 'PIECE', 'unit' => '1', 'price' => $price]);
+        return Item::query()->create(['item_code' => $code, 'name' => $name, 'units_backup' => 'PIECE', 'unit' => '1']);
     }
 
     private function stock(): array
@@ -134,7 +120,7 @@ class SchemaReconciliationTest extends TestCase
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
         $user = User::factory()->endUser()->create(['station_id' => $station->id]);
         $item = $this->item();
-        Price::query()->create(['item_id' => $item->id, 'amount' => '20.00', 'is_active' => true]);
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'amount' => '20.00', 'is_active' => true]);
         $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '5.00']);
 
         return [$user, $item, $stock];

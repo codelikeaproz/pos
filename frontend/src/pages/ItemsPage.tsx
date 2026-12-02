@@ -19,7 +19,7 @@ const EMPTY_LIST: ItemList = { items: [], currentPage: 1, lastPage: 1, total: 0,
 
 function fieldErrorsFrom(error: unknown): ItemFieldErrors {
   if (!(error instanceof ApiError)) return {}
-  return { item_code: error.errors.item_code?.[0], pos_shortcut: error.errors.pos_shortcut?.[0], name: error.errors.name?.[0], units_backup: error.errors.units_backup?.[0], unit: error.errors.unit?.[0], price: error.errors.price?.[0] }
+  return { item_code: error.errors.item_code?.[0], pos_shortcut: error.errors.pos_shortcut?.[0], name: error.errors.name?.[0], units_backup: error.errors.units_backup?.[0], unit: error.errors.unit?.[0] }
 }
 
 export function ItemsPage() {
@@ -72,7 +72,7 @@ export function ItemsPage() {
   async function changeStatus(item: Item, isActive: boolean): Promise<void> {
     setSubmitting(true); setFormError(null)
     try {
-      const response = await updateItem(item.id, { ...item, price: undefined, is_active: isActive })
+      const response = await updateItem(item.id, { ...item, is_active: isActive })
       setDeactivateTarget(null); showToast(response.message); await refreshItems()
     } catch (error) { setFormError(getUserFacingApiMessage(error)) }
     finally { setSubmitting(false) }

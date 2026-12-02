@@ -30,7 +30,7 @@ class UpdateUserRequest extends FormRequest
             'password' => ['nullable', 'string', Password::min(8)],
             'role' => ['required', Rule::enum(UserRole::class)],
             'sex' => ['required', Rule::in(['male', 'female'])],
-            'station_id' => ['nullable', 'required_if:role,manager,cashier', 'integer', 'exists:stations,id'],
+            'station_id' => ['nullable', 'required_unless:role,admin', 'integer', 'exists:stations,id'],
         ];
     }
 }

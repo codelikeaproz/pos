@@ -2,6 +2,24 @@
 
 ## Development Rules
 
+### Phase 10.29B — Station-specific selling price
+
+- Product identity is global; inventory and approved selling price are Station-specific.
+- A Station/Product pair may retain many historical Prices but must have exactly one active Price to be sellable.
+- Admin may manage any explicit Station. Costing may list, create, and activate Prices only for its authenticated Station. Manager, Cashier, Accounting, and Production have no Price Management access.
+- POS and checkout use only the active Price matching the authenticated POS Station and Product. Never use another Station's Price, zero, or a legacy global fallback.
+- Checkout remains server-authoritative and Station-aware for stale-price detection. Successful Order Items snapshot the used amount; historical Orders and reports are never repriced.
+- Product Management does not ask for or display a global selling price. Cost calculations remain outside the POS.
+
+### Phase 10.29A — Canonical role and Station authority
+
+- `users.role` is the sole authorization authority. Active values are `admin`, `manager`, `cashier`, `accounting`, `production`, and `costing`.
+- Admin is the only global role. Manager, Cashier, Accounting, Production, and Costing must have a valid `users.station_id`; missing Station assignment must never fall back to global data.
+- Server-side Station authority overrides or rejects client Station parameters for non-Admin roles.
+- Delivery is retired as an active User role and is replaced operationally by Production. Preserve historical Delivery tables, records, foreign keys, inventory movements, and notification references until the separately approved domain refactor.
+- Costing is a Station-scoped business role only. The POS does not calculate cost, margin, markup, acquisition cost, or food-cost percentage.
+- Manager User Management remains limited to Cashiers at the Manager's own Station.
+
 > Phase 10.28G (2026-11-26): Notifications may be listed or marked read only by their `recipient_user_id`. Submission creates one row per active target-Station Manager and receipt creates one row for the original sender, both exactly once with their successful state transition. Manager history excludes sender-private Drafts; authorization scope is applied before Delivery search, filters, totals, and pagination.
 
 > Phase 10.28F (2026-11-25): `variance = quantity_received - quantity_sent`. Negative is SHORT, zero is MATCH, and positive is OVER. SHORT/OVER require meaningful Item-level notes. Zero received is valid SHORT when sent is positive, posts no stock, and creates no movement. Inventory increases only by positive `quantity_received`; never post sent quantity plus an ADJUSTMENT.
@@ -13,7 +31,7 @@
 ### Phase 10.27 inventory workflow rules
 
 - Monthly End Inventory and Inventory Reconciliation are inactive and must not appear in navigation, routes, APIs, exports, or authorization maps.
-- Preserve the committed `monthly_end_reports` and `monthly_end_report_items` migration/tables as legacy and inert. Do not add a drop migration or active runtime dependency.
+- The clean development migration set no longer creates `monthly_end_reports` or `monthly_end_report_items`. Do not add a forward drop migration or active runtime dependency.
 - Do not introduce a replacement physical count, manual adjustment, or reconciliation workflow without a new stakeholder-approved phase.
 - `station_items.quantity` remains authoritative. SALE and SPOILAGE reduce it; VOID and confirmed DELIVERY increase it through their existing traceable movements.
 - The Phase 10.22B, 10.22C, and Monthly End export rules below are historical only and are superseded while the workflow is deferred.

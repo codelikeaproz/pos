@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Hash;
  * Cashier:    operator@example.com / password
  * Accounting: accounting@example.com / password
  * Manager: manager@example.com / password
- * Delivery: delivery@example.com / password
+ * Production: production@example.com / password
+ * Costing: costing@example.com / password
  */
 class DevelopmentUserSeeder extends Seeder
 {
@@ -39,6 +40,7 @@ class DevelopmentUserSeeder extends Seeder
                 'password' => Hash::make('password'),
                 'role' => UserRole::Accounting,
                 'sex' => 'female',
+                'station_id' => $station->id,
             ]
         );
 
@@ -59,8 +61,13 @@ class DevelopmentUserSeeder extends Seeder
         );
 
         User::query()->updateOrCreate(
-            ['email' => 'delivery@example.com'],
-            ['name' => 'Delivery Officer', 'password' => Hash::make('password'), 'role' => UserRole::Delivery, 'sex' => 'male', 'station_id' => null]
+            ['email' => 'production@example.com'],
+            ['name' => 'Production User', 'password' => Hash::make('password'), 'role' => UserRole::Production, 'sex' => 'male', 'station_id' => $station->id]
+        );
+
+        User::query()->updateOrCreate(
+            ['email' => 'costing@example.com'],
+            ['name' => 'Costing User', 'password' => Hash::make('password'), 'role' => UserRole::Costing, 'sex' => 'female', 'station_id' => $station->id]
         );
     }
 }

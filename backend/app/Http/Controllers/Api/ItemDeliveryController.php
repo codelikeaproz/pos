@@ -35,7 +35,8 @@ class ItemDeliveryController extends Controller
         $user = $request->user();
         $search = trim($validated['search'] ?? '');
         $query = ItemDelivery::query()->with(['station', 'deliveredBy', 'receivedBy'])->withCount('items');
-        if ($user->role === UserRole::Delivery) {
+        if ($user->role === UserRole::Production) {
+            $this->stationAccess->stationId($user);
             $query->where('delivered_by_id', $user->id);
         } elseif ($user->role === UserRole::Manager) {
             $query->where('station_id', $this->stationAccess->stationId($user))
@@ -57,6 +58,9 @@ class ItemDeliveryController extends Controller
 
     public function options(Request $request): JsonResponse
     {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
         $search = trim($request->validate(['item_search' => ['nullable', 'string', 'max:100']])['item_search'] ?? '');
 
         return response()->json([
@@ -76,6 +80,9 @@ class ItemDeliveryController extends Controller
 
     public function store(StoreItemDeliveryRequest $request): JsonResponse
     {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
         $data = $request->validated();
         $delivery = DB::transaction(function () use ($request, $data) {
             $station = Station::query()->whereKey($data['stationId'])->lockForUpdate()->firstOrFail();
@@ -103,6 +110,9 @@ class ItemDeliveryController extends Controller
 
     public function submit(Request $request, ItemDelivery $itemDelivery): JsonResponse
     {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
         abort_unless($request->user()->role === UserRole::Admin || $itemDelivery->delivered_by_id === $request->user()->id, 404);
         $delivery = DB::transaction(function () use ($itemDelivery) {
             $locked = ItemDelivery::query()->whereKey($itemDelivery->id)->lockForUpdate()->firstOrFail();
@@ -136,6 +146,9 @@ class ItemDeliveryController extends Controller
 
     public function update(StoreItemDeliveryRequest $request, ItemDelivery $itemDelivery): JsonResponse
     {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
         abort_unless($request->user()->role === UserRole::Admin || $itemDelivery->delivered_by_id === $request->user()->id, 404);
         $data = $request->validated();
         $delivery = DB::transaction(function () use ($itemDelivery, $data) {
@@ -211,7 +224,8 @@ class ItemDeliveryController extends Controller
     private function authorizeDelivery(Request $request, ItemDelivery $delivery): void
     {
         $user = $request->user();
-        if ($user->role === UserRole::Delivery) {
+        if ($user->role === UserRole::Production) {
+            $this->stationAccess->stationId($user);
             abort_unless($delivery->delivered_by_id === $user->id, 404);
         } elseif ($user->role === UserRole::Manager) {
             $this->stationAccess->authorize($user, $delivery->station_id);

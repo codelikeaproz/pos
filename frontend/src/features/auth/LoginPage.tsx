@@ -8,6 +8,7 @@ import logo from '../../assets/cmuhomestaylogo.webp'
 import { AppIcons, iconStroke } from '../../lib/icons'
 import { useAuth } from './AuthContext'
 import { LoginSlideshow } from './LoginSlideshow'
+import { homePathForRole } from '../../types/auth'
 import './login-page.css'
 
 export function LoginPage() {
@@ -19,7 +20,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   if (status === 'authenticated') {
-    return <Navigate to={currentUser?.role === 'admin' || currentUser?.role === 'manager' ? '/dashboard' : currentUser?.role === 'accounting' ? '/accounting-dashboard' : currentUser?.role === 'delivery' ? '/item-deliveries' : currentUser?.station ? '/orders' : '/cashier-home'} replace />
+    return <Navigate to={currentUser ? homePathForRole(currentUser.role) : '/login'} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {

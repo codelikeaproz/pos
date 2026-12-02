@@ -64,7 +64,7 @@ class PosCheckoutController extends Controller
                 $stationItem->setRelation('item', $items->get($stationItem->item_id));
             }
             $activePrices = Price::query()->whereIn('item_id', $stationItems->keys())
-                ->where('is_active', true)->orderBy('item_id')->lockForUpdate()
+                ->where('station_id', $cashier->station_id)->where('is_active', true)->orderBy('item_id')->lockForUpdate()
                 ->get()->groupBy('item_id');
 
             $lines = [];

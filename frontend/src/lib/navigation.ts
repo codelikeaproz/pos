@@ -31,8 +31,8 @@ export const navItems: NavItem[] = [
   { path: '/orders', label: 'POS', icon: AppIcons.orders, title: 'POS', description: 'Build sales using inventory from the assigned Station.', allowedRoles: ['admin', 'manager', 'cashier'], group: 'main' },
   { path: '/items', label: 'Product Management', icon: AppIcons.items, title: 'Product Management', description: 'Manage product and food definitions.', allowedRoles: ['admin'], group: 'inventory' },
   { path: '/station-inventory', label: 'Station Inventory', icon: AppIcons.stationInventory, title: 'Station Inventory', description: 'Review Station item quantities.', allowedRoles: ['admin', 'manager'], group: 'inventory' },
-  { path: '/prices', label: 'Price', icon: AppIcons.price, title: 'Price', description: 'Manage price history and the current selling price.', allowedRoles: ['admin'], group: 'inventory' },
-  { path: '/item-deliveries', label: 'Item Delivery', icon: AppIcons.itemDelivery, title: 'Item Delivery', description: 'Send, receive, and review Deliveries.', allowedRoles: ['admin', 'manager', 'delivery'], group: 'inventory' },
+  { path: '/prices', label: 'Price', icon: AppIcons.price, title: 'Price', description: 'Manage Station selling-price history.', allowedRoles: ['admin', 'costing'], group: 'inventory' },
+  { path: '/item-deliveries', label: 'Item Delivery', icon: AppIcons.itemDelivery, title: 'Item Delivery', description: 'Send, receive, and review Deliveries.', allowedRoles: ['admin', 'manager', 'production'], group: 'inventory' },
   { path: '/spoilages', label: 'Spoilage', icon: AppIcons.warning, title: 'Spoilage Management', description: 'Record Station spoilage.', allowedRoles: ['admin', 'manager'], group: 'inventory' },
   { path: '/credit-monitoring', label: 'Credit Monitoring', icon: AppIcons.creditMonitoring, title: 'Credit Monitoring', description: 'Monitor outstanding Customer credit.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'sales' },
   { path: '/or-transactions', label: 'O.R Transactions', icon: AppIcons.officialReceipt, title: 'O.R Transactions', description: 'View completed POS Orders.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'sales' },
@@ -47,7 +47,8 @@ export const navItems: NavItem[] = [
 
 // Existing pages stay routable without adding entries to the confirmed sidebar.
 const otherPages: NavItem[] = [
-  { path: '/notifications', label: 'Notifications', icon: AppIcons.notification, title: 'Notifications', description: 'Review Delivery workflow notifications.', allowedRoles: ['manager', 'delivery'], group: 'inventory' },
+  { path: '/notifications', label: 'Notifications', icon: AppIcons.notification, title: 'Notifications', description: 'Review Delivery workflow notifications.', allowedRoles: ['manager', 'production'], group: 'inventory' },
+  { path: '/role-home', label: 'Workspace', icon: AppIcons.dashboard, title: 'Costing', description: 'Costing workspace foundation.', allowedRoles: ['costing'], group: 'main' },
   { path: '/cashier-home', label: 'Cashier Home', icon: AppIcons.orders, title: 'Cashier Home', description: 'Open POS.', allowedRoles: ['cashier'], group: 'main' },
   { path: '/transactions', label: 'Transactions', icon: AppIcons.transactions, title: 'Transaction History', description: 'View completed sales.', allowedRoles: ['admin', 'cashier'], group: 'sales' }
 ]
@@ -55,8 +56,8 @@ const otherPages: NavItem[] = [
 export function getNavGroupsForRole(role: UserRole): { key: NavGroupKey; label: string; items: NavItem[] }[] {
   return navGroupOrder.map((key) => ({
     key,
-    label: role === 'delivery' && key === 'inventory' ? 'Operations' : role === 'manager' && key === 'inventory' ? 'Inventory & Operations' : role === 'manager' && key === 'administration' ? 'Staff' : navGroupLabels[key],
-    items: navItems.filter((item) => item.group === key && item.allowedRoles.includes(role)).map((item) => role === 'manager' && item.path === '/employees' ? { ...item, label: 'Cashier Management', title: 'Cashier Management', description: 'Manage Cashiers assigned to your Station.' } : role === 'delivery' && item.path === '/item-deliveries' ? { ...item, description: 'Prepare and submit Deliveries to target Stations.' } : item)
+    label: role === 'production' && key === 'inventory' ? 'Operations' : role === 'manager' && key === 'inventory' ? 'Inventory & Operations' : role === 'manager' && key === 'administration' ? 'Staff' : navGroupLabels[key],
+    items: navItems.filter((item) => item.group === key && item.allowedRoles.includes(role)).map((item) => role === 'manager' && item.path === '/employees' ? { ...item, label: 'Cashier Management', title: 'Cashier Management', description: 'Manage Cashiers assigned to your Station.' } : role === 'production' && item.path === '/item-deliveries' ? { ...item, label: 'Production', title: 'Production', description: 'Use the existing Delivery workflow during the Production transition.' } : item)
   })).filter((group) => group.items.length > 0)
 }
 

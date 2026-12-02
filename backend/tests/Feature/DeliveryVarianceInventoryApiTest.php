@@ -102,7 +102,7 @@ class DeliveryVarianceInventoryApiTest extends TestCase
     {
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
 
-        return [$station, User::factory()->delivery()->create(), User::factory()->manager()->create(['station_id' => $station->id])];
+        return [$station, User::factory()->production()->create(['station_id' => $station->id]), User::factory()->manager()->create(['station_id' => $station->id])];
     }
 
     private function submitted(Station $station, User $sender, array $items): ItemDelivery

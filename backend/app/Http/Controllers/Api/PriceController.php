@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePriceRequest;
 use App\Http\Resources\PriceResource;
 use App\Models\Item;
 use App\Models\Price;
+use App\Models\Station;
+use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,18 +17,21 @@ use Illuminate\Validation\ValidationException;
 
 class PriceController extends Controller
 {
+    public function __construct(private readonly StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'item_id' => ['nullable', 'integer', 'exists:items,id'],
+            'station_id' => ['nullable', 'integer', 'exists:stations,id'],
         ]);
         $search = trim($validated['search'] ?? '');
-        $prices = Price::query()->with('item')
+        $prices = $this->stationAccess->apply(Price::query(), $request->user(), 'station_id', isset($validated['station_id']) ? (int) $validated['station_id'] : null)
+            ->with(['item', 'station'])
             ->when(isset($validated['item_id']), fn ($query) => $query->where('item_id', $validated['item_id']))
             ->when($search !== '', fn ($query) => $query->whereHas('item', fn ($items) => $items
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('item_code', 'like', "%{$search}%")))
+                ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")))
             ->orderByDesc('created_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
 
         return PriceResource::collection($prices)->response();
@@ -35,54 +41,78 @@ class PriceController extends Controller
     {
         $validated = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
         $search = trim($validated['search'] ?? '');
+        $user = $request->user()->loadMissing('station');
+        if ($user->role !== UserRole::Admin) {
+            $this->stationAccess->stationId($user);
+        }
 
-        return response()->json(['items' => Item::query()
-            ->when($search !== '', fn ($query) => $query->where(fn ($items) => $items
-                ->where('item_code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")))
-            ->orderBy('name')->orderBy('item_code')->limit(50)->get(['id', 'item_code', 'name'])]);
+        return response()->json([
+            'items' => Item::query()->where('is_active', true)
+                ->when($search !== '', fn ($query) => $query->where(fn ($items) => $items
+                    ->where('item_code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")))
+                ->orderBy('name')->orderBy('item_code')->limit(50)->get(['id', 'item_code', 'name']),
+            'stations' => $user->role === UserRole::Admin ? Station::query()->orderBy('name')->get(['id', 'name']) : [],
+            'station' => $user->role === UserRole::Costing && $user->station
+                ? ['id' => $user->station->id, 'name' => $user->station->name]
+                : null,
+        ]);
     }
 
     public function store(StorePriceRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $price = DB::transaction(function () use ($validated) {
+        $stationId = $this->targetStationId($request, $validated['station_id'] ?? null);
+        $price = DB::transaction(function () use ($validated, $stationId) {
+            Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
             $item = Item::query()->whereKey($validated['item_id'])->lockForUpdate()->firstOrFail();
-            $active = $item->prices()->where('is_active', true)->limit(2)->get();
+            $prices = $item->prices()->where('station_id', $stationId);
+            $active = (clone $prices)->where('is_active', true)->limit(2)->get();
             if ($active->count() > 1) {
-                abort(409, 'This item has conflicting active prices. Resolve its price history before adding another.');
+                abort(409, 'This Product has conflicting active prices at this Station.');
             }
             $amount = number_format((float) $validated['amount'], 2, '.', '');
             if ($active->count() === 1 && $active->first()->amount === $amount) {
-                throw ValidationException::withMessages(['amount' => ['This is already the active price for this item.']]);
+                throw ValidationException::withMessages(['amount' => ['This is already the active price for this Product at this Station.']]);
             }
+            (clone $prices)->where('is_active', true)->update(['is_active' => false]);
 
-            $item->prices()->where('is_active', true)->update(['is_active' => false]);
-
-            return $item->prices()->create(['amount' => $amount, 'is_active' => true])->load('item');
+            return $item->prices()->create(['station_id' => $stationId, 'amount' => $amount, 'is_active' => true])
+                ->load(['item', 'station']);
         });
 
         return response()->json(['message' => 'Price added and activated.', 'price' => (new PriceResource($price))->resolve()], 201);
     }
 
-    public function activate(Price $price): JsonResponse
+    public function activate(Request $request, Price $price): JsonResponse
     {
+        $this->stationAccess->authorize($request->user(), $price->station_id);
         $activePrice = DB::transaction(function () use ($price) {
+            Station::query()->whereKey($price->station_id)->lockForUpdate()->firstOrFail();
             $item = Item::query()->whereKey($price->item_id)->lockForUpdate()->firstOrFail();
-            $target = $item->prices()->whereKey($price->id)->firstOrFail();
-            $active = $item->prices()->where('is_active', true)->limit(2)->get();
+            $prices = $item->prices()->where('station_id', $price->station_id);
+            $target = (clone $prices)->whereKey($price->id)->firstOrFail();
+            $active = (clone $prices)->where('is_active', true)->limit(2)->get();
             if ($active->count() > 1) {
-                abort(409, 'This item has conflicting active prices. Resolve its price history before activating another.');
+                abort(409, 'This Product has conflicting active prices at this Station.');
             }
             if ($target->is_active) {
                 abort(409, 'This price is already active.');
             }
-
-            $item->prices()->where('is_active', true)->update(['is_active' => false]);
+            (clone $prices)->where('is_active', true)->update(['is_active' => false]);
             $target->update(['is_active' => true]);
 
-            return $target->load('item');
+            return $target->load(['item', 'station']);
         });
 
         return response()->json(['message' => 'Price activated.', 'price' => (new PriceResource($activePrice))->resolve()]);
+    }
+
+    private function targetStationId(Request $request, mixed $requested): int
+    {
+        if ($request->user()->role === UserRole::Admin && ! $requested) {
+            throw ValidationException::withMessages(['station_id' => ['Select a Station.']]);
+        }
+
+        return (int) $this->stationAccess->stationId($request->user(), $requested ? (int) $requested : null);
     }
 }

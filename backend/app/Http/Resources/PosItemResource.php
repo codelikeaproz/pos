@@ -15,7 +15,7 @@ class PosItemResource extends JsonResource
             'pos_shortcut' => $this->item->pos_shortcut,
             'name' => $this->item->name,
             'unit' => $this->item->units_backup,
-            'price' => $this->item->activePrice->amount,
+            'price' => $this->item->prices->sole()->amount,
             'available_quantity' => $this->quantity,
             'is_low_stock' => $this->item->isLowStock($this->quantity),
         ];

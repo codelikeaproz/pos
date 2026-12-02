@@ -1,5 +1,6 @@
 export type PriceRecord = {
   id: number
+  station: { id: number; name: string }
   item: { id: number; itemCode: string; name: string }
   amount: string
   isActive: boolean
@@ -14,3 +15,5 @@ export type PriceList = {
 }
 
 export type PriceItemOption = { id: number; item_code: string; name: string }
+export type PriceStationOption = { id: number; name: string }
+export type PriceOptions = { items: PriceItemOption[]; stations: PriceStationOption[]; station: PriceStationOption | null }

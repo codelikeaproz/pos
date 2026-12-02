@@ -8,7 +8,8 @@ enum UserRole: string
     case Manager = 'manager';
     case EndUser = 'cashier';
     case Accounting = 'accounting';
-    case Delivery = 'delivery';
+    case Production = 'production';
+    case Costing = 'costing';
 
     public function label(): string
     {
@@ -17,7 +18,8 @@ enum UserRole: string
             self::Manager => 'Manager',
             self::EndUser => 'Cashier',
             self::Accounting => 'Accounting',
-            self::Delivery => 'Delivery',
+            self::Production => 'Production',
+            self::Costing => 'Costing',
         };
     }
 }

@@ -75,7 +75,7 @@ class ItemDeliveryApiTest extends TestCase
         [$station, $sender, $manager, $item] = $this->context();
         $own = $this->submittedDelivery($station, $sender, $item, '1.00');
         $otherStation = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
-        $otherSender = User::factory()->delivery()->create();
+        $otherSender = User::factory()->production()->create(['station_id' => $otherStation->id]);
         $other = $this->submittedDelivery($otherStation, $otherSender, $item, '1.00');
         Sanctum::actingAs($sender);
         $this->getJson('/api/item-deliveries')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $own->id);
@@ -109,7 +109,7 @@ class ItemDeliveryApiTest extends TestCase
     private function context(): array
     {
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
-        $sender = User::factory()->delivery()->create();
+        $sender = User::factory()->production()->create(['station_id' => $station->id]);
         $manager = User::factory()->manager()->create(['station_id' => $station->id]);
         $item = Item::query()->create(['item_code' => 'A', 'name' => 'Apple', 'units_backup' => 'PIECE', 'unit' => '1', 'price' => '10.00']);
 

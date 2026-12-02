@@ -194,7 +194,7 @@ class SpoilageApiTest extends TestCase
     {
         [$station, $admin] = $this->setupStation();
         [$item, $stock] = $this->stock($station, 'A', 'Apple', '10.00');
-        $item->prices()->create(['amount' => '10.00', 'is_active' => true]);
+        $item->prices()->create(['station_id' => $station->id, 'amount' => '10.00', 'is_active' => true]);
         $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
 
         Sanctum::actingAs($cashier);
@@ -210,7 +210,7 @@ class SpoilageApiTest extends TestCase
         $this->putJson('/api/station-items/'.$stock->id, ['quantity' => '11.00'])->assertOk();
         $this->assertSame('11.00', $stock->fresh()->quantity);
         $this->assertSame(['SALE', 'DELIVERY', 'SPOILAGE', 'ADJUSTMENT'], InventoryMovement::query()->orderBy('id')->pluck('type')->all());
-        $this->assertSame('10.00', $item->activePriceAmount());
+        $this->assertSame('10.00', $item->activePriceAmountForStation($station->id));
     }
 
     public function test_product_stock_is_independent_for_each_station_across_delivery_sale_and_spoilage(): void
@@ -221,7 +221,8 @@ class SpoilageApiTest extends TestCase
         $cashierA = User::factory()->endUser()->create(['station_id' => $stationA->id]);
         $cashierB = User::factory()->endUser()->create(['station_id' => $stationB->id]);
         $item = $this->item('BOUNDARY', 'Boundary Product');
-        $item->prices()->create(['amount' => '10.00', 'is_active' => true]);
+        $item->prices()->create(['station_id' => $stationA->id, 'amount' => '10.00', 'is_active' => true]);
+        $item->prices()->create(['station_id' => $stationB->id, 'amount' => '10.00', 'is_active' => true]);
 
         Sanctum::actingAs($admin);
         $this->receiveDelivery($stationA, $item, '20.00');

@@ -10,7 +10,7 @@
 ## Stable invariants
 
 - Laravel is authoritative for checkout values; the renderer submits intent and cart inputs.
-- Active Price records are authoritative. Checkout rejects stale prices and locks Station stock before deduction.
+- The active Price matching the authenticated POS Station and Product is authoritative. Checkout rejects Station-aware stale prices, never falls back across Stations, and locks Station stock before deduction.
 - Cash and Customer-linked Credit / Utang share one atomic transaction.
 - Senior Discount uses the accepted server-side formula with independent positive Customer/Senior counts, exactly one Senior identity per discounted Order, a Subtotal cap, and persisted snapshot values.
 - Orders and Order Items preserve historical values; checkout writes a negative SALE Inventory Movement with the stock deduction.

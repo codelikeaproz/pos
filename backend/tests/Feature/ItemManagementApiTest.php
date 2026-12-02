@@ -26,7 +26,7 @@ class ItemManagementApiTest extends TestCase
         $this->postJson('/api/items', [])->assertForbidden();
     }
 
-    public function test_admin_can_create_show_and_deactivate_an_item_with_price_history(): void
+    public function test_admin_can_create_show_and_deactivate_a_product_without_global_price(): void
     {
         Sanctum::actingAs(User::factory()->admin()->create());
 
@@ -35,7 +35,6 @@ class ItemManagementApiTest extends TestCase
             'name' => 'Cheeseburger',
             'units_backup' => 'SERVING',
             'unit' => '7',
-            'price' => '85.00',
         ])->assertCreated()
             ->assertJsonPath('message', 'Item added successfully.')
             ->assertJsonPath('item.item_code', 'FD-001')
@@ -45,26 +44,25 @@ class ItemManagementApiTest extends TestCase
             ->assertJsonMissingPath('item.reorder_point')
             ->assertJsonMissingPath('item.quantity')
             ->assertJsonPath('item.is_active', true)
-            ->assertJsonPath('item.price', '85.00');
+            ->assertJsonMissingPath('item.price');
 
         $itemId = $response->json('item.id');
         $this->getJson("/api/items/{$itemId}")
             ->assertOk()->assertJsonPath('item.name', 'Cheeseburger');
-        $this->deleteJson("/api/items/{$itemId}")->assertConflict();
         $this->putJson("/api/items/{$itemId}", [
             'item_code' => 'FD-001', 'name' => 'Cheeseburger',
             'units_backup' => 'SERVING', 'unit' => '7',
             'is_active' => false,
         ])->assertOk()->assertJsonPath('item.is_active', false)->assertJsonMissingPath('item.reorder_point');
-        $this->assertDatabaseHas('prices', ['item_id' => $itemId, 'amount' => '85.00', 'is_active' => true]);
+        $this->assertDatabaseMissing('prices', ['item_id' => $itemId]);
     }
 
     public function test_name_is_required(): void
     {
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $this->postJson('/api/items', $this->validItem(['item_code' => 'DRINK-001', 'name' => 'Water', 'price' => 20]))
-            ->assertCreated()->assertJsonPath('item.name', 'Water')->assertJsonPath('item.price', '20.00');
+        $this->postJson('/api/items', $this->validItem(['item_code' => 'DRINK-001', 'name' => 'Water']))
+            ->assertCreated()->assertJsonPath('item.name', 'Water')->assertJsonMissingPath('item.price');
         $this->postJson('/api/items', $this->validItem(['item_code' => 'DRINK-002', 'name' => '']))
             ->assertUnprocessable()->assertJsonValidationErrors('name');
     }
@@ -73,7 +71,7 @@ class ItemManagementApiTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->postJson('/api/items', [])->assertUnprocessable()
-            ->assertJsonValidationErrors(['item_code', 'name', 'units_backup', 'unit', 'price']);
+            ->assertJsonValidationErrors(['item_code', 'name', 'units_backup', 'unit']);
     }
 
     public function test_product_management_does_not_accept_reorder_point(): void
@@ -88,18 +86,12 @@ class ItemManagementApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('reorder_point');
     }
 
-    public function test_price_validation_accepts_two_decimals_and_rejects_invalid_values(): void
+    public function test_product_management_rejects_global_price_input(): void
     {
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        foreach (['85', '85.00', '85.5', '0'] as $index => $price) {
-            $this->postJson('/api/items', $this->validItem(['item_code' => "PRICE-{$index}", 'name' => "Valid {$price}", 'price' => $price]))->assertCreated();
-        }
-
-        foreach (['-1', '12.345', 'price', '999999999.99'] as $price) {
-            $this->postJson('/api/items', $this->validItem(['item_code' => 'INVALID-'.md5($price), 'name' => 'Invalid price', 'price' => $price]))
-                ->assertUnprocessable()->assertJsonValidationErrors('price');
-        }
+        $this->postJson('/api/items', $this->validItem(['price' => '85.00']))
+            ->assertUnprocessable()->assertJsonValidationErrors('price');
     }
 
     public function test_item_code_and_unit_validation_and_rejects_product_quantity(): void
@@ -122,14 +114,13 @@ class ItemManagementApiTest extends TestCase
 
     public function test_admin_can_update_with_put_and_patch(): void
     {
-        $item = Item::query()->create($this->validItem(['item_code' => 'EDIT-001', 'name' => 'Original', 'price' => '10.00']));
-        $item->prices()->create(['amount' => '10.00', 'is_active' => true]);
+        $item = Item::query()->create($this->validItem(['item_code' => 'EDIT-001', 'name' => 'Original']));
         Sanctum::actingAs(User::factory()->admin()->create());
 
         $this->putJson("/api/items/{$item->id}", $this->validUpdate(['item_code' => 'EDIT-001', 'name' => 'Updated', 'units_backup' => 'KILOGRAM', 'unit' => '9']))
-            ->assertOk()->assertJsonPath('item.price', '10.00');
+            ->assertOk()->assertJsonMissingPath('item.price');
         $this->patchJson("/api/items/{$item->id}", $this->validUpdate(['item_code' => 'EDIT-001', 'name' => 'Patched', 'units_backup' => 'BOX', 'unit' => '3']))
-            ->assertOk()->assertJsonPath('item.name', 'Patched')->assertJsonPath('item.price', '10.00');
+            ->assertOk()->assertJsonPath('item.name', 'Patched')->assertJsonMissingPath('item.price');
         $this->putJson("/api/items/{$item->id}", $this->validItem(['item_code' => 'EDIT-001', 'price' => '12.50']))
             ->assertUnprocessable()->assertJsonValidationErrors('price');
     }
@@ -137,7 +128,7 @@ class ItemManagementApiTest extends TestCase
     public function test_item_names_are_not_forced_to_be_unique(): void
     {
         Sanctum::actingAs(User::factory()->admin()->create());
-        $payload = $this->validItem(['item_code' => 'WATER-001', 'name' => 'Bottled Water', 'price' => '20.00']);
+        $payload = $this->validItem(['item_code' => 'WATER-001', 'name' => 'Bottled Water']);
         $this->postJson('/api/items', $payload)->assertCreated();
         $this->postJson('/api/items', [...$payload, 'item_code' => 'WATER-002'])->assertCreated();
     }
@@ -157,7 +148,7 @@ class ItemManagementApiTest extends TestCase
 
     public function test_searches_item_code_name_and_unit_name_and_returns_zero_results(): void
     {
-        Item::query()->create($this->validItem(['item_code' => 'FD-SEARCH', 'name' => 'Cheeseburger', 'units_backup' => 'SERVING', 'price' => '85.00']));
+        Item::query()->create($this->validItem(['item_code' => 'FD-SEARCH', 'name' => 'Cheeseburger', 'units_backup' => 'SERVING']));
         Sanctum::actingAs(User::factory()->admin()->create());
 
         foreach (['FD-SEARCH', 'Cheese', 'SERVING'] as $searchTerm) {
@@ -169,7 +160,7 @@ class ItemManagementApiTest extends TestCase
     public function test_empty_search_is_sorted_and_paginates_ten_records(): void
     {
         foreach (range(1, 11) as $number) {
-            Item::query()->create($this->validItem(['item_code' => sprintf('ITM-%03d', $number), 'name' => sprintf('Item %02d', $number), 'price' => '10.00']));
+            Item::query()->create($this->validItem(['item_code' => sprintf('ITM-%03d', $number), 'name' => sprintf('Item %02d', $number)]));
         }
         Sanctum::actingAs(User::factory()->admin()->create());
 
@@ -210,15 +201,11 @@ class ItemManagementApiTest extends TestCase
             'name' => 'Test Item',
             'units_backup' => 'PIECE',
             'unit' => '1',
-            'price' => '20.00',
         ], $overrides);
     }
 
     private function validUpdate(array $overrides = []): array
     {
-        $payload = $this->validItem($overrides);
-        unset($payload['price']);
-
-        return $payload;
+        return $this->validItem($overrides);
     }
 }

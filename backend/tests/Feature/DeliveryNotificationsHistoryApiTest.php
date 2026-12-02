@@ -61,7 +61,7 @@ class DeliveryNotificationsHistoryApiTest extends TestCase
     {
         [$station, $item, $sender] = $this->context();
         $manager = User::factory()->manager()->create(['station_id' => $station->id]);
-        $otherSender = User::factory()->delivery()->create();
+        $otherSender = User::factory()->production()->create(['station_id' => $station->id]);
         $delivery = $this->submitted($station, $item, $sender);
         $line = $delivery->items()->firstOrFail();
         OperationalNotification::query()->where('type', 'DELIVERY_SUBMITTED')->delete();
@@ -114,7 +114,7 @@ class DeliveryNotificationsHistoryApiTest extends TestCase
         [$station, $item, $sender] = $this->context();
         $manager = User::factory()->manager()->create(['station_id' => $station->id]);
         $otherStation = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
-        $otherSender = User::factory()->delivery()->create();
+        $otherSender = User::factory()->production()->create(['station_id' => $otherStation->id]);
         $ownDraft = $this->draft($station, $item, $sender);
         $ownSubmitted = $this->submitted($station, $item, $sender);
         $foreignSubmitted = $this->submitted($otherStation, $item, $otherSender);
@@ -147,10 +147,12 @@ class DeliveryNotificationsHistoryApiTest extends TestCase
     /** @return array{Station, Item, User} */
     private function context(): array
     {
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+
         return [
-            Station::query()->create(['name' => 'Main', 'location' => 'Main']),
+            $station,
             Item::query()->create(['item_code' => 'RCE', 'name' => 'Rice', 'units_backup' => 'cup', 'unit' => 'cup', 'price' => '15.00']),
-            User::factory()->delivery()->create(),
+            User::factory()->production()->create(['station_id' => $station->id]),
         ];
     }
 

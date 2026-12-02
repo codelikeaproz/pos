@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\OrderItem;
 use App\Models\Price;
@@ -10,7 +9,6 @@ use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -18,163 +16,119 @@ class PriceManagementApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_price_management_is_admin_only_and_has_no_delete_route(): void
+    public function test_admin_manages_independent_station_price_history(): void
     {
+        [$first, $second] = $this->stations();
         $item = $this->item();
-        $price = $item->prices()->create(['amount' => '20.00', 'is_active' => true]);
-        $this->getJson('/api/prices')->assertUnauthorized();
-        $this->postJson('/api/prices', [])->assertUnauthorized();
-        $this->postJson('/api/prices/'.$price->id.'/activate')->assertUnauthorized();
-
-        Sanctum::actingAs(User::factory()->endUser()->create());
-        $this->getJson('/api/prices')->assertForbidden();
-        $this->getJson('/api/price-item-options')->assertForbidden();
-        $this->postJson('/api/prices', [])->assertForbidden();
-        $this->postJson('/api/prices/'.$price->id.'/activate')->assertForbidden();
-        $this->deleteJson('/api/prices/'.$price->id)->assertNotFound();
-    }
-
-    public function test_admin_adds_replaces_and_reactivates_historical_price(): void
-    {
-        $item = $this->item('COKE-001', 'Coca-Cola', '25.00');
-        $old = $item->prices()->create(['amount' => '25.00', 'is_active' => true]);
+        $firstPrice = $this->price($first, $item, '150.00');
+        $secondPrice = $this->price($second, $item, '210.00');
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $response = $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '30.00', 'is_active' => false])
-            ->assertCreated()->assertJsonPath('price.amount', '30.00')->assertJsonPath('price.isActive', true);
-        $this->assertFalse($old->fresh()->is_active);
-        $this->assertSame(2, $item->prices()->count());
-        $this->assertSame(1, $item->prices()->where('is_active', true)->count());
+        $new = $this->postJson('/api/prices', ['station_id' => $first->id, 'item_id' => $item->id, 'amount' => '160.00'])
+            ->assertCreated()->assertJsonPath('price.station.id', $first->id)->json('price.id');
+        $this->assertFalse($firstPrice->fresh()->is_active);
+        $this->assertTrue($secondPrice->fresh()->is_active);
 
-        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '30'])
-            ->assertUnprocessable()->assertJsonValidationErrors('amount');
-        $this->assertSame(2, $item->prices()->count());
-
-        $this->postJson('/api/prices/'.$old->id.'/activate')->assertOk()->assertJsonPath('price.id', $old->id);
-        $this->assertTrue($old->fresh()->is_active);
-        $this->assertFalse(Price::query()->findOrFail($response->json('price.id'))->is_active);
-        $this->assertSame(1, $item->prices()->where('is_active', true)->count());
-        $this->assertSame('25.00', $item->activePriceAmount());
+        $this->postJson("/api/prices/{$firstPrice->id}/activate")->assertOk();
+        $this->assertTrue($firstPrice->fresh()->is_active);
+        $this->assertFalse(Price::query()->findOrFail($new)->is_active);
+        $this->assertTrue($secondPrice->fresh()->is_active);
     }
 
-    public function test_validation_zero_price_and_failed_insert_preserve_current_price(): void
+    public function test_costing_is_limited_to_own_station_and_manipulated_station_is_ignored(): void
     {
+        [$first, $second] = $this->stations();
         $item = $this->item();
-        $old = $item->prices()->create(['amount' => '20.00', 'is_active' => true]);
-        Sanctum::actingAs(User::factory()->admin()->create());
+        $firstPrice = $this->price($first, $item, '150.00', false);
+        $secondPrice = $this->price($second, $item, '210.00');
+        $costing = User::factory()->costing()->create(['station_id' => $first->id]);
+        Sanctum::actingAs($costing);
 
-        $this->postJson('/api/prices', ['item_id' => 999, 'amount' => '10.00'])->assertUnprocessable()->assertJsonValidationErrors('item_id');
-        foreach (['-1', '1.234', 'bad', '999999999.99'] as $amount) {
-            $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => $amount])->assertUnprocessable()->assertJsonValidationErrors('amount');
-        }
-
-        Event::listen('eloquent.creating: '.Price::class, fn () => throw new \RuntimeException('Forced price failure'));
-        try {
-            $this->withoutExceptionHandling()->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '22.00']);
-            $this->fail('Expected forced failure.');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Forced price failure', $exception->getMessage());
-        } finally {
-            Event::forget('eloquent.creating: '.Price::class);
-        }
-        $this->assertTrue($old->fresh()->is_active);
-        $this->assertSame(1, $item->prices()->count());
-
-        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '0'])->assertCreated()->assertJsonPath('price.amount', '0.00');
-        $this->assertSame('0.00', $item->activePriceAmount());
+        $this->getJson('/api/prices')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.station.id', $first->id);
+        $this->getJson('/api/prices?station_id='.$second->id)->assertOk()->assertJsonPath('meta.total', 1);
+        $this->postJson('/api/prices', ['station_id' => $second->id, 'item_id' => $item->id, 'amount' => '155.00'])
+            ->assertCreated()->assertJsonPath('price.station.id', $first->id);
+        $this->postJson("/api/prices/{$secondPrice->id}/activate")->assertNotFound();
+        $this->postJson("/api/prices/{$firstPrice->id}/activate")->assertOk();
+        $this->assertSame(1, Price::query()->where('station_id', $second->id)->count());
     }
 
-    public function test_search_pagination_and_duplicate_names_use_item_ids(): void
+    public function test_other_roles_are_denied_price_management(): void
     {
-        Sanctum::actingAs(User::factory()->admin()->create());
-        foreach (range(1, 11) as $number) {
-            $item = $this->item(sprintf('CODE-%02d', $number), 'Shared name');
-            $item->prices()->create(['amount' => '10.00', 'is_active' => true]);
+        foreach (['manager', 'endUser', 'accounting', 'production'] as $state) {
+            Sanctum::actingAs(User::factory()->{$state}()->create());
+            $this->getJson('/api/prices')->assertForbidden();
+            $this->postJson('/api/prices', [])->assertForbidden();
         }
-        $this->getJson('/api/prices?page=1')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('meta.total', 11);
-        $this->getJson('/api/prices?search=Shared')->assertOk()->assertJsonPath('meta.total', 11);
-        $this->getJson('/api/prices?search=CODE-03')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.item.itemCode', 'CODE-03');
-        $this->getJson('/api/price-item-options?search=CODE-03')->assertOk()->assertJsonCount(1, 'items');
-
-        $first = Item::query()->where('item_code', 'CODE-01')->firstOrFail();
-        $second = Item::query()->where('item_code', 'CODE-02')->firstOrFail();
-        $this->postJson('/api/prices', ['item_id' => $second->id, 'amount' => '15.00'])->assertCreated();
-        $this->assertSame('10.00', $first->activePriceAmount());
-        $this->assertSame('15.00', $second->activePriceAmount());
-        $this->getJson('/api/prices?item_id='.$second->id)->assertOk()->assertJsonPath('meta.total', 2);
     }
 
-    public function test_price_can_be_created_when_item_has_no_price_and_conflicts_are_rejected(): void
+    public function test_pos_and_checkout_resolve_only_the_authenticated_station_price(): void
     {
+        [$first, $second] = $this->stations();
         $item = $this->item();
-        Sanctum::actingAs(User::factory()->admin()->create());
-        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '12.00'])
-            ->assertCreated()->assertJsonPath('price.isActive', true);
-        $this->assertSame(1, $item->prices()->where('is_active', true)->count());
+        $this->price($first, $item, '150.00');
+        $this->price($second, $item, '210.00');
+        StationItem::query()->create(['station_id' => $first->id, 'item_id' => $item->id, 'quantity' => '5.00']);
+        StationItem::query()->create(['station_id' => $second->id, 'item_id' => $item->id, 'quantity' => '5.00']);
 
-        $other = $item->prices()->create(['amount' => '14.00', 'is_active' => true]);
-        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '16.00'])->assertConflict();
-        $this->postJson('/api/prices/'.$other->id.'/activate')->assertConflict();
-        $this->assertSame(2, $item->prices()->where('is_active', true)->count());
+        $firstCashier = User::factory()->endUser()->create(['station_id' => $first->id]);
+        Sanctum::actingAs($firstCashier);
+        $this->getJson('/api/pos/items')->assertOk()->assertJsonPath('data.0.price', '150.00');
+
+        $secondCashier = User::factory()->endUser()->create(['station_id' => $second->id]);
+        Sanctum::actingAs($secondCashier);
+        $this->getJson('/api/pos/items')->assertOk()->assertJsonPath('data.0.price', '210.00');
+        $this->postJson('/api/pos/checkout', $this->checkout($item->id, '210.00'))->assertCreated();
+        $this->assertSame('210.00', OrderItem::query()->firstOrFail()->unit_price);
     }
 
-    public function test_pos_and_checkout_use_active_price_and_reject_stale_cart(): void
+    public function test_missing_own_station_price_never_falls_back_to_another_station(): void
     {
-        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
-        $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
-        $item = $this->item('COKE-001', 'Coca-Cola', '10.00');
-        $item->prices()->create(['amount' => '30.00', 'is_active' => true]);
-        $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '5.00']);
-        Sanctum::actingAs($cashier);
+        [$first, $second] = $this->stations();
+        $item = $this->item();
+        $this->price($second, $item, '210.00');
+        StationItem::query()->create(['station_id' => $first->id, 'item_id' => $item->id, 'quantity' => '5.00']);
+        Sanctum::actingAs(User::factory()->endUser()->create(['station_id' => $first->id]));
 
-        $this->getJson('/api/pos/items')->assertOk()->assertJsonPath('data.0.price', '30.00');
-        $this->postJson('/api/pos/checkout', $this->checkout($item->id, '30.00'))
-            ->assertCreated()->assertJsonPath('order.items.0.unitPrice', '30.00');
-        $firstOrderItem = OrderItem::query()->firstOrFail();
-
-        Sanctum::actingAs(User::factory()->admin()->create());
-        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '35.00'])->assertCreated();
-        $this->getJson('/api/items/'.$item->id)->assertOk()->assertJsonPath('item.price', '35.00');
-        Sanctum::actingAs($cashier);
-        $this->postJson('/api/pos/checkout', $this->checkout($item->id, '30.00'))
-            ->assertConflict()->assertJsonPath('currentPrices.0.itemId', $item->id)->assertJsonPath('currentPrices.0.price', '35.00');
-        $this->assertDatabaseCount('orders', 1);
-        $this->assertDatabaseCount('order_items', 1);
-        $this->assertDatabaseCount('inventory_movements', 1);
-        $this->assertSame('4.00', $stock->fresh()->quantity);
-        $this->assertSame('30.00', $firstOrderItem->fresh()->unit_price);
-        $this->getJson('/api/pos/items')->assertOk()->assertJsonPath('data.0.price', '35.00');
-
-        $this->postJson('/api/pos/checkout', $this->checkout($item->id, '35.00'))
-            ->assertCreated()->assertJsonPath('order.items.0.unitPrice', '35.00');
-        $this->assertSame('3.00', $stock->fresh()->quantity);
-        $this->assertSame(2, InventoryMovement::query()->where('type', 'SALE')->count());
-    }
-
-    public function test_missing_or_conflicting_active_price_is_not_sellable(): void
-    {
-        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
-        $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
-        $missing = $this->item('MISSING', 'Missing');
-        StationItem::query()->create(['station_id' => $station->id, 'item_id' => $missing->id, 'quantity' => '2.00']);
-        Sanctum::actingAs($cashier);
         $this->getJson('/api/pos/items')->assertOk()->assertJsonCount(0, 'data');
-        $this->postJson('/api/pos/checkout', $this->checkout($missing->id, '20.00'))->assertUnprocessable();
-
-        $missing->prices()->create(['amount' => '20.00', 'is_active' => true]);
-        $missing->prices()->create(['amount' => '25.00', 'is_active' => true]);
-        $this->getJson('/api/pos/items')->assertOk()->assertJsonCount(0, 'data');
-        $this->postJson('/api/pos/checkout', $this->checkout($missing->id, '20.00'))->assertUnprocessable();
-        $this->assertDatabaseCount('orders', 0);
+        $this->postJson('/api/pos/checkout', $this->checkout($item->id, '210.00'))->assertUnprocessable();
     }
 
-    private function item(string $code = 'ITEM-1', string $name = 'Item', string $legacyPrice = '20.00'): Item
+    public function test_other_station_price_change_does_not_stale_current_station_cart(): void
     {
-        return Item::query()->create(['item_code' => $code, 'name' => $name, 'units_backup' => 'PIECE', 'unit' => '1', 'price' => $legacyPrice]);
+        [$first, $second] = $this->stations();
+        $item = $this->item();
+        $this->price($first, $item, '150.00');
+        $this->price($second, $item, '210.00');
+        StationItem::query()->create(['station_id' => $first->id, 'item_id' => $item->id, 'quantity' => '5.00']);
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->postJson('/api/prices', ['station_id' => $second->id, 'item_id' => $item->id, 'amount' => '220.00'])->assertCreated();
+        Sanctum::actingAs(User::factory()->endUser()->create(['station_id' => $first->id]));
+
+        $this->postJson('/api/pos/checkout', $this->checkout($item->id, '150.00'))->assertCreated();
+    }
+
+    /** @return array{Station, Station} */
+    private function stations(): array
+    {
+        return [
+            Station::query()->create(['name' => 'Main', 'location' => 'Main']),
+            Station::query()->create(['name' => 'Second', 'location' => 'Second']),
+        ];
+    }
+
+    private function item(): Item
+    {
+        return Item::query()->create(['item_code' => 'TIL', 'name' => 'Tilapia', 'units_backup' => 'kg', 'unit' => 'kg']);
+    }
+
+    private function price(Station $station, Item $item, string $amount, bool $active = true): Price
+    {
+        return Price::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'amount' => $amount, 'is_active' => $active]);
     }
 
     private function checkout(int $itemId, string $expectedPrice): array
     {
-        return ['items' => [['itemId' => $itemId, 'quantity' => '1.00', 'expectedUnitPrice' => $expectedPrice]], 'paymentMethod' => 'cash', 'cashReceived' => '100.00'];
+        return ['items' => [['itemId' => $itemId, 'quantity' => '1.00', 'expectedUnitPrice' => $expectedPrice]], 'paymentMethod' => 'cash', 'cashReceived' => '500.00'];
     }
 }

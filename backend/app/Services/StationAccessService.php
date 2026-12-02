@@ -10,7 +10,7 @@ class StationAccessService
 {
     public function isStationScoped(User $user): bool
     {
-        return in_array($user->role, [UserRole::Manager, UserRole::EndUser], true);
+        return $user->role !== UserRole::Admin;
     }
 
     public function stationId(User $user, ?int $requested = null): ?int

@@ -3,7 +3,7 @@
 ## Read
 
 - [[Architecture]] and [[Rules]]: current inventory architecture and invariants
-- [[Database Schema]]: `station_items`, `inventory_movements`, deliveries, spoilages, and legacy/inert Monthly End tables
+- [[Database Schema]]: `station_items`, `inventory_movements`, deliveries, and spoilages
 - [[phases/10.27-monthly-end-removal/CONTEXT|Phase 10.27 context]]: current removal and stakeholder-deferral decision
 - [[phases/10.22B-monthly-inventory/Phase 10.22B Monthly Inventory Context|Phase 10.22B context]]: historical monthly count implementation
 - Current inventory controllers, models, migrations, and feature tests under `backend/`
@@ -18,7 +18,7 @@
 - `station_items.quantity` is authoritative Station stock. Product Management does not own stock quantity; Station Inventory monitors it.
 - Movement signs: SALE negative, DELIVERY positive, SPOILAGE negative, ADJUSTMENT signed.
 - Stock status: quantity at or below 0 is Out of Stock; positive quantity at or below the Item's reorder point is Low Stock; above the threshold is Normal.
-- Monthly End Inventory and Inventory Reconciliation are stakeholder-deferred and inactive. Their historical migration/tables remain inert, and no role has an active route, API, export, or Monthly End adjustment action.
+- Monthly End Inventory and Inventory Reconciliation are stakeholder-deferred and inactive. Their table-creation migration is removed, and no role has an active route, API, export, or Monthly End adjustment action.
 - Do not replace the removed workflow unless a new stakeholder phase explicitly defines the count and adjustment rules.
 - All active quantity inputs, storage, movement records, and report counts use at most two decimal places; a third fractional digit is rejected.
 - Batch inventory writes accept at most 100 rows. The Item reorder point is internal with default `10.00`; Product Management does not expose it, while each Station assignment owns only its quantity.

@@ -1,6 +1,10 @@
 # University HomeStay POS
 ## Architecture
 
+> Phase 10.29B (2026-12-02): Product identity remains global, while selling-price authority is `prices.station_id + prices.item_id`. Admin manages any explicit Station; Costing is server-scoped to `users.station_id`; all other roles are denied Price Management. POS and checkout resolve exactly one active Price for the authenticated POS Station and never fall back across Stations. `order_items.unit_price` remains the immutable historical sale snapshot.
+
+> Phase 10.29A (2026-12-02): `users.role` remains the sole authorization authority with active roles Admin, Manager, Cashier, Accounting, Production, and Costing. Admin is global; every other role derives operational scope from authenticated `users.station_id`, and `StationAccessService` rejects missing assignments with HTTP 409. Production replaces Delivery as the active user role while the historical Delivery domain and tables remain unchanged until Phase 10.29D. Accounting is now architecturally Station-scoped; deep query reconciliation is deferred to Phase 10.29K.
+
 > Phase 10.28G (2026-11-26): Delivery workflow notifications remain recipient-owned rows in `operational_notifications`. Submission notifies each active Manager at the frozen target Station; receipt notifies the original sender inside the receipt transaction. Delivery history is scoped before search/filter/pagination: sender-owned for Delivery, non-Draft target-Station records for Manager, and global for Admin. See [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]].
 
 > Phase 10.28F (2026-11-25): Delivery variance is `quantity_received - quantity_sent`, calculated in integer hundredths. Receipt posts only positive actual received quantity to the frozen target Station and one positive DELIVERY movement per positive line; zero creates no stock row or movement. The target Station and existing balances are locked, and finalization remains atomic and exactly once. See [[phases/10.28F-delivery-variance-inventory/CONTEXT|Phase 10.28F]].
@@ -23,7 +27,7 @@ Manager remains `users.role = manager` with exactly one assigned `users.station_
 
 ### Phase 10.27 — Monthly End Inventory removal (2026-11-24)
 
-Monthly End Inventory and its dependent reconciliation workflow are stakeholder-deferred and inactive. Their React routes/pages/services/types and Laravel routes/controllers/requests/resources/models/export path are removed. No operational role can count, finalize, reconcile, or export a Monthly End report. The committed historical migration and its tables remain legacy/inert for compatibility and possible requirements re-evaluation; active code does not read or write them.
+Monthly End Inventory and its dependent reconciliation workflow are stakeholder-deferred and inactive. Their React routes/pages/services/types, Laravel routes/controllers/requests/resources/models/export path, and table-creation migration are removed. No operational role can count, finalize, reconcile, export, or freshly migrate a Monthly End report. Historical phase documentation remains design evidence only.
 
 Operational inventory continues exclusively through Station Inventory and the existing SALE, VOID, DELIVERY, and SPOILAGE movements. Phase 10.27 adds no replacement count, adjustment, or reconciliation workflow. The Phase 10.22B, 10.22C, and Monthly End portion of 10.22D sections below are historical implementation records superseded by this decision.
 

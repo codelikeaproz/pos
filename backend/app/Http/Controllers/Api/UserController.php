@@ -66,9 +66,6 @@ class UserController extends Controller
             $data['role'] = UserRole::EndUser->value;
             $data['station_id'] = $managerStationId;
         }
-        if (in_array($data['role'], [UserRole::Accounting->value, UserRole::Delivery->value], true)) {
-            $data['station_id'] = null;
-        }
         $user = User::query()->create($data);
 
         return response()->json([
@@ -93,8 +90,6 @@ class UserController extends Controller
         if ($request->user()->role === UserRole::Manager) {
             $validatedData['role'] = UserRole::EndUser->value;
             $validatedData['station_id'] = $request->user()->station_id;
-        } elseif (in_array($validatedData['role'], [UserRole::Accounting->value, UserRole::Delivery->value], true)) {
-            $validatedData['station_id'] = null;
         }
 
         if (blank($validatedData['password'] ?? null)) {

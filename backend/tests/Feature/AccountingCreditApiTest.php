@@ -20,7 +20,8 @@ class AccountingCreditApiTest extends TestCase
 
     public function test_accounting_role_has_financial_access_but_not_admin_or_pos_access(): void
     {
-        $accounting = User::factory()->accounting()->create(['email' => 'accounting-test@example.com']);
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        $accounting = User::factory()->accounting()->create(['email' => 'accounting-test@example.com', 'station_id' => $station->id]);
         $this->postJson('/api/login', ['email' => $accounting->email, 'password' => 'password'])->assertOk()->assertJsonPath('user.role', 'accounting');
         Sanctum::actingAs($accounting);
 
@@ -36,7 +37,8 @@ class AccountingCreditApiTest extends TestCase
 
     public function test_customer_normalization_credit_limit_and_lifecycle(): void
     {
-        Sanctum::actingAs(User::factory()->accounting()->create());
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $station->id]));
         $response = $this->postJson('/api/customers', [
             'employee_number' => '00123', 'first_name' => 'Juan', 'middle_name' => 'Santos', 'last_name' => 'Dela Cruz',
             'sex' => 'male', 'birth_date' => '1990-01-02', 'address' => 'Musuan',
@@ -53,7 +55,7 @@ class AccountingCreditApiTest extends TestCase
     public function test_partial_payments_derive_status_and_block_overpayment(): void
     {
         [$order] = $this->creditOrder('1000.00');
-        Sanctum::actingAs(User::factory()->accounting()->create());
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $order->station_id]));
 
         $this->postJson("/api/credit-orders/{$order->id}/payments", ['amount' => '400.00', 'paid_at' => '2026-10-26 09:00:00'])
             ->assertCreated()->assertJsonPath('order.totalPaid', '400.00')->assertJsonPath('order.outstandingBalance', '600.00')->assertJsonPath('order.status', 'PARTIALLY_PAID');
@@ -99,7 +101,7 @@ class AccountingCreditApiTest extends TestCase
         $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
         $customer = Customer::query()->create(['name' => 'Credit Customer', 'address' => 'CMU', 'credit_limit' => '1000.00']);
         $item = Item::query()->create(['item_code' => 'ITM-001', 'name' => 'Item', 'units_backup' => 'PACK', 'unit' => '1', 'price' => '300.00']);
-        Price::query()->create(['item_id' => $item->id, 'amount' => '300.00', 'is_active' => true]);
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'amount' => '300.00', 'is_active' => true]);
         StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '5.00']);
 
         return [$cashier, $customer, $item];

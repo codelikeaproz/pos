@@ -2,6 +2,13 @@
 
 Read this before implementing a future-facing feature. A current user request must explicitly activate deferred work.
 
+## After Phase 10.29A
+
+- Later Production phases: daily Production entry, Draft/submission, Costing confirmation, Product approval, and Delivery-domain refactor (10.29D).
+- Later Costing phases: Daily Reading and Cashier Report under authenticated Station scope. Station-specific approved selling-price authority is complete in Phase 10.29B.
+- Phase 10.29K: deep Accounting Station-scope reconciliation across financial controllers and queries.
+- Delivery tables and terminology remain historical/domain structures until the approved Production refactor; do not rename them mechanically.
+
 Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD]], and [[HandOff]].
 
 - Phase 10.28B owns the focused Manager User Management review; Phase 10.28C owns complete Manager module/sidebar and Station-display reconciliation. Phase 10.28A intentionally established only the fixed role and server-authoritative Station boundary.

@@ -61,9 +61,14 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => ['role' => UserRole::Manager]);
     }
 
-    public function delivery(): static
+    public function production(): static
     {
-        return $this->state(fn (array $attributes) => ['role' => UserRole::Delivery]);
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Production]);
+    }
+
+    public function costing(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Costing]);
     }
 
     /**

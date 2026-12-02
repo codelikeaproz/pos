@@ -24,8 +24,9 @@ class ManagerUserManagementApiTest extends TestCase
         $foreign = User::factory()->endUser()->create(['name' => 'Hidden Cashier', 'email' => 'hidden@example.com', 'station_id' => $otherStation->id]);
         User::factory()->admin()->create(['name' => 'Hidden Admin']);
         User::factory()->manager()->create(['station_id' => $station->id]);
-        User::factory()->accounting()->create();
-        User::factory()->delivery()->create();
+        User::factory()->accounting()->create(['station_id' => $station->id]);
+        User::factory()->production()->create(['station_id' => $station->id]);
+        User::factory()->costing()->create(['station_id' => $station->id]);
         Sanctum::actingAs($manager);
 
         $this->getJson('/api/users?per_page=10')->assertOk()->assertJsonCount(10, 'data')
@@ -74,8 +75,9 @@ class ManagerUserManagementApiTest extends TestCase
             User::factory()->endUser()->create(['station_id' => $otherStation->id]),
             User::factory()->admin()->create(),
             User::factory()->manager()->create(['station_id' => $station->id]),
-            User::factory()->accounting()->create(),
-            User::factory()->delivery()->create(),
+            User::factory()->accounting()->create(['station_id' => $station->id]),
+            User::factory()->production()->create(['station_id' => $station->id]),
+            User::factory()->costing()->create(['station_id' => $station->id]),
         ];
         Sanctum::actingAs($manager);
 
@@ -125,9 +127,9 @@ class ManagerUserManagementApiTest extends TestCase
         $this->patchJson("/api/users/{$cashier->id}/status", ['is_active' => false])->assertConflict();
     }
 
-    public function test_cashier_accounting_and_delivery_cannot_access_user_management(): void
+    public function test_non_management_roles_cannot_access_user_management(): void
     {
-        foreach ([User::factory()->endUser()->create(), User::factory()->accounting()->create(), User::factory()->delivery()->create()] as $user) {
+        foreach ([User::factory()->endUser()->create(), User::factory()->accounting()->create(), User::factory()->production()->create(), User::factory()->costing()->create()] as $user) {
             Sanctum::actingAs($user);
             $this->getJson('/api/users')->assertForbidden();
             $this->postJson('/api/users', [])->assertForbidden();
@@ -141,7 +143,8 @@ class ManagerUserManagementApiTest extends TestCase
             'admin' => ['admin'],
             'manager' => ['manager'],
             'accounting' => ['accounting'],
-            'delivery' => ['delivery'],
+            'production' => ['production'],
+            'costing' => ['costing'],
         ];
     }
 

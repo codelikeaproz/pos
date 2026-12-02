@@ -3,6 +3,10 @@
 
 # University HomeStay POS
 
+> Phase 10.29B business revision (2026-12-02): one global Product may have different approved selling prices at different Stations. Price history and activation are independent per Station/Product. Admin has global Station control; Costing has own-Station control; POS consumes only its Station's active Price. Cost, margin, markup, Product approval, Production confirmation, and Daily Reading remain outside this phase.
+
+> Phase 10.29A business revision (2026-12-02): the former Delivery user concept is now Production, and Costing is added as a separate Station-scoped role. Admin is the only global role. Manager, Cashier, Accounting, Production, and Costing operate under their assigned Station. Costing calculations remain outside the POS; only approved selling prices will be stored in later work.
+
 > Phase 10.28G status (2026-11-26): An active target-Station Manager receives a submitted Delivery notification and the original sender receives the committed receipt result. Each user sees only their own notifications. Delivery sees own history, Manager sees submitted/finalized records for the assigned Station, and Admin sees global history. Finalized detail preserves sender, receiver, timestamps, notes, Item snapshots, sent/received quantities, and signed variance.
 
 > Phase 10.28F status (2026-11-25): Pending receipt shows live SHORT/MATCH/OVER variance and required discrepancy notes. Finalized details remain read-only. Inventory increases by actual received quantity at the frozen destination; zero received records the discrepancy without creating stock or a zero movement.
@@ -18,7 +22,7 @@
 
 > Phase 10.26A current-state clarification (2026-11-24): The product has no active Privilege or Privilege Assignment feature. Authorization, navigation, profile presentation, and API access use fixed `users.role` values only. Legacy Privilege tables remain inert and must not be interpreted as configurable RBAC.
 
-> Phase 10.27 status (2026-11-24): Monthly End Inventory and its dependent Inventory Reconciliation are inactive. Navigation, pages, APIs, exports, and active tests have been removed without adding a replacement workflow. Historical database tables remain inert. Current inventory operations remain Station Inventory, Delivery receiving, Spoilage, SALE deduction, and VOID restoration. Earlier 10.22B/10.22C and Monthly End export descriptions below are historical only.
+> Phase 10.27 status (updated 2026-11-26): Monthly End Inventory and its dependent Inventory Reconciliation are inactive. Navigation, pages, APIs, exports, active tests, and their table-creation migration have been removed without adding a replacement workflow. Current inventory operations remain Station Inventory, Delivery receiving, Spoilage, SALE deduction, and VOID restoration. Earlier 10.22B/10.22C and Monthly End export descriptions below are historical only.
 
 > Phase 10.26 status (2026-11-24, updated by Phase 10.27): Managers supervise one assigned Station across POS, Station Inventory, operational history/active reports, Customers, receiving, and Cashier accounts without global Admin configuration. Delivery staff use a focused Draft/submit/history workflow. Stock changes only after receipt confirmation using actual received quantity, with SHORT/MATCH/OVER results and recipient-scoped notifications. Monthly End is no longer active.
 

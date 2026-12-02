@@ -16,6 +16,8 @@ class PosItemApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $priceStationId;
+
     public function test_pos_items_require_authentication(): void
     {
         $this->getJson('/api/pos/items')->assertUnauthorized();
@@ -200,10 +202,13 @@ class PosItemApiTest extends TestCase
     /** @return array{Station, Station} */
     private function stations(): array
     {
-        return [
+        $stations = [
             Station::query()->create(['name' => 'Main Station', 'location' => 'Main']),
             Station::query()->create(['name' => 'Other Station', 'location' => 'Other']),
         ];
+        $this->priceStationId = $stations[0]->id;
+
+        return $stations;
     }
 
     private function item(
@@ -221,7 +226,7 @@ class PosItemApiTest extends TestCase
             'reorder_point' => $reorderPoint,
             'price' => $price,
         ]);
-        Price::query()->create(['item_id' => $item->id, 'amount' => $price, 'is_active' => true]);
+        Price::query()->create(['station_id' => $this->priceStationId, 'item_id' => $item->id, 'amount' => $price, 'is_active' => true]);
 
         return $item;
     }

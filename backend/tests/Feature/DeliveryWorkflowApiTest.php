@@ -209,7 +209,7 @@ class DeliveryWorkflowApiTest extends TestCase
         return [
             $station,
             Item::query()->create(['item_code' => 'RCE', 'name' => 'Rice', 'units_backup' => 'cup', 'unit' => 'cup', 'price' => '15.00']),
-            User::factory()->delivery()->create(),
+            User::factory()->production()->create(['station_id' => $station->id]),
             User::factory()->manager()->create(['station_id' => $station->id]),
         ];
     }

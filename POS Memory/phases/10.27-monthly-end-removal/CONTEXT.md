@@ -15,7 +15,7 @@ Monthly End Inventory was implemented internally but was not introduced to or ap
 
 ## Database decision and preserved history
 
-The committed `monthly_end_reports` and `monthly_end_report_items` migration/tables remain legacy and inert. No drop migration is added. Active code does not read or write them. Existing historical rows, reconciliation metadata, and associated ADJUSTMENT movements must not be deleted, reversed, or used to recalculate current stock.
+The `monthly_end_reports` and `monthly_end_report_items` table-creation migration was removed from the clean development schema on 2026-11-26. No forward drop migration was added and no automatic destructive rebuild was run. Existing local tables remain until an explicitly requested clean migration. Historical documentation remains design evidence only.
 
 ## Current inventory authority
 
@@ -34,7 +34,7 @@ Canonical architecture, rules, requirements, PRD, schema, HandOff, inventory/rep
 - No active Monthly End route, page, API, model, exporter, or test remains.
 - Laravel: 181 tests / 1,529 assertions passed, including SALE, Delivery, Spoilage, VOID, Station Inventory, authorization, Sales Report/export, Cashier Report, O.R, MISC, and remittance coverage.
 - Pint, TypeScript checking, Electron production build, runtime-reference search, and `git diff --check` passed.
-- Migration status confirms the historical Monthly End migration remains applied; no new migration or seeder change was introduced.
+- Fresh databases no longer create Monthly End tables. Existing databases may still report the formerly applied migration until they are explicitly rebuilt.
 - Graphify refreshed to 2,384 nodes, 5,902 edges, and 160 communities.
 
 ## Manual verification
@@ -44,5 +44,5 @@ Pending: Electron role/sidebar walkthrough, direct old Monthly End URL check, an
 ## Remaining risks
 
 - Manual desktop navigation has not been exercised in this phase.
-- The development database had already been rebuilt under the immediately preceding explicit table-removal instruction, so any prior local Monthly End development rows were already erased and cannot be restored from the repository. The latest clean rebuild recreates the inert tables but not those rows.
+- A future explicitly requested clean rebuild will omit the removed Monthly End tables entirely.
 - A future stakeholder-approved physical-count workflow must revalidate frequency, actors, approval, adjustment, reversal, reason, terminology, and reporting requirements instead of blindly restoring the historical implementation.

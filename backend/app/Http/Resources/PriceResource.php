@@ -11,6 +11,10 @@ class PriceResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'station' => [
+                'id' => $this->station->id,
+                'name' => $this->station->name,
+            ],
             'item' => [
                 'id' => $this->item->id,
                 'itemCode' => $this->item->item_code,

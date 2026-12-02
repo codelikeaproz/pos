@@ -35,7 +35,7 @@ const receivedPreview = (sent: string, received: string) => {
 export function ItemDeliveriesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { currentUser } = useAuth()
-  const canSend = currentUser?.role === 'admin' || currentUser?.role === 'delivery'
+  const canSend = currentUser?.role === 'admin' || currentUser?.role === 'production'
   const canReceive = currentUser?.role === 'admin' || currentUser?.role === 'manager'
   const [list, setList] = useState(EMPTY)
   const [options, setOptions] = useState(NO_OPTIONS)
@@ -130,7 +130,7 @@ export function ItemDeliveriesPage() {
     { key: 'note', header: 'Receiver Note', render: (row) => { const current = receipt.find((item) => item.id === row.id); const preview = receivedPreview(row.quantitySent, current?.quantityReceived ?? ''); const required = preview?.result === 'SHORT' || preview?.result === 'OVER'; return <Input aria-label={`Receiver note for ${row.itemName}${required ? ' (required)' : ''}`} value={current?.receiverNote ?? ''} placeholder={required ? 'Required for variance' : 'Optional'} onChange={(event) => setReceipt((items) => items.map((item) => item.id === row.id ? { ...item, receiverNote: event.target.value } : item))} /> } }
   ]
 
-  return <section className="page item-deliveries-page"><header className="page__header"><div><h1 className="page__title">Item Delivery</h1><p className="page__description">{currentUser?.role === 'manager' ? `Station: ${currentUser.station?.name ?? 'Not assigned'}` : currentUser?.role === 'delivery' ? 'Prepare Drafts and submit Deliveries to target Stations.' : 'Create Drafts, submit for receipt, and post actual received quantities.'}</p></div>{canSend ? <Button onClick={() => { setCreating(true); setEditingId(null); setStationId(''); setCart([]); setSenderNote(''); setItemSearchInput(''); setError(null) }} icon={<AppIcons.add size={iconSize} />}>New Delivery</Button> : null}</header>
+  return <section className="page item-deliveries-page"><header className="page__header"><div><h1 className="page__title">Item Delivery</h1><p className="page__description">{currentUser?.role === 'manager' ? `Station: ${currentUser.station?.name ?? 'Not assigned'}` : currentUser?.role === 'production' ? 'Prepare Drafts and submit Deliveries to target Stations.' : 'Create Drafts, submit for receipt, and post actual received quantities.'}</p></div>{canSend ? <Button onClick={() => { setCreating(true); setEditingId(null); setStationId(''); setCart([]); setSenderNote(''); setItemSearchInput(''); setError(null) }} icon={<AppIcons.add size={iconSize} />}>New Delivery</Button> : null}</header>
     <SearchField value={searchInput} onChange={setSearchInput} onClear={() => setSearchInput('')} placeholder="Search Delivery number, Station, or sender..." label="Search Deliveries" />
     {error ? <Alert tone="error">{error}</Alert> : null}
     {loading ? <LoadingState label="Loading Deliveries…" /> : <><Table columns={columns} rows={list.deliveries} rowKey={(row) => String(row.id)} emptyMessage="No Deliveries found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Delivery" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}

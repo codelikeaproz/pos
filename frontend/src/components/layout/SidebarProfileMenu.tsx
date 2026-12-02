@@ -104,7 +104,7 @@ export function SidebarProfileMenu({ user, logout, updateProfile }: SidebarProfi
         <div className="app-sidebar__profile-summary"><img className="app-sidebar__avatar" src={avatar} alt="" /><span><strong>{user.name}</strong><small>{user.email}</small></span></div>
         <dl className="app-sidebar__profile-meta">
           <div><dt>System Role</dt><dd>{roleLabel(user.role)}</dd></div>
-          {user.role === 'admin' ? <div><dt>Access Scope</dt><dd>Global Access</dd></div> : user.role === 'delivery' ? null : <div><dt>Station</dt><dd>{user.station?.name ?? '—'}</dd></div>}
+          {user.role === 'admin' ? <div><dt>Access Scope</dt><dd>Global Access</dd></div> : <div><dt>Station</dt><dd>{user.station?.name ?? '—'}</dd></div>}
         </dl>
         <div className="app-sidebar__profile-actions">
           <button type="button" role="menuitem" onClick={() => { setOpen(false); setEditingProfile(false); setProfileOpen(true) }}><AppIcons.profile size={iconSize} strokeWidth={iconStroke} />My Profile</button>
@@ -127,7 +127,7 @@ export function SidebarProfileMenu({ user, logout, updateProfile }: SidebarProfi
           <div><strong>{user.name}</strong><span>{user.email}</span></div>
           <Button className="app-sidebar__profile-edit" variant="outline" aria-label="Edit profile" title="Edit profile" onClick={startEditing} icon={<AppIcons.edit size={iconSize} strokeWidth={iconStroke} />} />
         </div>
-        <dl><div><dt>Sex</dt><dd>{user.sex === 'female' ? 'Female' : 'Male'}</dd></div><div><dt>System Role</dt><dd>{roleLabel(user.role)}</dd></div>{user.role === 'admin' ? <div className="app-sidebar__profile-scope"><dt>Access Scope</dt><dd>Global Access</dd></div> : user.role === 'delivery' ? null : <div className="app-sidebar__profile-scope"><dt>Station</dt><dd>{user.station?.name ?? '—'}</dd></div>}</dl>
+        <dl><div><dt>Sex</dt><dd>{user.sex === 'female' ? 'Female' : 'Male'}</dd></div><div><dt>System Role</dt><dd>{roleLabel(user.role)}</dd></div>{user.role === 'admin' ? <div className="app-sidebar__profile-scope"><dt>Access Scope</dt><dd>Global Access</dd></div> : <div className="app-sidebar__profile-scope"><dt>Station</dt><dd>{user.station?.name ?? '—'}</dd></div>}</dl>
       </div>}
     </Modal>
   </>

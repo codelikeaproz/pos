@@ -77,7 +77,7 @@ class CashierReportApiTest extends TestCase
         $cashier->update(['station_id' => $otherStation->id]);
         $this->assertDatabaseHas('orders', ['id' => $misc->id, 'station_id' => $station->id, 'transaction_type' => 'MISC']);
 
-        Sanctum::actingAs(User::factory()->accounting()->create());
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $station->id]));
         $this->getJson('/api/misc-orders?search=REF-1')->assertOk()->assertJsonPath('data.0.station.id', $station->id);
         $this->getJson('/api/misc-orders/'.$misc->id)->assertOk()->assertJsonPath('order.station.id', $station->id);
     }

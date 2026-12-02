@@ -109,7 +109,7 @@ class SalesReportApiTest extends TestCase
         Date::setTestNow('2026-10-21 04:00:00 UTC');
         [$station, $cashier] = $this->context();
         $item = Item::query()->create(['item_code' => 'ITEM', 'name' => 'Current Name', 'units_backup' => 'pc', 'unit' => 'pc', 'price' => '50.00']);
-        Price::query()->create(['item_id' => $item->id, 'amount' => '50.00', 'is_active' => true]);
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'amount' => '50.00', 'is_active' => true]);
         $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '10.00']);
         $order = $this->order($station, $cashier, 'HISTORICAL', '2026-10-21 01:00:00', 'cash', '45.00', '0.00');
         $order->update(['tax_status_snapshot' => 'NON_VAT', 'vat_rate_snapshot' => '12.00', 'vat_exempt_sales' => null]);

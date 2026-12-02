@@ -1,8 +1,15 @@
 # Authentication and User Integrity Context
 
+## Current role authority (Phase 10.29A)
+
+- Authority is `users.role`; no Privilege or generic RBAC path is active.
+- Active roles: Admin, Manager, Cashier, Accounting, Production, and Costing.
+- Admin is global. Every other active role requires `users.station_id` and receives no global fallback when it is missing.
+- Delivery is retired as an active User role. The development database and seed data use Production directly; no legacy role-transition migration remains.
+
 ## Stable invariants
 
-- Laravel Sanctum protects authenticated API routes; `users.role` (`admin`, `manager`, `cashier`, `accounting`, `delivery`) remains the hard authorization boundary.
+- Laravel Sanctum protects authenticated API routes; `users.role` (`admin`, `manager`, `cashier`, `accounting`, `production`, `costing`) remains the hard authorization boundary.
 - Accounting has explicit shared access only to Customer, Credit/payment, O.R, remittance, and Sales Report APIs; it does not inherit Admin, inventory, Product, User, Station, Tax, or POS access.
 - Desktop personal access tokens expire after 720 minutes.
 - Changing a password through My Profile or Admin User Management revokes every token for the affected User. Non-password profile edits retain existing sessions.
@@ -10,7 +17,7 @@
 - Final-Admin demotion and deletion lock the current Admin rows in one transaction before the write.
 - A User referenced by Orders, remittance, deliveries, spoilage, inventory movements, or Tax Settings is retained and deletion returns HTTP 409.
 - Privilege and Privilege Assignment are retired. Legacy tables are inert and active authorization reads only `users.role` plus applicable Station scope.
-- Frontend authentication validates API users against the shared runtime role list (`admin`, `manager`, `cashier`, `accounting`, `delivery`) so every backend-supported role can complete login without duplicating a narrower role check.
-- Delivery uses the same Sanctum lifecycle and does not require a Station assignment. Its authorization is sender ownership on Item Delivery records; it has no separate login, token, account table, or permission layer.
+- Frontend authentication validates API users against the shared active role list so every backend-supported role can complete login without duplicating a narrower role check.
+- Production uses the same Sanctum lifecycle, requires a Station, and currently uses sender ownership on Item Delivery records during the transitional Production workflow.
 - Manager must have one valid Station. Station-owned API scope is derived from the authenticated Manager's `station_id`; client parameters and direct resource IDs cannot broaden it. A Manager missing a Station is denied scoped runtime operations rather than assigned an arbitrary Station.
 - In User Management, Manager scope is additionally limited to Cashier targets. Create/update server-forces Cashier and the Manager Station; direct show/edit/status operations require an own-Station Cashier. Deactivation revokes tokens and preserves the User and historical references.

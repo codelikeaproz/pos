@@ -7,10 +7,8 @@ use App\Http\Requests\StoreItemRequest;
 use App\Http\Requests\UpdateItemRequest;
 use App\Http\Resources\ItemResource;
 use App\Models\Item;
-use App\Models\Price;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ItemController extends Controller
 {
@@ -18,7 +16,7 @@ class ItemController extends Controller
     {
         $searchTerm = $request->string('search')->trim()->toString();
 
-        $items = Item::query()->with('activePrice')
+        $items = Item::query()
             ->when($searchTerm !== '', function ($query) use ($searchTerm) {
                 $query->where(function ($searchQuery) use ($searchTerm) {
                     $searchQuery
@@ -49,22 +47,17 @@ class ItemController extends Controller
 
     public function store(StoreItemRequest $request): JsonResponse
     {
-        $item = DB::transaction(function () use ($request) {
-            $item = Item::query()->create($request->validated());
-            Price::query()->create(['item_id' => $item->id, 'amount' => $item->price, 'is_active' => true]);
-
-            return $item;
-        });
+        $item = Item::query()->create($request->validated());
 
         return response()->json([
             'message' => 'Item added successfully.',
-            'item' => (new ItemResource($item->load('activePrice')))->resolve(),
+            'item' => (new ItemResource($item))->resolve(),
         ], 201);
     }
 
     public function show(Item $item): JsonResponse
     {
-        return response()->json(['item' => (new ItemResource($item->load('activePrice')))->resolve()]);
+        return response()->json(['item' => (new ItemResource($item))->resolve()]);
     }
 
     public function update(UpdateItemRequest $request, Item $item): JsonResponse
@@ -73,7 +66,7 @@ class ItemController extends Controller
 
         return response()->json([
             'message' => 'Item updated successfully.',
-            'item' => (new ItemResource($item->fresh()->load('activePrice')))->resolve(),
+            'item' => (new ItemResource($item->fresh()))->resolve(),
         ]);
     }
 

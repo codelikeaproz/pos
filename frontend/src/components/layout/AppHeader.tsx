@@ -21,7 +21,7 @@ export function AppHeader() {
   const navigate = useNavigate()
   const [notifications, setNotifications] = useState(EMPTY_NOTIFICATIONS)
   const [notificationOpen, setNotificationOpen] = useState(false)
-  const hasNotifications = currentUser?.role === 'manager' || currentUser?.role === 'delivery'
+  const hasNotifications = currentUser?.role === 'manager' || currentUser?.role === 'production'
   const refreshNotifications = useCallback(async (signal?: AbortSignal) => {
     if (!hasNotifications) return
     setNotifications(await loadNotifications(1, signal))

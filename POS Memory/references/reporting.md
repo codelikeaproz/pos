@@ -16,7 +16,7 @@
 - The Sales Report separates `Product Sales` and `MISC`, while `Total Sales` is their combined final amount after voids. Transaction rows use Type, Void, and Amount; redundant Gross and Net labels are not shown.
 - Do not display a Cash Sales summary KPI/export row. Retain Credit / Utang, and use the Payment Method filter or transaction MOP for Cash-only review.
 - Customer-facing and administrative views avoid Gross/Net terminology: normal transactions show `Total` or `Amount`, while a transaction with void activity shows `Original Total`, `Voided`, and `Final Total`.
-- Monthly End Inventory, reconciliation, and their Excel export are removed from active runtime and stakeholder-deferred. Their legacy tables are not active reporting sources.
+- Monthly End Inventory, reconciliation, their Excel export, and their table-creation migration are removed and stakeholder-deferred.
 - Sales Report remains independent, read-only, and active. Its Excel export reuses the screen filters and includes all matches.
 - Sales export iterates matching Orders in bounded chunks instead of materializing the full history in PHP memory.
 - Credit payments are collections against existing sales and never increase Sales Report revenue; Accounting collection KPIs read `credit_payments` separately.

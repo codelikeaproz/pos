@@ -19,9 +19,10 @@ class PosItemController extends Controller
             return response()->json(['message' => 'This account is not assigned to a station.'], 409);
         }
         $search = $request->string('search')->trim()->toString();
-        $items = StationItem::query()->with('item.activePrice')->where('station_id', $user->station_id)
+        $activePrices = fn ($prices) => $prices->where('station_id', $user->station_id)->where('is_active', true);
+        $items = StationItem::query()->with(['item.prices' => $activePrices])->where('station_id', $user->station_id)
             ->whereHas('item', fn ($query) => $query->where('is_active', true)->whereNotNull('pos_shortcut')
-                ->whereHas('prices', fn ($prices) => $prices->where('is_active', true), '=', 1)
+                ->whereHas('prices', $activePrices, '=', 1)
                 ->when($search !== '', fn ($match) => $match->where(fn ($values) => $values
                     ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")->orWhere('pos_shortcut', $search))))
             ->join('items', 'items.id', '=', 'station_items.item_id')->select('station_items.*')
@@ -72,11 +73,12 @@ class PosItemController extends Controller
         }
 
         $searchTerm = $request->string('search')->trim()->toString();
+        $activePrices = fn ($prices) => $prices->where('station_id', $user->station_id)->where('is_active', true);
         $stationItems = StationItem::query()
-            ->with('item.activePrice')
+            ->with(['item.prices' => $activePrices])
             ->where('station_id', $user->station_id)
             ->whereHas('item', fn ($query) => $query->where('is_active', true)
-                ->whereHas('prices', fn ($prices) => $prices->where('is_active', true), '=', 1))
+                ->whereHas('prices', $activePrices, '=', 1))
             ->when($searchTerm !== '', fn ($query) => $query->whereHas('item', fn ($itemQuery) => $itemQuery
                 ->where('name', 'like', "%{$searchTerm}%")
                 ->orWhere('item_code', 'like', "%{$searchTerm}%")

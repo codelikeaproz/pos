@@ -3,7 +3,7 @@ import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import type { Item, ItemInput } from '../../types/item'
 
-export type ItemFieldErrors = Partial<Record<'item_code' | 'pos_shortcut' | 'name' | 'units_backup' | 'unit' | 'price', string>>
+export type ItemFieldErrors = Partial<Record<'item_code' | 'pos_shortcut' | 'name' | 'units_backup' | 'unit', string>>
 
 type Props = {
   formId: string
@@ -19,12 +19,11 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
   const [name, setName] = useState(item?.name ?? '')
   const [posShortcut, setPosShortcut] = useState(item?.pos_shortcut ? String(item.pos_shortcut) : '')
   const [unitsBackup, setUnitsBackup] = useState(item?.units_backup ?? 'pcs')
-  const [price, setPrice] = useState(item?.price ?? '')
   const [isActive, setIsActive] = useState(item?.is_active ?? true)
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    onSubmit({ item_code: itemCode.trim(), pos_shortcut: posShortcut.trim() ? Number(posShortcut) : null, name: name.trim(), units_backup: unitsBackup.trim(), unit: item?.unit ?? unitsBackup.trim(), ...(item ? {} : { price: price.trim() }), is_active: isActive })
+    onSubmit({ item_code: itemCode.trim(), pos_shortcut: posShortcut.trim() ? Number(posShortcut) : null, name: name.trim(), units_backup: unitsBackup.trim(), unit: item?.unit ?? unitsBackup.trim(), is_active: isActive })
   }
 
   return (
@@ -53,11 +52,6 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
           {unitSuggestions.map((option) => <option key={option.toLowerCase()} value={option} />)}
         </datalist>
         {errors.units_backup ? <span id={`${formId}-units-backup-error`} className="page__field-error">{errors.units_backup}</span> : null}
-      </div>
-      <div className="item-form__field">
-        <Label htmlFor={`${formId}-price`} required={!item}>{item ? 'Current Price' : 'Initial Price'}</Label>
-        {item ? <p id={`${formId}-price`}>{item.price === null ? 'No active price' : `₱${item.price}`} · Change prices in Price Management.</p> : <div className="item-form__price"><span aria-hidden="true">₱</span><Input id={`${formId}-price`} type="number" inputMode="decimal" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} required disabled={disabled} error={Boolean(errors.price)} aria-describedby={errors.price ? `${formId}-price-error` : undefined} placeholder="0.00" /></div>}
-        {errors.price ? <span id={`${formId}-price-error`} className="page__field-error">{errors.price}</span> : null}
       </div>
     </form>
   )

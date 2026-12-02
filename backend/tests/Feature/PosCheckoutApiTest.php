@@ -21,6 +21,8 @@ class PosCheckoutApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $priceStationId;
+
     public function test_checkout_requires_authentication_and_station(): void
     {
         $this->postJson('/api/pos/checkout', [])->assertUnauthorized();
@@ -225,7 +227,7 @@ class PosCheckoutApiTest extends TestCase
         $this->postJson('/api/pos/checkout', $base)->assertUnprocessable()->assertJsonValidationErrors('items');
         $base['items'][0]['quantity'] = '1.00';
         $item->prices()->update(['is_active' => false]);
-        $item->prices()->create(['amount' => '30.00', 'is_active' => true]);
+        $item->prices()->create(['station_id' => $this->priceStationId, 'amount' => '30.00', 'is_active' => true]);
         $this->postJson('/api/pos/checkout', $base)->assertConflict()->assertJsonPath('currentPrices.0.price', '30.00');
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('inventory_movements', 0);
@@ -235,7 +237,7 @@ class PosCheckoutApiTest extends TestCase
     public function test_line_subtotals_use_half_up_rounding_before_totaling(): void
     {
         [$user, $station, $item] = $this->context();
-        $item->prices()->create(['amount' => '0.01', 'is_active' => true]);
+        $item->prices()->create(['station_id' => $this->priceStationId, 'amount' => '0.01', 'is_active' => true]);
         $item->prices()->where('amount', '25.00')->update(['is_active' => false]);
         $second = $this->item('ITM-002', 'Second Item', '0.01');
         StationItem::query()->create(['station_id' => $station->id, 'item_id' => $second->id, 'quantity' => '5.00']);
@@ -398,6 +400,7 @@ class PosCheckoutApiTest extends TestCase
     private function context(): array
     {
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        $this->priceStationId = $station->id;
         $user = User::factory()->endUser()->create(['station_id' => $station->id]);
         $item = $this->item();
         $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '5.00']);
@@ -408,7 +411,7 @@ class PosCheckoutApiTest extends TestCase
     private function item(string $code = 'ITM-001', string $name = 'Test Item', string $price = '25.00'): Item
     {
         $item = Item::query()->create(['item_code' => $code, 'name' => $name, 'units_backup' => 'PACK', 'unit' => '1', 'price' => $price]);
-        Price::query()->create(['item_id' => $item->id, 'amount' => $price, 'is_active' => true]);
+        Price::query()->create(['station_id' => $this->priceStationId, 'item_id' => $item->id, 'amount' => $price, 'is_active' => true]);
 
         return $item;
     }

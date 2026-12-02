@@ -14,8 +14,9 @@ class StorePriceRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'station_id' => ['nullable', 'integer', 'exists:stations,id'],
             'item_id' => ['required', 'integer', 'exists:items,id'],
-            'amount' => ['required', 'numeric', 'min:0', 'regex:/^\d{1,8}(\.\d{1,2})?$/'],
+            'amount' => ['required', 'numeric', 'gt:0', 'regex:/^\d{1,8}(\.\d{1,2})?$/'],
         ];
     }
 }

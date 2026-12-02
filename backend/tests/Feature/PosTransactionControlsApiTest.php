@@ -77,7 +77,7 @@ class PosTransactionControlsApiTest extends TestCase
     {
         [$cashier, $station, $first, $firstStock] = $this->context();
         $second = Item::query()->create(['item_code' => 'ITM-2', 'name' => 'Second Item', 'units_backup' => 'PCS', 'unit' => 'PCS', 'price' => '10.00']);
-        Price::query()->create(['item_id' => $second->id, 'amount' => '10.00', 'is_active' => true]);
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $second->id, 'amount' => '10.00', 'is_active' => true]);
         $secondStock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $second->id, 'quantity' => '20.00']);
         Sanctum::actingAs($cashier);
         $sale = $this->postJson('/api/pos/checkout', ['items' => [
@@ -127,7 +127,7 @@ class PosTransactionControlsApiTest extends TestCase
         $this->getJson('/api/pos/shortcuts?search=1')->assertOk()->assertJsonPath('items.0.pos_shortcut', 1);
 
         Sanctum::actingAs(User::factory()->admin()->create());
-        $base = ['item_code' => 'DUP', 'name' => 'Duplicate', 'units_backup' => 'PCS', 'unit' => 'PCS', 'price' => '10.00', 'pos_shortcut' => 1];
+        $base = ['item_code' => 'DUP', 'name' => 'Duplicate', 'units_backup' => 'PCS', 'unit' => 'PCS', 'pos_shortcut' => 1];
         $this->postJson('/api/items', $base)->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
         $this->postJson('/api/items', array_merge($base, ['item_code' => 'FREE', 'pos_shortcut' => null]))->assertCreated();
     }
@@ -155,7 +155,7 @@ class PosTransactionControlsApiTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 3);
         $this->assertDatabaseHas('orders', ['id' => $misc->json('order.id'), 'transaction_type' => 'MISC', 'misc_reference_number' => '05015']);
 
-        Sanctum::actingAs(User::factory()->accounting()->create());
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $stock->station_id]));
         $this->getJson('/api/accounting-dashboard')->assertOk()->assertJsonPath('summary.miscCollectionsToday', '50.00');
         $this->getJson('/api/or-transactions')->assertOk()->assertJsonFragment(['transactionType' => 'MISC', 'orNumber' => $misc->json('order.orNumber')]);
         $this->getJson('/api/misc-orders?search=05015')->assertOk()->assertJsonPath('data.0.miscReferenceNumber', '05015');
@@ -177,7 +177,7 @@ class PosTransactionControlsApiTest extends TestCase
             'miscDescription' => 'Audit liquidation',
         ])->assertCreated()->assertJsonPath('order.transactionType', 'MISC')->assertJsonPath('order.paymentMethod', 'credit');
 
-        Sanctum::actingAs(User::factory()->accounting()->create());
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $station->id]));
         $this->getJson('/api/credit-monitoring')->assertOk()->assertJsonPath('data.0.id', $misc->json('order.id'))
             ->assertJsonPath('data.0.transactionType', 'MISC')->assertJsonPath('data.0.outstandingBalance', '50.00');
         $this->getJson('/api/reports/sales?period=today&station_id='.$station->id)->assertOk()
@@ -198,7 +198,7 @@ class PosTransactionControlsApiTest extends TestCase
         $station = Station::query()->create(['name' => 'Main', 'location' => 'CMU']);
         $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
         $item = Item::query()->create(['item_code' => 'ITM-1', 'name' => 'Test Item', 'units_backup' => 'PCS', 'unit' => 'PCS', 'price' => $price]);
-        Price::query()->create(['item_id' => $item->id, 'amount' => $price, 'is_active' => true]);
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'amount' => $price, 'is_active' => true]);
         $stock = StationItem::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '20.00']);
 
         return [$cashier, $station, $item, $stock];

@@ -16,30 +16,45 @@ class DeliveryRoleAccessApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_delivery_authenticates_without_a_station_and_inactive_delivery_is_denied(): void
+    public function test_production_authenticates_with_station_and_inactive_production_is_denied(): void
     {
-        $delivery = User::factory()->delivery()->create([
-            'email' => 'delivery@example.com',
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        $production = User::factory()->production()->create([
+            'email' => 'production@example.com',
             'password' => Hash::make('password'),
-            'station_id' => null,
+            'station_id' => $station->id,
         ]);
 
-        $token = $this->postJson('/api/login', ['email' => $delivery->email, 'password' => 'password'])
-            ->assertOk()->assertJsonPath('user.role', UserRole::Delivery->value)
-            ->assertJsonPath('user.station', null)->json('token');
+        $token = $this->postJson('/api/login', ['email' => $production->email, 'password' => 'password'])
+            ->assertOk()->assertJsonPath('user.role', UserRole::Production->value)
+            ->assertJsonPath('user.station.id', $station->id)->json('token');
         $this->withToken($token)->getJson('/api/current-user')->assertOk()
-            ->assertJsonPath('user.role', UserRole::Delivery->value);
+            ->assertJsonPath('user.role', UserRole::Production->value)
+            ->assertJsonPath('user.station.id', $station->id);
 
-        $delivery->update(['is_active' => false]);
-        $this->postJson('/api/login', ['email' => $delivery->email, 'password' => 'password'])
+        $production->update(['is_active' => false]);
+        $this->postJson('/api/login', ['email' => $production->email, 'password' => 'password'])
             ->assertUnprocessable()->assertJsonPath('errors.email.0', 'Invalid credentials.');
     }
 
-    public function test_delivery_operational_lookups_do_not_grant_master_data_management(): void
+    public function test_production_without_station_is_denied_operational_access(): void
+    {
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => null]));
+        $item = Item::query()->create(['item_code' => 'RCE', 'name' => 'Rice', 'units_backup' => 'cup', 'unit' => 'cup', 'price' => '15.00']);
+
+        $this->getJson('/api/item-delivery-options')->assertConflict();
+        $this->getJson('/api/item-deliveries')->assertConflict();
+        $this->postJson('/api/item-deliveries', [
+            'stationId' => Station::query()->create(['name' => 'Target', 'location' => 'Campus'])->id,
+            'items' => [['itemId' => $item->id, 'quantity' => '1.00']],
+        ])->assertConflict();
+    }
+
+    public function test_production_operational_lookups_do_not_grant_master_data_management(): void
     {
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
         $item = Item::query()->create(['item_code' => 'RCE', 'name' => 'Rice', 'units_backup' => 'cup', 'unit' => 'cup', 'price' => '15.00']);
-        Sanctum::actingAs(User::factory()->delivery()->create(['station_id' => null]));
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $station->id]));
 
         $this->getJson('/api/item-delivery-options')->assertOk()
             ->assertJsonPath('stations.0.id', $station->id)
@@ -97,9 +112,10 @@ class DeliveryRoleAccessApiTest extends TestCase
         $this->assertNull($delivery->fresh()->received_at);
     }
 
-    public function test_delivery_is_denied_from_unrelated_modules(): void
+    public function test_production_is_denied_from_unrelated_modules(): void
     {
-        Sanctum::actingAs(User::factory()->delivery()->create());
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $station->id]));
 
         foreach ([
             '/api/dashboard', '/api/accounting-dashboard', '/api/reports/sales', '/api/reports/cashiers',
@@ -116,11 +132,13 @@ class DeliveryRoleAccessApiTest extends TestCase
     /** @return array{Station, Item, User, User} */
     private function context(): array
     {
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+
         return [
-            Station::query()->create(['name' => 'Main', 'location' => 'Main']),
+            $station,
             Item::query()->create(['item_code' => 'RCE', 'name' => 'Rice', 'units_backup' => 'cup', 'unit' => 'cup', 'price' => '15.00']),
-            User::factory()->delivery()->create(),
-            User::factory()->delivery()->create(),
+            User::factory()->production()->create(['station_id' => $station->id]),
+            User::factory()->production()->create(['station_id' => $station->id]),
         ];
     }
 

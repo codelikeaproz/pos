@@ -66,14 +66,14 @@ class User extends Authenticatable
         return $this->hasMany(Order::class, 'cashier_id');
     }
 
-    public function deliveriesMade(): HasMany
+    public function productionsRecorded(): HasMany
     {
-        return $this->hasMany(ItemDelivery::class, 'delivered_by_id');
+        return $this->hasMany(Production::class, 'delivered_by_id');
     }
 
-    public function deliveriesReceived(): HasMany
+    public function productionsConfirmed(): HasMany
     {
-        return $this->hasMany(ItemDelivery::class, 'received_by_id');
+        return $this->hasMany(Production::class, 'received_by_id');
     }
 
     public function spoilagesRecorded(): HasMany

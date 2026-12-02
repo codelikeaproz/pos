@@ -33,5 +33,5 @@ export function roleLabel(role: UserRole): string {
 }
 
 export function homePathForRole(role: UserRole): string {
-  return role === 'admin' || role === 'manager' ? '/dashboard' : role === 'accounting' ? '/accounting-dashboard' : role === 'production' ? '/item-deliveries' : role === 'costing' ? '/role-home' : '/cashier-home'
+  return role === 'admin' || role === 'manager' ? '/dashboard' : role === 'accounting' ? '/accounting-dashboard' : role === 'production' ? '/productions' : role === 'costing' ? '/role-home' : '/cashier-home'
 }

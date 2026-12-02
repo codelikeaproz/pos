@@ -1,0 +1,22 @@
+export type ProductionStatus = 'DRAFT' | 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CONFIRMED_WITH_VARIANCE'
+export type ProductionItem = { id: number; itemId: number; itemCode: string; itemName: string; unit: string; quantityReported: string; quantityConfirmed: string | null; variance: string | null; result: 'SHORT' | 'MATCH' | 'OVER' | null; confirmationNote: string | null }
+export type Production = {
+  id: number
+  productionNumber: string
+  status: ProductionStatus
+  station: { id: number; name: string }
+  recordedBy: { id: number; name: string }
+  confirmedBy: { id: number; name: string } | null
+  productionNote: string | null
+  confirmationNote: string | null
+  recordedAt: string
+  submittedAt: string | null
+  confirmedAt: string | null
+  itemCount: number
+  items?: ProductionItem[]
+}
+export type ProductionList = { productions: Production[]; currentPage: number; lastPage: number; total: number }
+export type ProductionOptions = {
+  stations: Array<{ id: number; name: string }>
+  items: Array<{ id: number; item_code: string; name: string; units_backup: string }>
+}

@@ -2,6 +2,8 @@
 ---
 # University HomeStay POS
 
+> Phase 10.29D status (2026-12-03): Production supersedes Item Delivery as the active domain. Production Users record own-Station Drafts and submit reported quantities for same-Station Costing or global Admin confirmation. Active states are Draft, Pending Confirmation, Confirmed, and Confirmed with Variance. Only confirmed quantity may increase Station inventory. Manager is no longer a confirmer. Legacy physical Delivery storage, identifiers, notifications, and `DELIVERY` movements remain preserved for compatibility; all new records use Production APIs/terms, `PRD-*` numbers, and `PRODUCTION` movements.
+
 > Phase 10.29B status (2026-12-02): approved selling prices are Station-specific. `Price.station_id + Price.item_id` is the active-price authority; Admin manages any explicit Station and Costing manages only its authenticated Station. POS/checkout reject Products without an active Price at the current Station, stale checks are Station-aware, and historical OrderItem price snapshots remain unchanged. Product Management no longer accepts a global initial price.
 
 > Phase 10.29A status (2026-12-02): the canonical active roles are Admin, Manager, Cashier, Accounting, Production, and Costing. Admin alone is global; all other roles require authenticated Station scope. Delivery is retired as a User role but its domain tables and historical data remain intact. Production and Costing workflow features, Station-specific pricing, Product approval, Daily Reading, and full Accounting query reconciliation remain later phases.

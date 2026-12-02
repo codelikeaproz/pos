@@ -18,6 +18,11 @@ return new class extends Migration
             $table->decimal('reorder_point', 12, 2)->default(10);
             $table->decimal('price', 10, 2)->nullable();
             $table->boolean('is_active')->default(true);
+            $table->string('approval_status', 16)->default('APPROVED');
+            $table->foreignId('created_by_id')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignId('requested_by_station_id')->nullable()->constrained('stations')->restrictOnDelete();
+            $table->foreignId('approved_by_id')->nullable()->constrained('users')->restrictOnDelete();
+            $table->timestamp('approved_at')->nullable();
             $table->timestamps();
         });
     }

@@ -14,7 +14,7 @@ import { CashierReportPage } from '../pages/CashierReportPage'
 import { EmployeesPage } from '../pages/EmployeesPage'
 import { ItemsPage } from '../pages/ItemsPage'
 import { MiscCollectionsPage } from '../pages/MiscCollectionsPage'
-import { ItemDeliveriesPage } from '../pages/ItemDeliveriesPage'
+import { ProductionsPage } from '../pages/ProductionsPage'
 import { OrdersPage } from '../pages/OrdersPage'
 import { OrTransactionsPage } from '../pages/OrTransactionsPage'
 import { PricesPage } from '../pages/PricesPage'
@@ -46,7 +46,6 @@ export const appRoutes: RouteObject[] = [
             children: [
               { path: 'dashboard', element: <DashboardPage /> },
               { path: 'employees', element: <EmployeesPage /> },
-              { path: 'items', element: <RoleRoute allowedRoles={['admin']} /> , children: [{ index: true, element: <ItemsPage /> }] },
               { path: 'stations', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <StationsPage /> }] },
               { path: 'station-inventory', element: <StationInventoryPage /> },
               { path: 'spoilages', element: <SpoilagesPage /> }
@@ -61,9 +60,10 @@ export const appRoutes: RouteObject[] = [
             { path: 'credit-monitoring', element: <CreditMonitoringPage /> },
             { path: 'customer-management', element: <CustomerManagementPage /> }
           ] },
+          { element: <RoleRoute allowedRoles={['admin', 'costing', 'production']} />, children: [{ path: 'items', element: <ItemsPage /> }] },
           { element: <RoleRoute allowedRoles={['admin', 'accounting']} />, children: [{ path: 'accounting-dashboard', element: <AccountingDashboardPage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'manager', 'production']} />, children: [{ path: 'item-deliveries', element: <ItemDeliveriesPage /> }] },
-          { element: <RoleRoute allowedRoles={['manager', 'production']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
+          { element: <RoleRoute allowedRoles={['admin', 'costing', 'production']} />, children: [{ path: 'productions', element: <ProductionsPage /> }] },
+          { element: <RoleRoute allowedRoles={['costing', 'production']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
           { element: <RoleRoute allowedRoles={['costing']} />, children: [{ path: 'role-home', element: <RoleHomePage /> }] },
           { element: <RoleRoute allowedRoles={['admin', 'costing']} />, children: [{ path: 'prices', element: <PricesPage /> }] },
           { element: <RoleRoute allowedRoles={['cashier']} />, children: [{ path: 'cashier-home', element: <CashierHomePage /> }] },

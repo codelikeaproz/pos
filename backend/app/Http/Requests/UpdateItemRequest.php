@@ -35,6 +35,11 @@ class UpdateItemRequest extends FormRequest
             'reorder_point' => ['prohibited'],
             'price' => ['prohibited'],
             'is_active' => ['sometimes', 'boolean'],
+            'approval_status' => ['prohibited'],
+            'created_by_id' => ['prohibited'],
+            'requested_by_station_id' => ['prohibited'],
+            'approved_by_id' => ['prohibited'],
+            'approved_at' => ['prohibited'],
         ];
     }
 }

@@ -3,6 +3,8 @@
 
 # University HomeStay POS
 
+> Phase 10.29D business revision (2026-12-03): the former Item Delivery interpretation is superseded. Production records what its assigned Station produced; Costing at that Station confirms the verified quantity. The canonical states are Draft, Pending Confirmation, Confirmed, and Confirmed with Variance. Reported quantity has no inventory effect; confirmed quantity is the future/active posting authority. Admin remains global, Manager is not a confirmer, and Product approval plus Station Price remain separate concerns.
+
 > Phase 10.29B business revision (2026-12-02): one global Product may have different approved selling prices at different Stations. Price history and activation are independent per Station/Product. Admin has global Station control; Costing has own-Station control; POS consumes only its Station's active Price. Cost, margin, markup, Product approval, Production confirmation, and Daily Reading remain outside this phase.
 
 > Phase 10.29A business revision (2026-12-02): the former Delivery user concept is now Production, and Costing is added as a separate Station-scoped role. Admin is the only global role. Manager, Cashier, Accounting, Production, and Costing operate under their assigned Station. Costing calculations remain outside the POS; only approved selling prices will be stored in later work.

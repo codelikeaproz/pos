@@ -29,7 +29,7 @@ class StationItem extends Model
     {
         $summary = InventoryMovement::query()
             ->select('station_item_id')
-            ->selectRaw("SUM(CASE WHEN type = 'DELIVERY' AND quantity_change > 0 THEN quantity_change ELSE 0 END) AS recorded_delivered_quantity")
+            ->selectRaw("SUM(CASE WHEN type IN ('DELIVERY', 'PRODUCTION') AND quantity_change > 0 THEN quantity_change ELSE 0 END) AS recorded_delivered_quantity")
             ->selectRaw("SUM(CASE WHEN type = 'SALE' THEN ABS(quantity_change) ELSE 0 END) AS recorded_sold_quantity")
             ->selectRaw("SUM(CASE WHEN type = 'SPOILAGE' THEN ABS(quantity_change) ELSE 0 END) AS recorded_spoilage_quantity")
             ->groupBy('station_item_id');

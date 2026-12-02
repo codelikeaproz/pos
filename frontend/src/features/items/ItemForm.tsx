@@ -12,9 +12,10 @@ type Props = {
   disabled?: boolean
   unitSuggestions: readonly string[]
   onSubmit: (input: ItemInput) => void
+  showStatus?: boolean
 }
 
-export function ItemForm({ formId, item, errors, disabled = false, unitSuggestions, onSubmit }: Props) {
+export function ItemForm({ formId, item, errors, disabled = false, unitSuggestions, onSubmit, showStatus = true }: Props) {
   const [itemCode, setItemCode] = useState(item?.item_code ?? '')
   const [name, setName] = useState(item?.name ?? '')
   const [posShortcut, setPosShortcut] = useState(item?.pos_shortcut ? String(item.pos_shortcut) : '')
@@ -23,12 +24,12 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    onSubmit({ item_code: itemCode.trim(), pos_shortcut: posShortcut.trim() ? Number(posShortcut) : null, name: name.trim(), units_backup: unitsBackup.trim(), unit: item?.unit ?? unitsBackup.trim(), is_active: isActive })
+    onSubmit({ item_code: itemCode.trim(), pos_shortcut: posShortcut.trim() ? Number(posShortcut) : null, name: name.trim(), units_backup: unitsBackup.trim(), unit: item?.unit ?? unitsBackup.trim(), ...(showStatus ? { is_active: isActive } : {}) })
   }
 
   return (
     <form id={formId} className="item-form" onSubmit={submit}>
-      {!item ? <div className="item-form__field"><Label htmlFor={`${formId}-status`}>Status</Label><select id={`${formId}-status`} className="ui-input" value={isActive ? 'active' : 'inactive'} onChange={(event) => setIsActive(event.target.value === 'active')} disabled={disabled}><option value="active">Active</option><option value="inactive">Inactive</option></select></div> : null}
+      {!item && showStatus ? <div className="item-form__field"><Label htmlFor={`${formId}-status`}>Status</Label><select id={`${formId}-status`} className="ui-input" value={isActive ? 'active' : 'inactive'} onChange={(event) => setIsActive(event.target.value === 'active')} disabled={disabled}><option value="active">Active</option><option value="inactive">Inactive</option></select></div> : null}
       <div className="item-form__field">
         <Label htmlFor={`${formId}-item-code`} required>Item Code</Label>
         <Input id={`${formId}-item-code`} value={itemCode} onChange={(event) => setItemCode(event.target.value)} required maxLength={100} disabled={disabled} error={Boolean(errors.item_code)} aria-describedby={errors.item_code ? `${formId}-item-code-error` : undefined} placeholder="ITM-001" />

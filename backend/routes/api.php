@@ -9,13 +9,13 @@ use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ItemController;
-use App\Http\Controllers\Api\ItemDeliveryController;
 use App\Http\Controllers\Api\OperationalNotificationController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\OrderVoidController;
 use App\Http\Controllers\Api\PosCheckoutController;
 use App\Http\Controllers\Api\PosItemController;
 use App\Http\Controllers\Api\PriceController;
+use App\Http\Controllers\Api\ProductionController;
 use App\Http\Controllers\Api\SaleRemittanceController;
 use App\Http\Controllers\Api\SalesReportController;
 use App\Http\Controllers\Api\SpoilageController;
@@ -78,8 +78,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('stations', StationController::class)
         ->middleware('admin');
 
-    Route::apiResource('items', ItemController::class)
-        ->middleware('admin');
+    Route::post('/items/{item}/approve', [ItemController::class, 'approve'])->middleware('role:admin,costing');
+    Route::apiResource('items', ItemController::class)->except('destroy')->middleware('role:admin,costing,production');
 
     Route::get('/customers', [CustomerController::class, 'index'])->middleware('role:admin,cashier,accounting,manager');
     Route::post('/customers', [CustomerController::class, 'store'])->middleware('role:admin,accounting,manager');
@@ -89,13 +89,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/credit-orders/{order}', [CreditMonitoringController::class, 'show'])->middleware('role:admin,accounting,manager');
     Route::post('/credit-orders/{order}/payments', [CreditPaymentController::class, 'store'])->middleware('role:admin,accounting');
 
-    Route::get('/item-delivery-options', [ItemDeliveryController::class, 'options'])->middleware('role:admin,production');
-    Route::get('/item-deliveries', [ItemDeliveryController::class, 'index'])->middleware('role:admin,manager,production');
-    Route::post('/item-deliveries', [ItemDeliveryController::class, 'store'])->middleware('role:admin,production');
-    Route::put('/item-deliveries/{itemDelivery}', [ItemDeliveryController::class, 'update'])->middleware('role:admin,production');
-    Route::get('/item-deliveries/{itemDelivery}', [ItemDeliveryController::class, 'show'])->middleware('role:admin,manager,production');
-    Route::post('/item-deliveries/{itemDelivery}/submit', [ItemDeliveryController::class, 'submit'])->middleware('role:admin,production');
-    Route::post('/item-deliveries/{itemDelivery}/receive', [ItemDeliveryController::class, 'receive'])->middleware('role:admin,manager');
+    Route::get('/production-options', [ProductionController::class, 'options'])->middleware('role:admin,production');
+    Route::get('/productions', [ProductionController::class, 'index'])->middleware('role:admin,costing,production');
+    Route::post('/productions', [ProductionController::class, 'store'])->middleware('role:admin,production');
+    Route::put('/productions/{production}', [ProductionController::class, 'update'])->middleware('role:admin,production');
+    Route::get('/productions/{production}', [ProductionController::class, 'show'])->middleware('role:admin,costing,production');
+    Route::post('/productions/{production}/submit', [ProductionController::class, 'submit'])->middleware('role:admin,production');
+    Route::post('/productions/{production}/confirm', [ProductionController::class, 'confirm'])->middleware('role:admin,costing');
 
     Route::get('/spoilage-options', [SpoilageController::class, 'options'])->middleware('role:admin,manager');
     Route::get('/spoilages', [SpoilageController::class, 'index'])->middleware('role:admin,manager');
@@ -112,6 +112,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/station-items', [StationItemController::class, 'index'])->middleware('role:admin,manager');
     Route::get('/station-item-options', [StationItemController::class, 'options'])->middleware('role:admin,manager');
     Route::apiResource('station-items', StationItemController::class)->except('index')->middleware('admin');
-    Route::get('/notifications', [OperationalNotificationController::class, 'index'])->middleware('role:manager,production');
-    Route::patch('/notifications/{notification}/read', [OperationalNotificationController::class, 'read'])->middleware('role:manager,production');
+    Route::get('/notifications', [OperationalNotificationController::class, 'index'])->middleware('role:costing,production');
+    Route::patch('/notifications/{notification}/read', [OperationalNotificationController::class, 'read'])->middleware('role:costing,production');
 });

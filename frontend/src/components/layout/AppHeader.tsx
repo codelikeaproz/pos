@@ -13,7 +13,7 @@ import { SidebarProfileMenu } from './SidebarProfileMenu'
 import './app-header.css'
 
 const EMPTY_NOTIFICATIONS: NotificationList = { notifications: [], currentPage: 1, lastPage: 1, total: 0, unread: 0 }
-const deliveryStatusLabel = (status: string | null) => status ? ({ DRAFT: 'Draft', PENDING_RECEIPT: 'Pending Receipt', RECEIVED: 'Received', RECEIVED_WITH_VARIANCE: 'Received with Variance' }[status] ?? status) : null
+const productionStatusLabel = (status: string | null) => status ? ({ DRAFT: 'Draft', PENDING_CONFIRMATION: 'Pending Confirmation', CONFIRMED: 'Confirmed', CONFIRMED_WITH_VARIANCE: 'Confirmed with Variance' }[status] ?? status) : null
 
 export function AppHeader() {
   const { currentUser, logout, updateProfile } = useAuth()
@@ -21,7 +21,7 @@ export function AppHeader() {
   const navigate = useNavigate()
   const [notifications, setNotifications] = useState(EMPTY_NOTIFICATIONS)
   const [notificationOpen, setNotificationOpen] = useState(false)
-  const hasNotifications = currentUser?.role === 'manager' || currentUser?.role === 'production'
+  const hasNotifications = currentUser?.role === 'costing' || currentUser?.role === 'production'
   const refreshNotifications = useCallback(async (signal?: AbortSignal) => {
     if (!hasNotifications) return
     setNotifications(await loadNotifications(1, signal))
@@ -34,11 +34,11 @@ export function AppHeader() {
     return () => controller.abort()
   }, [hasNotifications, pathname, refreshNotifications])
 
-  async function openDelivery(notificationId: number, deliveryId: number | null) {
+  async function openProduction(notificationId: number, productionId: number | null) {
     await markNotificationRead(notificationId)
     setNotificationOpen(false)
     await refreshNotifications()
-    if (deliveryId) navigate(`/item-deliveries?delivery=${deliveryId}`)
+    if (productionId) navigate(`/productions?production=${productionId}`)
   }
 
   return (
@@ -55,11 +55,11 @@ export function AppHeader() {
         {currentUser ? <SidebarProfileMenu user={currentUser} logout={logout} updateProfile={updateProfile} /> : null}
       </div>
       <Modal open={notificationOpen} title="Notifications" onClose={() => setNotificationOpen(false)} actions={<Button variant="outline" onClick={() => { setNotificationOpen(false); navigate('/notifications') }}>View All Notifications</Button>}>
-        <p className="notification-dialog__summary">{notifications.unread} unread Delivery notification{notifications.unread === 1 ? '' : 's'}.</p>
+        <p className="notification-dialog__summary">{notifications.unread} unread Production notification{notifications.unread === 1 ? '' : 's'}.</p>
         <div className="notification-dialog__list">
           {notifications.notifications.slice(0, 5).map((notice) => <article key={notice.id} className={`notification-dialog__item${notice.read_at ? '' : ' is-unread'}`}>
-            <div><h3>{notice.title}</h3><div className="notification-dialog__badges"><Badge tone={notice.read_at ? 'neutral' : 'accent'}>{notice.read_at ? 'Read' : 'Unread'}</Badge>{notice.delivery_status ? <Badge tone={notice.delivery_status === 'PENDING_RECEIPT' ? 'warning' : 'success'}>{deliveryStatusLabel(notice.delivery_status)}</Badge> : null}</div><p>{notice.message}</p><small>{formatManilaDateTime(notice.created_at)}</small></div>
-            <Button onClick={() => void openDelivery(notice.id, notice.related_entity_id)}>View</Button>
+            <div><h3>{notice.title}</h3><div className="notification-dialog__badges"><Badge tone={notice.read_at ? 'neutral' : 'accent'}>{notice.read_at ? 'Read' : 'Unread'}</Badge>{notice.production_status ? <Badge tone={notice.production_status === 'PENDING_CONFIRMATION' ? 'warning' : 'success'}>{productionStatusLabel(notice.production_status)}</Badge> : null}</div><p>{notice.message}</p><small>{formatManilaDateTime(notice.created_at)}</small></div>
+            <Button onClick={() => void openProduction(notice.id, notice.related_entity_id)}>View</Button>
           </article>)}
           {notifications.notifications.length === 0 ? <p className="notification-dialog__empty">No notifications found.</p> : null}
         </div>

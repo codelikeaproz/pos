@@ -2,6 +2,23 @@
 
 ## Development Rules
 
+### Phase 10.29D — Production domain
+
+- Production is the only active business terminology. Active routes, payloads, types, navigation, statuses, and quantity labels use Production/report/confirm language.
+- Lifecycle is `DRAFT → PENDING_CONFIRMATION → CONFIRMED | CONFIRMED_WITH_VARIANCE`; there is no backward transition, cancellation, or generic final-state edit.
+- Production derives its Station from the authenticated Production User and owns only its records. Admin is global. Same-Station Costing confirms. Manager, Cashier, and Accounting are denied; Production cannot self-confirm.
+- Variance is confirmed minus reported using exact hundredths. SHORT/OVER require meaningful line notes; zero confirmed is valid SHORT.
+- Draft/submission never affect stock. Confirmation atomically posts only positive confirmed quantity and one `PRODUCTION` movement exactly once. Historical `DELIVERY` rows remain valid history.
+- Legacy physical Delivery tables/columns remain behind `Production`/`ProductionItem` for ID, foreign-key, snapshot, and history compatibility. Do not create a parallel workflow.
+- Product approval and Station Price remain separate from Production confirmation.
+
+### Phase 10.29C — Product approval
+
+- Product identity remains global. Production creates Pending Products with server-derived creator and request Station. Production may edit only its own Pending requests and cannot approve, activate, price, or set approval metadata.
+- Costing may create approved Products, edit global Product definitions, and approve only Pending requests from its assigned Station. Admin has global approval authority and sole activation control. Manager, Cashier, and Accounting have no Product Management access.
+- Approval and active state are distinct. A Pending Product is never priceable or sellable. POS requires Approved + Active + own-Station stock + exactly one active own-Station Price; checkout validates again under lock. Approval alone creates no stock, Price, movement, or Production confirmation.
+- Existing Products default to Approved without fabricating approver identity or time. Product deletion is unavailable; deactivation preserves history. Request Station is approval context, not Product ownership.
+
 ### Phase 10.29B — Station-specific selling price
 
 - Product identity is global; inventory and approved selling price are Station-specific.

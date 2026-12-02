@@ -5,8 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class ItemDeliveryItem extends Model
+class ProductionItem extends Model
 {
+    protected $table = 'item_delivery_items';
+
     protected $fillable = ['item_id', 'item_code', 'item_name', 'unit', 'quantity_sent', 'quantity_received', 'receiver_note'];
 
     protected function casts(): array
@@ -14,9 +16,9 @@ class ItemDeliveryItem extends Model
         return ['quantity_sent' => 'decimal:2', 'quantity_received' => 'decimal:2'];
     }
 
-    public function delivery(): BelongsTo
+    public function production(): BelongsTo
     {
-        return $this->belongsTo(ItemDelivery::class, 'item_delivery_id');
+        return $this->belongsTo(Production::class, 'item_delivery_id');
     }
 
     public function item(): BelongsTo

@@ -56,7 +56,7 @@ export const AppIcons = {
   officialReceipt: ReceiptText,
   customerManagement: ContactRound,
   price: BadgeDollarSign,
-  itemDelivery: PackagePlus,
+  production: PackagePlus,
   orders: ShoppingCart,
   transactions: ClipboardList,
   cashierReport: FileSpreadsheet,

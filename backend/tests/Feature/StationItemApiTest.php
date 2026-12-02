@@ -58,7 +58,7 @@ class StationItemApiTest extends TestCase
         $this->postJson('/api/station-items', [...$payload, 'item_id' => 999])->assertUnprocessable()->assertJsonValidationErrors('item_id');
         $this->postJson('/api/station-items', [...$payload, 'station_id' => 999])->assertUnprocessable()->assertJsonValidationErrors('station_id');
         $this->postJson('/api/station-items', [...$payload, 'item_id' => $this->item('ITM-002', 'Water')->id, 'quantity' => '-1'])->assertUnprocessable()->assertJsonValidationErrors('quantity');
-        $this->deleteJson("/api/items/{$item->id}")->assertConflict();
+        $this->deleteJson("/api/items/{$item->id}")->assertStatus(405);
         $this->deleteJson("/api/stations/{$station->id}")->assertConflict();
     }
 

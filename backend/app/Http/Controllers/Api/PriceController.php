@@ -47,7 +47,7 @@ class PriceController extends Controller
         }
 
         return response()->json([
-            'items' => Item::query()->where('is_active', true)
+            'items' => Item::query()->where('is_active', true)->where('approval_status', Item::APPROVAL_APPROVED)
                 ->when($search !== '', fn ($query) => $query->where(fn ($items) => $items
                     ->where('item_code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")))
                 ->orderBy('name')->orderBy('item_code')->limit(50)->get(['id', 'item_code', 'name']),
@@ -65,6 +65,7 @@ class PriceController extends Controller
         $price = DB::transaction(function () use ($validated, $stationId) {
             Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
             $item = Item::query()->whereKey($validated['item_id'])->lockForUpdate()->firstOrFail();
+            abort_unless($item->is_active && $item->approval_status === Item::APPROVAL_APPROVED, 409, 'Approve and activate this Product before setting a Price.');
             $prices = $item->prices()->where('station_id', $stationId);
             $active = (clone $prices)->where('is_active', true)->limit(2)->get();
             if ($active->count() > 1) {
@@ -89,6 +90,7 @@ class PriceController extends Controller
         $activePrice = DB::transaction(function () use ($price) {
             Station::query()->whereKey($price->station_id)->lockForUpdate()->firstOrFail();
             $item = Item::query()->whereKey($price->item_id)->lockForUpdate()->firstOrFail();
+            abort_unless($item->is_active && $item->approval_status === Item::APPROVAL_APPROVED, 409, 'Approve and activate this Product before setting a Price.');
             $prices = $item->prices()->where('station_id', $price->station_id);
             $target = (clone $prices)->whereKey($price->id)->firstOrFail();
             $active = (clone $prices)->where('is_active', true)->limit(2)->get();

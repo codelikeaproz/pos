@@ -77,7 +77,7 @@ class PosCheckoutController extends Controller
                     throw ValidationException::withMessages(['items' => ['An item is no longer available at this station.']]);
                 }
 
-                if (! $stationItem->item->is_active) {
+                if (! $stationItem->item->is_active || $stationItem->item->approval_status !== Item::APPROVAL_APPROVED) {
                     throw ValidationException::withMessages(['items' => ['An inactive item cannot be sold.']]);
                 }
 

@@ -6,11 +6,16 @@ export type Item = {
   units_backup: string
   unit: string
   is_active: boolean
+  approval_status: 'PENDING' | 'APPROVED'
+  created_by_id: number | null
+  requested_by_station_id: number | null
+  approved_by_id: number | null
+  approved_at: string | null
 }
 
 export const ITEM_UNITS = ['pcs', 'pack', 'box', 'bottle', 'can', 'cup', 'serving', 'kg', 'g', 'L', 'mL'] as const
 
-export type ItemInput = Omit<Item, 'id'>
+export type ItemInput = Pick<Item, 'item_code' | 'pos_shortcut' | 'name' | 'units_backup' | 'unit'> & { is_active?: boolean }
 
 export type ItemList = {
   items: Item[]

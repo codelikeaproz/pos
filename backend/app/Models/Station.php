@@ -34,9 +34,9 @@ class Station extends Model
         return $this->hasMany(Price::class);
     }
 
-    public function itemDeliveries(): HasMany
+    public function productions(): HasMany
     {
-        return $this->hasMany(ItemDelivery::class);
+        return $this->hasMany(Production::class);
     }
 
     public function spoilages(): HasMany

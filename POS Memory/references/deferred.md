@@ -4,10 +4,11 @@ Read this before implementing a future-facing feature. A current user request mu
 
 ## After Phase 10.29A
 
-- Later Production phases: daily Production entry, Draft/submission, Costing confirmation, Product approval, and Delivery-domain refactor (10.29D).
+- Phase 10.29D Delivery-to-Production refactor is implemented. Phase 10.29E owns final Production Entry enhancements; 10.29F owns Costing confirmation/pricing enhancements; 10.29G owns final Production inventory/POS availability; 10.29H owns notification enhancements.
+- Phase 10.29C.1 consolidated Product approval into the Item creation migration, rebuilt development MySQL, and completed the Station-assignment audit. No schema or assignment blocker remains.
 - Later Costing phases: Daily Reading and Cashier Report under authenticated Station scope. Station-specific approved selling-price authority is complete in Phase 10.29B.
 - Phase 10.29K: deep Accounting Station-scope reconciliation across financial controllers and queries.
-- Delivery tables and terminology remain historical/domain structures until the approved Production refactor; do not rename them mechanically.
+- Legacy Delivery table/column names remain an intentional physical compatibility layer. Do not mechanically rename them without a separately approved expand/migrate/contract plan.
 
 Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD]], and [[HandOff]].
 

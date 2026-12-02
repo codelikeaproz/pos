@@ -190,7 +190,7 @@ class SpoilageApiTest extends TestCase
         }
     }
 
-    public function test_sale_delivery_spoilage_and_adjustment_share_the_same_station_balance(): void
+    public function test_sale_production_spoilage_and_adjustment_share_the_same_station_balance(): void
     {
         [$station, $admin] = $this->setupStation();
         [$item, $stock] = $this->stock($station, 'A', 'Apple', '10.00');
@@ -204,16 +204,16 @@ class SpoilageApiTest extends TestCase
         Sanctum::actingAs($admin);
         $this->postJson('/api/spoilages', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => '8.00']]])
             ->assertConflict()->assertJsonPath('currentStock.0.available', '7.00');
-        $this->receiveDelivery($station, $item, '5.00');
+        $this->confirmProduction($station, $item, '5.00');
         $this->assertSame('12.00', $stock->fresh()->quantity);
         $this->postJson('/api/spoilages', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => '2.00']]])->assertCreated();
         $this->putJson('/api/station-items/'.$stock->id, ['quantity' => '11.00'])->assertOk();
         $this->assertSame('11.00', $stock->fresh()->quantity);
-        $this->assertSame(['SALE', 'DELIVERY', 'SPOILAGE', 'ADJUSTMENT'], InventoryMovement::query()->orderBy('id')->pluck('type')->all());
+        $this->assertSame(['SALE', 'PRODUCTION', 'SPOILAGE', 'ADJUSTMENT'], InventoryMovement::query()->orderBy('id')->pluck('type')->all());
         $this->assertSame('10.00', $item->activePriceAmountForStation($station->id));
     }
 
-    public function test_product_stock_is_independent_for_each_station_across_delivery_sale_and_spoilage(): void
+    public function test_product_stock_is_independent_for_each_station_across_production_sale_and_spoilage(): void
     {
         $stationA = Station::query()->create(['name' => 'Station A', 'location' => 'A']);
         $stationB = Station::query()->create(['name' => 'Station B', 'location' => 'B']);
@@ -225,8 +225,8 @@ class SpoilageApiTest extends TestCase
         $item->prices()->create(['station_id' => $stationB->id, 'amount' => '10.00', 'is_active' => true]);
 
         Sanctum::actingAs($admin);
-        $this->receiveDelivery($stationA, $item, '20.00');
-        $this->receiveDelivery($stationB, $item, '10.00');
+        $this->confirmProduction($stationA, $item, '20.00');
+        $this->confirmProduction($stationB, $item, '10.00');
 
         Sanctum::actingAs($cashierA);
         $this->postJson('/api/pos/checkout', ['items' => [['itemId' => $item->id, 'quantity' => '3.00', 'expectedUnitPrice' => '10.00']], 'paymentMethod' => 'cash', 'cashReceived' => '30.00'])->assertCreated();
@@ -236,7 +236,7 @@ class SpoilageApiTest extends TestCase
 
         $this->assertSame('17.00', StationItem::query()->where('station_id', $stationA->id)->where('item_id', $item->id)->firstOrFail()->quantity);
         $this->assertSame('8.00', StationItem::query()->where('station_id', $stationB->id)->where('item_id', $item->id)->firstOrFail()->quantity);
-        $this->assertSame(['DELIVERY', 'DELIVERY', 'SALE', 'SPOILAGE'], InventoryMovement::query()->orderBy('id')->pluck('type')->all());
+        $this->assertSame(['PRODUCTION', 'PRODUCTION', 'SALE', 'SPOILAGE'], InventoryMovement::query()->orderBy('id')->pluck('type')->all());
     }
 
     private function setupStation(): array
@@ -244,11 +244,15 @@ class SpoilageApiTest extends TestCase
         return [Station::query()->create(['name' => 'Main', 'location' => 'Main']), User::factory()->admin()->create()];
     }
 
-    private function receiveDelivery(Station $station, Item $item, string $quantity): void
+    private function confirmProduction(Station $station, Item $item, string $quantity): void
     {
-        $delivery = $this->postJson('/api/item-deliveries', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => $quantity]]])->assertCreated()->json('delivery');
-        $this->postJson("/api/item-deliveries/{$delivery['id']}/submit")->assertOk();
-        $this->postJson("/api/item-deliveries/{$delivery['id']}/receive", ['items' => [['id' => $delivery['items'][0]['id'], 'quantityReceived' => $quantity]]])->assertOk();
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $production = $this->postJson('/api/productions', ['stationId' => $station->id, 'items' => [['itemId' => $item->id, 'quantity' => $quantity]]])->assertCreated()->json('production');
+        $this->postJson("/api/productions/{$production['id']}/submit")->assertOk();
+        $costing = User::factory()->costing()->create(['station_id' => $station->id]);
+        Sanctum::actingAs($costing);
+        $this->postJson("/api/productions/{$production['id']}/confirm", ['items' => [['id' => $production['items'][0]['id'], 'quantityConfirmed' => $quantity]]])->assertOk();
+        Sanctum::actingAs(User::factory()->admin()->create());
     }
 
     private function item(string $code, string $name): Item

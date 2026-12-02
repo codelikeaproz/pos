@@ -21,7 +21,7 @@ class PosItemController extends Controller
         $search = $request->string('search')->trim()->toString();
         $activePrices = fn ($prices) => $prices->where('station_id', $user->station_id)->where('is_active', true);
         $items = StationItem::query()->with(['item.prices' => $activePrices])->where('station_id', $user->station_id)
-            ->whereHas('item', fn ($query) => $query->where('is_active', true)->whereNotNull('pos_shortcut')
+            ->whereHas('item', fn ($query) => $query->where('is_active', true)->where('approval_status', 'APPROVED')->whereNotNull('pos_shortcut')
                 ->whereHas('prices', $activePrices, '=', 1)
                 ->when($search !== '', fn ($match) => $match->where(fn ($values) => $values
                     ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")->orWhere('pos_shortcut', $search))))
@@ -77,7 +77,7 @@ class PosItemController extends Controller
         $stationItems = StationItem::query()
             ->with(['item.prices' => $activePrices])
             ->where('station_id', $user->station_id)
-            ->whereHas('item', fn ($query) => $query->where('is_active', true)
+            ->whereHas('item', fn ($query) => $query->where('is_active', true)->where('approval_status', 'APPROVED')
                 ->whereHas('prices', $activePrices, '=', 1))
             ->when($searchTerm !== '', fn ($query) => $query->whereHas('item', fn ($itemQuery) => $itemQuery
                 ->where('name', 'like', "%{$searchTerm}%")

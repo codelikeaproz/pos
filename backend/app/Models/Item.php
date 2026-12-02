@@ -8,6 +8,10 @@ use LogicException;
 
 class Item extends Model
 {
+    public const APPROVAL_PENDING = 'PENDING';
+
+    public const APPROVAL_APPROVED = 'APPROVED';
+
     protected $attributes = ['is_active' => true];
 
     /** @var list<string> */
@@ -19,6 +23,11 @@ class Item extends Model
         'unit',
         'reorder_point',
         'is_active',
+        'approval_status',
+        'created_by_id',
+        'requested_by_station_id',
+        'approved_by_id',
+        'approved_at',
     ];
 
     /** @return array<string, string> */
@@ -28,6 +37,7 @@ class Item extends Model
             'reorder_point' => 'decimal:2',
             'pos_shortcut' => 'integer',
             'is_active' => 'boolean',
+            'approved_at' => 'datetime',
         ];
     }
 
@@ -46,9 +56,9 @@ class Item extends Model
         return $this->hasMany(OrderItem::class);
     }
 
-    public function itemDeliveryItems(): HasMany
+    public function productionItems(): HasMany
     {
-        return $this->hasMany(ItemDeliveryItem::class);
+        return $this->hasMany(ProductionItem::class, 'item_id');
     }
 
     public function spoilageItems(): HasMany

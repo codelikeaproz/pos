@@ -1,0 +1,262 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ConfirmProductionRequest;
+use App\Http\Requests\StoreProductionRequest;
+use App\Http\Resources\ProductionResource;
+use App\Models\InventoryMovement;
+use App\Models\Item;
+use App\Models\OperationalNotification;
+use App\Models\Production;
+use App\Models\Station;
+use App\Models\StationItem;
+use App\Models\User;
+use App\Services\StationAccessService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class ProductionController extends Controller
+{
+    public function __construct(private StationAccessService $stationAccess) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'], 'station_id' => ['nullable', 'integer', 'exists:stations,id'],
+            'status' => ['nullable', 'in:DRAFT,PENDING_CONFIRMATION,CONFIRMED,CONFIRMED_WITH_VARIANCE'],
+            'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $user = $request->user();
+        $search = trim($validated['search'] ?? '');
+        $query = Production::query()->with(['station', 'recordedBy', 'confirmedBy'])->withCount('items');
+        if ($user->role === UserRole::Production) {
+            $this->stationAccess->stationId($user);
+            $query->where('delivered_by_id', $user->id);
+        } elseif ($user->role === UserRole::Costing) {
+            $query->where('station_id', $this->stationAccess->stationId($user))
+                ->where('status', '!=', Production::STATUS_DRAFT);
+        } elseif (isset($validated['station_id'])) {
+            $query->where('station_id', $validated['station_id']);
+        }
+        $productions = $query
+            ->when(isset($validated['status']), fn ($q) => $q->whereIn('status', Production::storageStatuses($validated['status'])))
+            ->when(isset($validated['from']), fn ($q) => $q->whereDate('delivered_at', '>=', $validated['from']))
+            ->when(isset($validated['to']), fn ($q) => $q->whereDate('delivered_at', '<=', $validated['to']))
+            ->when($search !== '', fn ($q) => $q->where(fn ($matches) => $matches->where('delivery_number', 'like', "%{$search}%")
+                ->orWhereHas('station', fn ($station) => $station->where('name', 'like', "%{$search}%"))
+                ->orWhereHas('recordedBy', fn ($recorder) => $recorder->where('name', 'like', "%{$search}%"))))
+            ->orderByDesc('delivered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+
+        return ProductionResource::collection($productions)->response();
+    }
+
+    public function options(Request $request): JsonResponse
+    {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
+        $search = trim($request->validate(['item_search' => ['nullable', 'string', 'max:100']])['item_search'] ?? '');
+
+        return response()->json([
+            'stations' => $request->user()->role === UserRole::Admin
+                ? Station::query()->orderBy('name')->get(['id', 'name'])
+                : Station::query()->whereKey($this->stationAccess->stationId($request->user()))->get(['id', 'name']),
+            'items' => Item::query()->where('is_active', true)->where('approval_status', Item::APPROVAL_APPROVED)
+                ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")))
+                ->orderBy('name')->limit(50)->get(['id', 'item_code', 'name', 'units_backup']),
+        ]);
+    }
+
+    public function show(Request $request, Production $production): JsonResponse
+    {
+        $this->authorizeProduction($request, $production);
+
+        return response()->json(['production' => $this->resource($request, $production)]);
+    }
+
+    public function store(StoreProductionRequest $request): JsonResponse
+    {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
+        $data = $request->validated();
+        $production = DB::transaction(function () use ($request, $data) {
+            $stationId = $request->user()->role === UserRole::Admin ? ($data['stationId'] ?? null) : $this->stationAccess->stationId($request->user());
+            if ($stationId === null) {
+                throw ValidationException::withMessages(['stationId' => ['A Production Station is required.']]);
+            }
+            $station = Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
+            $requested = collect($data['items'])->sortBy('itemId')->values();
+            $items = Item::query()->whereIn('id', $requested->pluck('itemId'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($items->count() !== $requested->count() || $items->contains(fn ($item) => ! $item->is_active || $item->approval_status !== Item::APPROVAL_APPROVED)) {
+                throw ValidationException::withMessages(['items' => ['All Production items must be active and approved.']]);
+            }
+            $production = Production::query()->create([
+                'delivery_number' => 'PENDING-'.Str::random(24), 'status' => Production::STATUS_DRAFT,
+                'station_id' => $station->id, 'delivered_by_id' => $request->user()->id,
+                'sender_note' => $data['productionNote'] ?? null, 'delivered_at' => now(),
+            ]);
+            $production->update(['delivery_number' => 'PRD-'.$production->delivered_at->setTimezone('Asia/Manila')->format('Ymd').'-'.str_pad((string) $production->id, 6, '0', STR_PAD_LEFT)]);
+            foreach ($requested as $line) {
+                $item = $items->get($line['itemId']);
+                $production->items()->create(['item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup, 'quantity_sent' => $line['quantity']]);
+            }
+
+            return $production;
+        });
+
+        return response()->json(['message' => 'Production draft created.', 'production' => $this->resource($request, $production)], 201);
+    }
+
+    public function submit(Request $request, Production $production): JsonResponse
+    {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
+        abort_unless($request->user()->role === UserRole::Admin || $production->delivered_by_id === $request->user()->id, 404);
+        $production = DB::transaction(function () use ($production) {
+            $locked = Production::query()->whereKey($production->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === Production::STATUS_DRAFT, 409, 'Only Draft Production records may be submitted.');
+            $station = Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
+            $lines = $locked->items()->orderBy('item_id')->lockForUpdate()->get();
+            if ($lines->isEmpty()) {
+                throw ValidationException::withMessages(['items' => ['A Production record must contain at least one Product before submission.']]);
+            }
+            if ($lines->contains(fn ($line) => self::toCents((string) $line->quantity_sent) <= 0)) {
+                throw ValidationException::withMessages(['items' => ['Every reported quantity must be greater than zero.']]);
+            }
+            $items = Item::query()->whereIn('id', $lines->pluck('item_id'))->orderBy('id')->lockForUpdate()->get();
+            if ($items->count() !== $lines->count() || $items->contains(fn ($item) => ! $item->is_active || $item->approval_status !== Item::APPROVAL_APPROVED)) {
+                throw ValidationException::withMessages(['items' => ['All Production items must still be active and approved when the Draft is submitted.']]);
+            }
+            $locked->update(['status' => Production::STATUS_PENDING_CONFIRMATION, 'submitted_at' => now()]);
+            $costingUsers = User::query()->where('role', UserRole::Costing->value)->where('station_id', $locked->station_id)->where('is_active', true)->get();
+            foreach ($costingUsers as $costingUser) {
+                OperationalNotification::query()->create([
+                    'recipient_user_id' => $costingUser->id, 'type' => 'PRODUCTION_SUBMITTED', 'title' => 'Production Awaiting Confirmation',
+                    'message' => "{$locked->delivery_number} is awaiting confirmation at {$station->name}.", 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
+                ]);
+            }
+
+            return $locked;
+        });
+
+        return response()->json(['message' => 'Production submitted for confirmation.', 'production' => $this->resource($request, $production)]);
+    }
+
+    public function update(StoreProductionRequest $request, Production $production): JsonResponse
+    {
+        if ($request->user()->role === UserRole::Production) {
+            $this->stationAccess->stationId($request->user());
+        }
+        abort_unless($request->user()->role === UserRole::Admin || $production->delivered_by_id === $request->user()->id, 404);
+        $data = $request->validated();
+        $production = DB::transaction(function () use ($request, $production, $data) {
+            $locked = Production::query()->whereKey($production->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === Production::STATUS_DRAFT, 409, 'Only Draft Production records may be edited.');
+            $stationId = $request->user()->role === UserRole::Admin ? ($data['stationId'] ?? null) : $this->stationAccess->stationId($request->user());
+            if ($stationId === null) {
+                throw ValidationException::withMessages(['stationId' => ['A Production Station is required.']]);
+            }
+            $station = Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
+            $requested = collect($data['items'])->sortBy('itemId')->values();
+            $items = Item::query()->whereIn('id', $requested->pluck('itemId'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($items->count() !== $requested->count() || $items->contains(fn ($item) => ! $item->is_active || $item->approval_status !== Item::APPROVAL_APPROVED)) {
+                throw ValidationException::withMessages(['items' => ['All Production items must be active and approved.']]);
+            }
+            $locked->update(['station_id' => $station->id, 'sender_note' => $data['productionNote'] ?? null]);
+            $locked->items()->delete();
+            foreach ($requested as $line) {
+                $item = $items->get($line['itemId']);
+                $locked->items()->create(['item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup, 'quantity_sent' => $line['quantity']]);
+            }
+
+            return $locked;
+        });
+
+        return response()->json(['message' => 'Production draft updated.', 'production' => $this->resource($request, $production)]);
+    }
+
+    public function confirm(ConfirmProductionRequest $request, Production $production): JsonResponse
+    {
+        abort_unless(in_array($request->user()->role, [UserRole::Admin, UserRole::Costing], true), 403);
+        $this->stationAccess->authorize($request->user(), $production->station_id);
+        $data = $request->validated();
+        $production = DB::transaction(function () use ($request, $production, $data) {
+            $locked = Production::query()->whereKey($production->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === Production::STATUS_PENDING_CONFIRMATION, 409, 'This Production record is not awaiting confirmation.');
+            $submitted = collect($data['items'])->keyBy('id');
+            $lines = $locked->items()->orderBy('item_id')->lockForUpdate()->get();
+            if ($submitted->count() !== $lines->count() || $lines->contains(fn ($line) => ! $submitted->has($line->id))) {
+                throw ValidationException::withMessages(['items' => ['Enter a confirmed quantity for every Production item.']]);
+            }
+            $station = Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
+            $stock = StationItem::query()->where('station_id', $locked->station_id)->whereIn('item_id', $lines->pluck('item_id'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');
+            $hasVariance = false;
+            foreach ($lines as $line) {
+                $input = $submitted->get($line->id);
+                $confirmed = self::toCents((string) $input['quantityConfirmed']);
+                $reported = self::toCents((string) $line->quantity_sent);
+                if ($confirmed !== $reported && blank($input['confirmationNote'] ?? null)) {
+                    throw ValidationException::withMessages(['items' => ["A note is required for {$line->item_name} because the confirmed quantity differs."]]);
+                }
+                $hasVariance = $hasVariance || $confirmed !== $reported;
+                $line->update(['quantity_received' => self::fromCents($confirmed), 'receiver_note' => filled($input['confirmationNote'] ?? null) ? trim($input['confirmationNote']) : null]);
+                if ($confirmed === 0) {
+                    continue;
+                }
+                $balance = $stock->get($line->item_id);
+                if ($balance) {
+                    $balance->update(['quantity' => self::fromCents(self::toCents($balance->quantity) + $confirmed)]);
+                } else {
+                    $balance = StationItem::query()->create(['station_id' => $locked->station_id, 'item_id' => $line->item_id, 'quantity' => self::fromCents($confirmed)]);
+                }
+                InventoryMovement::query()->create(['station_item_id' => $balance->id, 'item_id' => $line->item_id, 'quantity_change' => self::fromCents($confirmed), 'type' => 'PRODUCTION', 'reference_type' => 'production_item', 'reference_id' => $line->id, 'actor_id' => $request->user()->id]);
+            }
+            $locked->update(['status' => $hasVariance ? Production::STATUS_CONFIRMED_WITH_VARIANCE : Production::STATUS_CONFIRMED, 'received_by_id' => $request->user()->id, 'receiver_note' => $data['confirmationNote'] ?? null, 'received_at' => now()]);
+            OperationalNotification::query()->create([
+                'recipient_user_id' => $locked->delivered_by_id, 'type' => 'PRODUCTION_CONFIRMED', 'title' => 'Production Confirmed',
+                'message' => "{$locked->delivery_number} for {$station->name} was ".($hasVariance ? 'confirmed with variance.' : 'confirmed.'), 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
+            ]);
+
+            return $locked;
+        });
+
+        return response()->json(['message' => 'Production confirmed and inventory posted.', 'production' => $this->resource($request, $production)]);
+    }
+
+    private function authorizeProduction(Request $request, Production $production): void
+    {
+        $user = $request->user();
+        if ($user->role === UserRole::Production) {
+            $this->stationAccess->stationId($user);
+            abort_unless($production->delivered_by_id === $user->id, 404);
+        } elseif ($user->role === UserRole::Costing) {
+            $this->stationAccess->authorize($user, $production->station_id);
+            abort_if($production->status === Production::STATUS_DRAFT, 404);
+        }
+    }
+
+    private function resource(Request $request, Production $production): array
+    {
+        return (new ProductionResource($production->load(['station', 'recordedBy', 'confirmedBy', 'items'])->loadCount('items')))->resolve($request);
+    }
+
+    private static function toCents(string $value): int
+    {
+        [$whole, $fraction] = array_pad(explode('.', $value, 2), 2, '');
+
+        return (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
+    }
+
+    private static function fromCents(int $value): string
+    {
+        return intdiv($value, 100).'.'.str_pad((string) ($value % 100), 2, '0', STR_PAD_LEFT);
+    }
+}

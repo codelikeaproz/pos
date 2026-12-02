@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Requests\CheckoutOrderRequest;
-use App\Http\Requests\StoreItemDeliveryRequest;
+use App\Http\Requests\StoreProductionRequest;
 use App\Http\Requests\StoreSaleRemittanceRequest;
 use App\Http\Requests\StoreSpoilageRequest;
 use Illuminate\Support\Facades\Validator;
@@ -15,7 +15,7 @@ class BatchLimitValidationTest extends TestCase
     {
         foreach ([
             [CheckoutOrderRequest::class, 'items'],
-            [StoreItemDeliveryRequest::class, 'items'],
+            [StoreProductionRequest::class, 'items'],
             [StoreSpoilageRequest::class, 'items'],
             [StoreSaleRemittanceRequest::class, 'order_ids'],
         ] as [$requestClass, $field]) {

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ItemDelivery;
 use App\Models\OperationalNotification;
+use App\Models\Production;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,13 +15,14 @@ class OperationalNotificationController extends Controller
         $notifications = OperationalNotification::query()->where('recipient_user_id', $request->user()->id)
             ->orderByDesc('created_at')->paginate($this->pageSize($request));
         $items = collect($notifications->items());
-        $deliveryStatuses = ItemDelivery::query()
-            ->whereIn('id', $items->where('related_entity_type', 'item_delivery')->pluck('related_entity_id'))
+        $productionIds = $items->whereIn('related_entity_type', ['production', 'item_delivery'])->pluck('related_entity_id');
+        $productionStatuses = Production::query()
+            ->whereIn('id', $productionIds)
             ->pluck('status', 'id');
 
         return response()->json([
-            'data' => $items->map(function (OperationalNotification $notification) use ($deliveryStatuses) {
-                return [...$notification->toArray(), 'delivery_status' => $notification->related_entity_type === 'item_delivery' ? $deliveryStatuses->get($notification->related_entity_id) : null];
+            'data' => $items->map(function (OperationalNotification $notification) use ($productionStatuses) {
+                return [...$notification->toArray(), 'production_status' => in_array($notification->related_entity_type, ['production', 'item_delivery'], true) ? $productionStatuses->get($notification->related_entity_id) : null];
             })->values(),
             'meta' => ['current_page' => $notifications->currentPage(), 'last_page' => $notifications->lastPage(), 'total' => $notifications->total()],
             'unread' => OperationalNotification::query()->where('recipient_user_id', $request->user()->id)->whereNull('read_at')->count(),

@@ -1,1 +1,8 @@
+.prices-page__toolbar { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(240px, 360px); gap: var(--space-3); align-items: end; }
+.prices-page__station { min-width: 0; display: flex; flex-direction: column; }
+.prices-page__assigned-station:disabled { color: var(--color-brand-green); font-weight: 400; opacity: 1; -webkit-text-fill-color: var(--color-brand-green); }
 .price-form { display: grid; gap: 0.75rem; }
+.price-form__note { margin: 0 0 var(--space-1); color: var(--color-brand-green); font-weight: 400; line-height: 1.5; }
+@media (max-width: 820px) {
+  .prices-page__toolbar { grid-template-columns: 1fr; align-items: stretch; }
+}

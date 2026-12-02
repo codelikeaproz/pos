@@ -27,6 +27,22 @@ class SchemaReconciliationTest extends TestCase
         $this->assertSame('10.00', $item->fresh()->reorder_point);
     }
 
+    public function test_product_approval_schema_is_defined_on_items(): void
+    {
+        $this->assertTrue(Schema::hasColumns('items', [
+            'approval_status',
+            'created_by_id',
+            'requested_by_station_id',
+            'approved_by_id',
+            'approved_at',
+        ]));
+
+        $foreignColumns = collect(Schema::getForeignKeys('items'))->pluck('columns')->all();
+        $this->assertContains(['created_by_id'], $foreignColumns);
+        $this->assertContains(['requested_by_station_id'], $foreignColumns);
+        $this->assertContains(['approved_by_id'], $foreignColumns);
+    }
+
     public function test_activation_keeps_history_and_ambiguous_active_prices_are_rejected(): void
     {
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);

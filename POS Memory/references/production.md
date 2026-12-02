@@ -1,0 +1,45 @@
+# Production Workflow Reference
+
+Production supersedes the former active Item Delivery interpretation after stakeholder clarification. Historical Phase 10.28 Delivery documents remain accurate records of what existed; this file is current authority.
+
+## Roles and Station authority
+
+- Production records Production for `authenticated_user.station_id`; it cannot choose or manipulate another Station.
+- Production owns Drafts it recorded and cannot edit another recorder's Draft.
+- Costing confirms only Production for its authenticated Station.
+- Admin may view, record, and confirm globally.
+- Manager, Cashier, and Accounting have no Production workflow access. Production cannot confirm its own record.
+
+## State machine
+
+`DRAFT → PENDING_CONFIRMATION → CONFIRMED | CONFIRMED_WITH_VARIANCE`
+
+Draft is editable by its authorized recorder. Submission freezes Station, Product snapshots, and reported quantities. Final states are immutable. Duplicate submission and confirmation are rejected under row locks.
+
+## Quantities and variance
+
+- `quantity_reported`: amount Production reports as produced.
+- `quantity_confirmed`: amount Costing/Admin verifies.
+- Variance: `quantity_confirmed - quantity_reported`, calculated in exact integer hundredths.
+- Negative is SHORT, zero MATCH, positive OVER.
+- SHORT/OVER require a meaningful line Confirmation Note. Zero confirmed is valid SHORT.
+
+## Inventory
+
+Draft and submission do not affect inventory. Confirmation atomically increases the frozen Station's authoritative `station_items.quantity` by positive confirmed quantity and records one `PRODUCTION` movement. Zero confirmed creates no balance or movement. Historical `DELIVERY` movements remain immutable ledger history.
+
+## Product approval and pricing
+
+Production lines require Approved + Active Products. Referencing a Product never approves it. Production cannot set selling Price; Phase 10.29B Station-specific Price remains independent.
+
+## Compatibility storage
+
+Application models, routes, resources, payloads, and UI use Production terminology. Physical `item_deliveries`/`item_delivery_items` and their legacy columns remain temporarily to preserve IDs, restrictive foreign keys, snapshots, actors, timestamps, notifications, and historical identifiers. New records use `PRD-YYYYMMDD-######`; historical `DEL-*` values are not rewritten. Old stored status values are translated at read time.
+
+## Deferred
+
+- Phase 10.29E: final Production Entry enhancements.
+- Phase 10.29F: Costing confirmation and pricing enhancements.
+- Phase 10.29G: final Production inventory posting/POS availability design.
+- Phase 10.29H: Production notification enhancements.
+- Daily Reading remains out of scope.

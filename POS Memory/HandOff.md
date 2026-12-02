@@ -3,6 +3,30 @@
 
 # University HomeStay POS
 
+## Phase 10.29D Handoff — Delivery-to-Production domain refactor (2026-12-03)
+
+Production is now the active runtime domain. Laravel uses `ProductionController`, `Production`/`ProductionItem`, Production requests/resources, `/api/productions`, canonical states, reported/confirmed payload terms, `PRD-*` numbers, same-Station Costing confirmation, and `PRODUCTION` inventory movements. React uses `/productions`, Production types/service/page, Production navigation, updated notifications, and no Manager receiving UX. Production Station is server-authoritative; Draft/submission remain stock-neutral; confirmation retains locking, exact variance, rollback, note validation, and exactly-once posting.
+
+The physical `item_deliveries`/`item_delivery_items` tables and legacy columns remain intentionally unchanged as a compatibility storage layer. This preserves historical IDs, `DEL-*` identifiers, snapshots, actors, notifications, and `DELIVERY` movements without a risky contraction migration. Old stored statuses translate at read time; no history is rewritten. Product approval and Station Price behavior remain separate.
+
+Verification passed: focused Production API 10 tests / 91 assertions; full Laravel Feature suite 223 tests / 1,736 assertions; PHP 8.3 Pint; frontend TypeScript; Electron production build; MySQL migration status; physical MySQL compatibility-table/role/Station audit; and `git diff --check`. The live database currently contains zero Production/history rows and zero movements, so preservation is proven by the legacy-row compatibility test rather than live historical records. Manual Electron walkthrough remains pending. Next: Phase 10.29E — Production Entry.
+
+## Phase 10.29C.1 Handoff — MySQL schema and Station assignment reconciliation (updated 2026-12-03)
+
+The previously reported MySQL drift was no longer present when this phase began: physical inspection found all five Product approval columns and restrictive foreign keys, the required Station Price schema and index, and complete Station assignments. The database contained canonical disposable development data only. The stakeholder then confirmed the project remains in development and explicitly selected migration consolidation plus `migrate:fresh --seed`.
+
+Product approval metadata now lives directly in `create_items_table`. The temporary `2026_12_02_000000_reconcile_item_approval_schema` migration was removed before commit. The development MySQL database was rebuilt from the consolidated migrations and canonical seed data; no Station was invented. Product approval behavior remains unchanged: fresh Products default Approved with nullable historical actors, while Production API creation starts Pending.
+
+MySQL `migrate:fresh --seed` passed using the consolidated migration set. Post-rebuild inspection confirmed five approval columns, three restrictive approval foreign keys, Station Price constraints/index, one seeded User for each active role, zero Delivery users, and zero non-Admin users without a Station. The full Laravel suite passed with **241 tests / 1,943 assertions**; Pint, TypeScript, Electron production build, migration status, Graphify refresh, and `git diff --check` passed. No business behavior, package, commit, or push was introduced. See [[phases/10.29C.1-mysql-schema-reconciliation/CONTEXT|Phase 10.29C.1 context]]. Next: Phase 10.29D — Delivery-to-Production Domain Refactor.
+
+## Phase 10.29C Handoff — Product approval and Station availability (2026-12-02)
+
+Product identity remains global while Production-created requests carry creator and request Station metadata and start Pending. Costing may approve only own-Station Pending requests; Admin may approve globally. Costing/Admin creation starts Approved. Approval is separate from active status and creates no Price, inventory, movement, or Production confirmation. Product deletion is unavailable; Admin activation/deactivation preserves history.
+
+Price options/writes, POS listing/shortcuts, Item Delivery selection/submission, and checkout now reject Pending Products. Checkout keeps Station-specific Price and stock authority and rechecks approval under its existing lock. Production sees its own requests and can edit only Pending ones; Costing sees all Approved Products and its own Station's Pending queue. The rollout gap recorded during this phase was reconciled by Phase 10.29C.1 through consolidated migrations, a development MySQL rebuild, and physical schema verification. See [[phases/10.29C-product-approval/CONTEXT|Phase 10.29C context]].
+
+Automated verification: 240 Laravel feature tests / 1,939 assertions, Pint check, frontend TypeScript check, and Electron production build passed. `git diff --check` passed and Graphify was refreshed. Manual Electron role walkthrough remains pending; live MySQL schema rollout is completed by Phase 10.29C.1. No commit or push performed. Next: Phase 10.29D — Delivery-to-Production Domain Refactor.
+
 ## Phase 10.29B Handoff — Station-specific selling price (2026-12-02)
 
 Selling-price authority is now `Price.station_id + Price.item_id`. Admin can filter, create, and reactivate history for any explicit Station. Costing receives its Station from the authenticated account, sees only that Station's history, and cannot broaden scope through query parameters, request payloads, or direct Price IDs. Manager, Cashier, Accounting, and Production remain denied.
@@ -15,7 +39,7 @@ Because the project remains in development, the Station foreign key and composit
 
 Active roles are now Admin, Manager, Cashier, Accounting, Production, and Costing. `users.role` remains the only authorization authority. Admin remains global; `StationAccessService` treats every other role as Station-scoped and returns 409 when its Station is missing. Admin User Management requires Station for every non-Admin role, retains final-active-Admin protection, removes Delivery from role choices, and preserves Manager own-Station Cashier-only management.
 
-The active Delivery role is replaced by Production without renaming or deleting the Delivery domain. The development database was rebuilt with Production and Costing directly in seed data, so no legacy role-transition migration remains. Existing Delivery-domain table names and relationships remain unchanged. Product approval, Daily Reading, and the deep Accounting Station-query reconciliation remain deferred.
+The active Delivery role is replaced by Production without renaming or deleting the Delivery domain. The development database was rebuilt with Production and Costing directly in seed data, so no legacy role-transition migration remains. Existing Delivery-domain table names and relationships remain unchanged. At Phase 10.29A, Product approval, Daily Reading, and deep Accounting Station-query reconciliation were deferred; Product approval was subsequently implemented in Phase 10.29C.
 
 ## Sole active Admin role-lock follow-up 2026-11-26
 

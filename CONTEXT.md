@@ -1,6 +1,6 @@
 # University HomeStay POS Context Router
 
-Current pricing authority: Phase 10.29B makes approved selling prices Station-specific (`Price.station_id + item_id`). Load `POS Memory/phases/10.29B-station-selling-price/CONTEXT.md` and `POS Memory/references/pricing.md` for Price Management, POS price resolution, checkout stale-price behavior, or schema work.
+Current Production authority: Phase 10.29D supersedes active Item Delivery terminology with Production while preserving the hardened transaction boundary through a documented legacy physical-storage compatibility layer. Load `POS Memory/phases/10.29D-delivery-to-production/CONTEXT.md` and `POS Memory/references/production.md` for Production ownership, states, confirmation, variance, inventory, routes, or legacy compatibility. Phase 10.29C adds Production Product requests and Station-scoped Costing approval; Phase 10.29C.1 confirms the development MySQL schema; Phase 10.29B makes selling prices Station-specific.
 
 Current baseline: Phases 10.24 and 10.25 are implemented and stakeholder-accepted after manual logic testing. F8 classifies the current item cart as a MISC Order with required audit details, the normal Cash/Credit checkout, stock deduction, discount, shared O.R, and MISC receipt wording. F11 and the Admin/Accounting Cashier Report show net regular Product Sales grouped by cashier; MISC stays excluded from Cashier Report but appears as its own category in Sales Report/export. Phase 10.23A Accounting/Credit remains active.
 
@@ -28,6 +28,9 @@ Graphify accelerates discovery. Verify actual source and tests before changing c
 
 | Task | Start with | Then inspect |
 |---|---|---|
+| Production records or confirmation | `POS Memory/references/production.md`, `POS Memory/phases/10.29D-delivery-to-production/CONTEXT.md` | Production models/controller/resources, compatibility storage, notifications, movements, and tests |
+| Product Management or approval | `POS Memory/phases/10.29C-product-approval/CONTEXT.md` | Item schema, controller, role scope, Price options, POS, checkout, and tests |
+| MySQL schema rollout or drift | `POS Memory/phases/10.29C.1-mysql-schema-reconciliation/CONTEXT.md` | Current migrations, physical MySQL metadata, migration ledger, role/Station and Price audits |
 | Checkout or POS | `POS Memory/references/checkout.md` | Current checkout, Order, Price, stock, and tests |
 | Inventory | `POS Memory/references/inventory.md` | Relevant schema, models, controllers, and tests |
 | Tax or Senior Discount tax | `POS Memory/references/tax.md`, `POS Memory/phases/10.21-tax/Phase 10.21 Tax Context.md` | Checkout, tax configuration, receipt code, and tests |

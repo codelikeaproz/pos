@@ -8,9 +8,10 @@ import { SearchField } from '../components/ui/SearchField'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { ItemForm, type ItemFieldErrors } from '../features/items/ItemForm'
 import { ItemTable } from '../features/items/ItemTable'
+import { useAuth } from '../features/auth/AuthContext'
 import { AppIcons, iconSize, iconStroke } from '../lib/icons'
 import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
-import { createItem, loadItems, updateItem } from '../services/itemService'
+import { approveItem, createItem, loadItems, updateItem } from '../services/itemService'
 import { ITEM_UNITS, mergeUnitSuggestions, type Item, type ItemInput, type ItemList } from '../types/item'
 import './items-page.css'
 
@@ -23,6 +24,8 @@ function fieldErrorsFrom(error: unknown): ItemFieldErrors {
 }
 
 export function ItemsPage() {
+  const { currentUser } = useAuth()
+  const role = currentUser?.role ?? 'admin'
   const { showToast } = useToast()
   const [itemList, setItemList] = useState<ItemList>(EMPTY_LIST)
   const [searchInput, setSearchInput] = useState('')
@@ -33,6 +36,8 @@ export function ItemsPage() {
   const [pageError, setPageError] = useState<string | null>(null)
   const [formDialog, setFormDialog] = useState<FormDialog | null>(null)
   const [deactivateTarget, setDeactivateTarget] = useState<Item | null>(null)
+  const [approveTarget, setApproveTarget] = useState<Item | null>(null)
+  const [approveError, setApproveError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<ItemFieldErrors>({})
@@ -78,6 +83,13 @@ export function ItemsPage() {
     finally { setSubmitting(false) }
   }
 
+  async function approve(item: Item): Promise<void> {
+    setSubmitting(true); setApproveError(null)
+    try { const response = await approveItem(item.id); setApproveTarget(null); showToast(response.message); await refreshItems() }
+    catch (error) { setApproveError(getUserFacingApiMessage(error)) }
+    finally { setSubmitting(false) }
+  }
+
   const editingItem = formDialog?.mode === 'edit' ? formDialog.item : undefined
   const formId = editingItem ? `edit-item-${editingItem.id}` : 'add-item'
   const unitSuggestions = useMemo(
@@ -88,7 +100,7 @@ export function ItemsPage() {
   return (
     <section className="page item-page">
       <header className="page__header item-page__header">
-        <div><h1 className="page__title">Product Management</h1><p className="page__description">Manage product and food definitions. Change selling prices in Price.</p></div>
+        <div><h1 className="page__title">{role === 'production' ? 'Product Requests' : 'Product Management'}</h1><p className="page__description">{role === 'production' ? 'Create Products for Costing approval.' : 'Manage Product definitions. Selling prices are managed separately by Station.'}</p></div>
         <Button onClick={() => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'create' }) }} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}>Add Item</Button>
       </header>
 
@@ -97,18 +109,22 @@ export function ItemsPage() {
       {pageError ? <Alert tone="error" title="Items could not be loaded">{pageError}<div className="item-page__retry"><Button variant="outline" onClick={() => void refreshItems()}>Try Again</Button></div></Alert> : null}
       {loading ? <LoadingState label="Loading items…" /> : <>
         <div className="item-page__summary">{itemList.total} item{itemList.total === 1 ? '' : 's'}</div>
-        <ItemTable items={itemList.items} onEdit={(item) => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'edit', item }) }} onDeactivate={(item) => { setFormError(null); setDeactivateTarget(item) }} onActivate={(item) => void changeStatus(item, true)} />
+        <ItemTable items={itemList.items} role={role} onApprove={(item) => { setApproveError(null); setApproveTarget(item) }} onEdit={(item) => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'edit', item }) }} onDeactivate={(item) => { setFormError(null); setDeactivateTarget(item) }} onActivate={(item) => void changeStatus(item, true)} />
         <Pagination currentPage={itemList.currentPage} lastPage={itemList.lastPage} label="Item" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} />
       </>}
 
       <Modal open={formDialog !== null} title={editingItem ? 'Edit Item' : 'Add Item'} onClose={closeForm} actions={<Button type="submit" form={formId} disabled={submitting} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>{submitting ? 'Saving…' : editingItem ? 'Save Changes' : 'Save Item'}</Button>}>
         {formError ? <Alert tone="error" title="Item could not be saved">{formError}</Alert> : null}
-        {formDialog ? <ItemForm key={formId} formId={formId} item={editingItem} errors={fieldErrors} disabled={submitting} unitSuggestions={unitSuggestions} onSubmit={(input) => void save(input)} /> : null}
+        {formDialog ? <ItemForm key={formId} formId={formId} item={editingItem} errors={fieldErrors} disabled={submitting} unitSuggestions={unitSuggestions} showStatus={role === 'admin'} onSubmit={(input) => void save(input)} /> : null}
       </Modal>
 
       <Modal open={deactivateTarget !== null} title="Deactivate Item?" onClose={() => { if (!submitting) { setDeactivateTarget(null); setFormError(null) } }} actions={<Button variant="danger" disabled={submitting} onClick={() => deactivateTarget && void changeStatus(deactivateTarget, false)}>Deactivate Item</Button>}>
         {formError ? <Alert tone="error">{formError}</Alert> : null}
         <p>Deactivate <strong>{deactivateTarget?.name}</strong>? It will no longer appear in POS for new sales. Its station stock and sales history will remain.</p>
+      </Modal>
+      <Modal open={approveTarget !== null} title="Approve Product?" onClose={() => { if (!submitting) setApproveTarget(null) }} actions={<Button disabled={submitting} onClick={() => approveTarget && void approve(approveTarget)}>{submitting ? 'Approving…' : 'Approve Product'}</Button>}>
+        {approveError ? <Alert tone="error">{approveError}</Alert> : null}
+        <p>Approve <strong>{approveTarget?.name}</strong>? This makes the Product eligible for Station pricing and POS once it is active and stocked.</p>
       </Modal>
     </section>
   )

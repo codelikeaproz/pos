@@ -1,6 +1,8 @@
-# Delivery Workflow Reference
+# Historical Delivery Workflow Reference
 
-Use this reference for the active Item Delivery lifecycle. See [[phases/10.28D-delivery-role-access/CONTEXT|Phase 10.28D]] for access boundaries, [[phases/10.28E-delivery-send-receive/CONTEXT|Phase 10.28E]] for the hardened send/receive implementation, and [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]] for notification and history authority.
+> Superseded for active behavior by [[references/production|Production Workflow]] in Phase 10.29D. This file preserves the historically accurate Phase 10.28 Delivery design and must not be used as current business authority.
+
+Use this reference only when interpreting historical Delivery records or Phase 10.28 implementation evidence. See [[phases/10.28D-delivery-role-access/CONTEXT|Phase 10.28D]] for former access boundaries, [[phases/10.28E-delivery-send-receive/CONTEXT|Phase 10.28E]] for the hardened send/receive implementation, and [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]] for historical notification and history authority.
 
 - Canonical lifecycle: `DRAFT → PENDING_RECEIPT → RECEIVED | RECEIVED_WITH_VARIANCE`.
 - Delivery users are sender-only, need no assigned User Station, and are scoped by `item_deliveries.delivered_by_id`.

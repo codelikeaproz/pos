@@ -20,6 +20,11 @@ class ItemResource extends JsonResource
             'units_backup' => $this->units_backup,
             'unit' => $this->unit,
             'is_active' => $this->is_active,
+            'approval_status' => $this->approval_status,
+            'created_by_id' => $this->created_by_id,
+            'requested_by_station_id' => $this->requested_by_station_id,
+            'approved_by_id' => $this->approved_by_id,
+            'approved_at' => $this->approved_at,
         ];
     }
 }

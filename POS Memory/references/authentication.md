@@ -6,6 +6,7 @@
 - Active roles: Admin, Manager, Cashier, Accounting, Production, and Costing.
 - Admin is global. Every other active role requires `users.station_id` and receives no global fallback when it is missing.
 - Delivery is retired as an active User role. The development database and seed data use Production directly; no legacy role-transition migration remains.
+- Production owns records at its authenticated Station. Same-Station Costing and global Admin may confirm; Manager, Cashier, and Accounting have no Production authority.
 
 ## Stable invariants
 
@@ -18,6 +19,6 @@
 - A User referenced by Orders, remittance, deliveries, spoilage, inventory movements, or Tax Settings is retained and deletion returns HTTP 409.
 - Privilege and Privilege Assignment are retired. Legacy tables are inert and active authorization reads only `users.role` plus applicable Station scope.
 - Frontend authentication validates API users against the shared active role list so every backend-supported role can complete login without duplicating a narrower role check.
-- Production uses the same Sanctum lifecycle, requires a Station, and currently uses sender ownership on Item Delivery records during the transitional Production workflow.
+- Production uses the same Sanctum lifecycle, requires a Station, and uses recorder ownership. Its Station is server-derived and cannot be broadened by request parameters.
 - Manager must have one valid Station. Station-owned API scope is derived from the authenticated Manager's `station_id`; client parameters and direct resource IDs cannot broaden it. A Manager missing a Station is denied scoped runtime operations rather than assigned an arbitrary Station.
 - In User Management, Manager scope is additionally limited to Cashier targets. Create/update server-forces Cashier and the Manager Station; direct show/edit/status operations require an own-Station Cashier. Deactivation revokes tokens and preserves the User and historical references.

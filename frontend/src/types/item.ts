@@ -15,7 +15,7 @@ export type Item = {
 
 export const ITEM_UNITS = ['pcs', 'pack', 'box', 'bottle', 'can', 'cup', 'serving', 'kg', 'g', 'L', 'mL'] as const
 
-export type ItemInput = Pick<Item, 'item_code' | 'pos_shortcut' | 'name' | 'units_backup' | 'unit'> & { is_active?: boolean }
+export type ItemInput = Pick<Item, 'item_code' | 'name' | 'units_backup' | 'unit'> & Partial<Pick<Item, 'pos_shortcut' | 'is_active'>> & { initial_selling_price?: string; shortcut_station_id?: number }
 
 export type ItemList = {
   items: Item[]

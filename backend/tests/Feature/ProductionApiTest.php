@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\OperationalNotification;
+use App\Models\Price;
 use App\Models\Production;
 use App\Models\Station;
 use App\Models\StationItem;
@@ -129,6 +131,137 @@ class ProductionApiTest extends TestCase
         $this->assertSame(Production::STATUS_PENDING_CONFIRMATION, $production->fresh()->status);
     }
 
+    public function test_costing_approves_pending_product_and_confirms_with_its_station_price(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $other = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
+        $item->update(['approval_status' => Item::APPROVAL_PENDING, 'created_by_id' => $recorder->id, 'requested_by_station_id' => $station->id]);
+        $production = $this->submitted($station, $item, $recorder, '20.00');
+        Price::query()->create(['station_id' => $other->id, 'item_id' => $item->id, 'amount' => '180.00', 'is_active' => true]);
+        $path = "/api/productions/{$production->id}";
+        $line = $production->items()->firstOrFail();
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->getJson($path)->assertOk()->assertJsonPath('production.items.0.currentSellingPrice', null);
+        $this->postJson("/api/items/{$item->id}/approve")->assertOk();
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->postJson('/api/prices', ['item_id' => $item->id, 'station_id' => $station->id, 'amount' => '120.00'])->assertCreated();
+        $this->getJson($path)->assertOk()->assertJsonPath('production.items.0.currentSellingPrice', '120.00');
+        $this->postJson("$path/confirm", ['items' => [[
+            'id' => $line->id, 'quantityConfirmed' => '18.00', 'confirmationNote' => 'Two short', 'quantityReported' => '90.00',
+        ]], 'station_id' => $other->id])->assertOk()
+            ->assertJsonPath('production.items.0.quantityReported', '20.00')
+            ->assertJsonPath('production.items.0.variance', '-2.00');
+        $this->assertDatabaseHas('station_items', ['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '18.00']);
+        $this->assertDatabaseMissing('station_items', ['station_id' => $other->id, 'item_id' => $item->id]);
+        $this->assertDatabaseCount('prices', 2);
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_unit_change_and_inactive_product_block_confirmation(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $production = $this->submitted($station, $item, $recorder, '10.00');
+        $path = "/api/productions/{$production->id}";
+        $payload = ['items' => [['id' => $production->items()->firstOrFail()->id, 'quantityConfirmed' => '10.00']]];
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => null]));
+        $this->getJson($path)->assertConflict();
+        $this->postJson("$path/confirm", $payload)->assertConflict();
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $item->update(['units_backup' => 'kg']);
+        $this->postJson("$path/confirm", $payload)->assertUnprocessable()->assertJsonValidationErrors('items');
+        $item->update(['units_backup' => 'pcs', 'is_active' => false]);
+        $this->postJson("$path/confirm", $payload)->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertDatabaseCount('station_items', 0);
+        $item->update(['is_active' => true]);
+        $this->postJson("$path/confirm", $payload)->assertOk();
+        $this->assertDatabaseCount('prices', 0);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
+        Sanctum::actingAs($cashier);
+        $this->getJson('/api/pos/items')->assertOk()->assertJsonCount(0, 'data');
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $item->id, 'amount' => '25.00', 'is_active' => true]);
+        $this->getJson('/api/pos/items')->assertOk()->assertJsonPath('data.0.price', '25.00');
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_production_stock_overflow_rolls_back_all_lines(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $other = $item->replicate();
+        $other->item_code = 'OVERFLOW';
+        $other->save();
+        StationItem::query()->create(['station_id' => $station->id, 'item_id' => $other->id, 'quantity' => '9999999999.99']);
+        Sanctum::actingAs($recorder);
+        $draft = $this->postJson('/api/productions', ['items' => [
+            ['itemId' => $item->id, 'quantity' => '0.01'], ['itemId' => $other->id, 'quantity' => '0.01'],
+        ]])->assertCreated()->json('production');
+        $path = "/api/productions/{$draft['id']}";
+        $this->postJson("$path/submit")->assertOk();
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->postJson("$path/confirm", ['items' => array_map(fn ($line) => [
+            'id' => $line['id'], 'quantityConfirmed' => '0.01',
+        ], $draft['items'])])->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertDatabaseCount('station_items', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseHas('item_deliveries', ['id' => $draft['id'], 'status' => Production::STATUS_PENDING_CONFIRMATION]);
+        $this->assertDatabaseMissing('operational_notifications', ['type' => 'PRODUCTION_CONFIRMED']);
+    }
+
+    public function test_movement_failure_rolls_back_stock_and_confirmation(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $production = $this->submitted($station, $item, $recorder, '2.00');
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $line = $production->items()->sole();
+        $event = 'eloquent.creating: '.InventoryMovement::class;
+        $events = InventoryMovement::getEventDispatcher();
+        $events->listen($event, static fn () => throw new \RuntimeException('Simulated posting failure'));
+        try {
+            $this->postJson("/api/productions/{$production->id}/confirm", ['items' => [
+                ['id' => $line->id, 'quantityConfirmed' => '2.00'],
+            ]])->assertServerError();
+        } finally {
+            $events->forget($event);
+        }
+        $this->assertNull($line->fresh()->quantity_received);
+        $this->assertSame(Production::STATUS_PENDING_CONFIRMATION, $production->fresh()->status);
+        $this->assertDatabaseCount('station_items', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseMissing('operational_notifications', ['type' => 'PRODUCTION_CONFIRMED']);
+    }
+
+    public function test_produced_stock_can_sell_out_and_restock_at_same_price(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $costing = User::factory()->costing()->create(['station_id' => $station->id]);
+        $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
+        $production = $this->submitted($station, $item, $recorder, '2.25');
+        Sanctum::actingAs($costing);
+        $this->postJson("/api/productions/{$production->id}/confirm", ['items' => [[
+            'id' => $production->items()->firstOrFail()->id, 'quantityConfirmed' => '2.25',
+        ]]])->assertOk();
+        Sanctum::actingAs($cashier);
+        $sale = ['items' => [['itemId' => $item->id, 'quantity' => '2.25', 'expectedUnitPrice' => '25.00']], 'paymentMethod' => 'cash', 'cashReceived' => '100.00'];
+        $this->postJson('/api/pos/checkout', $sale)->assertUnprocessable();
+        Sanctum::actingAs($costing);
+        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '25.00'])->assertCreated();
+        Sanctum::actingAs($cashier);
+        $this->getJson('/api/pos/items')->assertOk()->assertJsonPath('data.0.price', '25.00');
+        $this->postJson('/api/pos/checkout', $sale)->assertCreated();
+        $this->postJson('/api/pos/checkout', $sale)->assertUnprocessable();
+        $this->assertSame('0.00', StationItem::query()->sole()->quantity);
+        $this->assertDatabaseHas('order_items', ['item_id' => $item->id, 'unit_price' => '25.00', 'quantity' => '2.25']);
+
+        $restock = $this->submitted($station, $item, $recorder, '0.75');
+        Sanctum::actingAs($costing);
+        $this->postJson("/api/productions/{$restock->id}/confirm", ['items' => [[
+            'id' => $restock->items()->firstOrFail()->id, 'quantityConfirmed' => '0.75',
+        ]]])->assertOk();
+        $this->assertSame('0.75', StationItem::query()->sole()->quantity);
+        $this->assertDatabaseCount('prices', 1);
+        $this->assertDatabaseCount('inventory_movements', 3);
+    }
+
     public function test_role_station_and_owner_authorization_match_production_business_rule(): void
     {
         [$station, $item, $recorder] = $this->context();
@@ -179,7 +312,7 @@ class ProductionApiTest extends TestCase
         $this->assertDatabaseHas('item_deliveries', ['id' => $id, 'status' => 'RECEIVED_WITH_VARIANCE']);
     }
 
-    public function test_product_approval_gate_remains_enforced_for_production(): void
+    public function test_own_pending_product_can_be_reported_but_cannot_post_inventory_before_approval(): void
     {
         [$station, , $recorder] = $this->context();
         $pending = Item::query()->create([
@@ -189,8 +322,23 @@ class ProductionApiTest extends TestCase
         ]);
         Sanctum::actingAs($recorder);
 
-        $this->postJson('/api/productions', ['items' => [['itemId' => $pending->id, 'quantity' => '1.00']]])
-            ->assertUnprocessable()->assertJsonValidationErrors('items');
+        $payload = ['productionDate' => '2026-01-01', 'items' => [['itemId' => $pending->id, 'quantity' => '1.00']]];
+        $other = User::factory()->production()->create(['station_id' => $station->id]);
+        Sanctum::actingAs($other);
+        $this->postJson('/api/productions', $payload)->assertUnprocessable()->assertJsonValidationErrors('items');
+
+        Sanctum::actingAs($recorder);
+        $draft = $this->postJson('/api/productions', $payload)->assertCreated()
+            ->assertJsonPath('production.productionDate', '2026-01-01')
+            ->assertJsonPath('production.items.0.approvalStatus', 'PENDING')->json('production');
+        $this->postJson("/api/productions/{$draft['id']}/submit")->assertOk();
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->postJson("/api/productions/{$draft['id']}/confirm", [
+            'items' => [['id' => $draft['items'][0]['id'], 'quantityConfirmed' => '1.00']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertDatabaseCount('station_items', 0);
     }
 
     public function test_history_search_and_direct_access_are_scoped_before_results(): void

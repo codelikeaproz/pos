@@ -25,6 +25,11 @@ export function createItem(input: ItemInput): Promise<ItemResponse> {
   return apiRequest('/api/items', { method: 'POST', body: input })
 }
 
+export async function loadItem(id: number, stationId?: number): Promise<Item> {
+  const scope = stationId === undefined ? '' : `?shortcut_station_id=${stationId}`
+  return (await apiRequest<{ item: Item }>(`/api/items/${id}${scope}`)).item
+}
+
 export function updateItem(id: number, input: ItemInput): Promise<ItemResponse> {
   return apiRequest(`/api/items/${id}`, { method: 'PUT', body: input })
 }

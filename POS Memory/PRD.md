@@ -1,4 +1,6 @@
 
+
+Phase 10.29E lets Production users record and submit their own Station’s drafts, including their own Pending Products. Submission freezes reported data without posting inventory. Products must be active and approved before confirmation.
 ---
 
 # University HomeStay POS

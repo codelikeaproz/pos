@@ -1,5 +1,13 @@
 # Database Schema — legacy field notes
 
+The `station_item_shortcuts` table owns POS shortcuts. Each Station and Product can have one assignment. Shortcut numbers are unique within the Station. The migration copies legacy shortcuts for Products with existing Station Inventory rows. The old Item column is retained as a migration source.
+
+Phase 10.29G verified two-decimal stock and movement storage and the unique Station/Product balance in MariaDB. It uses the existing schema and rejects balances beyond DECIMAL(12,2).
+
+Phase 10.29F reuses the existing Product approval columns, Station Price keys, and Production compatibility tables. Current prices are read for review. No Production price snapshot is stored.
+
+The development baseline defines nullable `item_deliveries.production_date` in the original table creation migration. The original Items migration defines Product approval fields and their foreign keys. Historical rows fall back to the Manila date of `delivered_at`.
+
 > Phase 10.29D storage decision (2026-12-03): no schema migration or destructive rename is introduced. Active `Production` and `ProductionItem` models deliberately map to legacy `item_deliveries` and `item_delivery_items`; legacy physical columns retain IDs, foreign keys, timestamps, snapshots, quantities, actors, notes, and historical `DEL-*` identifiers. Read-time compatibility maps old statuses to canonical Production states. New rows store canonical Production states and `PRD-*` numbers. New inventory movements use type `PRODUCTION` and reference type `production_item`; historical `DELIVERY` rows remain unchanged.
 
 > Phase 10.29C.1 reconciliation (updated 2026-12-03): Product approval metadata is defined directly in `create_items_table`: `approval_status`, nullable creator/request/approver foreign keys, and `approved_at`. The temporary forward reconciliation migration was removed under the development migration policy, and MySQL was rebuilt and seeded from the consolidated migration set. Physical inspection confirmed the five expected columns, three restrictive foreign keys, Station-specific Price foreign keys and composite index, all six active roles, zero legacy Delivery users, and zero non-Admin users without a Station.

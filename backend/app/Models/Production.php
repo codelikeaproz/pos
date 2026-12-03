@@ -18,7 +18,7 @@ class Production extends Model
 
     public const STATUS_CONFIRMED_WITH_VARIANCE = 'CONFIRMED_WITH_VARIANCE';
 
-    protected $fillable = ['delivery_number', 'status', 'station_id', 'delivered_by_id', 'received_by_id', 'sender_note', 'receiver_note', 'delivered_at', 'submitted_at', 'received_at'];
+    protected $fillable = ['delivery_number', 'status', 'station_id', 'delivered_by_id', 'received_by_id', 'sender_note', 'receiver_note', 'delivered_at', 'submitted_at', 'received_at', 'production_date'];
 
     protected function casts(): array
     {

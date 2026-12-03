@@ -75,9 +75,9 @@ export function OrTransactionsPage() {
     <header className="page__header"><div><h1 className="page__title">O.R Transactions</h1><p className="page__description">View completed POS Orders as read-only O.R transactions.</p></div></header>
     <div className="transaction-filters page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order number, Customer, Station, or Cashier..." label="Search O.R transactions" className="transaction-search" />
+      {!stationScoped ? <div><Label htmlFor="or-station">Station</Label><select id="or-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
       <div><Label htmlFor="or-from-date">From</Label><Input id="or-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div>
       <div><Label htmlFor="or-to-date">To</Label><Input id="or-to-date" type="date" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} /></div>
-      {!stationScoped ? <div><Label htmlFor="or-station">Station</Label><select id="or-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
     <div className="transaction-summary">{list.total} O.R transaction{list.total === 1 ? '' : 's'}</div>

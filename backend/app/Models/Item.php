@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
@@ -39,6 +40,17 @@ class Item extends Model
             'is_active' => 'boolean',
             'approved_at' => 'datetime',
         ];
+    }
+
+    public function scopeAvailableForProduction(Builder $query, ?User $recorder = null): Builder
+    {
+        return $query->where('is_active', true)->where(function (Builder $eligible) use ($recorder) {
+            $eligible->where('approval_status', self::APPROVAL_APPROVED);
+            if ($recorder !== null) {
+                $eligible->orWhere(fn (Builder $pending) => $pending->where('approval_status', self::APPROVAL_PENDING)
+                    ->where('created_by_id', $recorder->id)->where('requested_by_station_id', $recorder->station_id));
+            }
+        });
     }
 
     public function isLowStock(string $quantity): bool

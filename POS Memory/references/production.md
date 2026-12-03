@@ -1,5 +1,11 @@
 # Production Workflow Reference
 
+Phase 10.29G verifies atomic posting, duplicate confirmation, first inventory creation, and checkout overlap on MariaDB. The submitted and confirmed snapshots retain their original meanings.
+
+Phase 10.29F adds Costing review and explicit quantity verification. A mismatch between the reported unit and current Product unit blocks confirmation until resolved. Product approval and Price changes remain independently saved.
+
+Production users can create Products that are immediately eligible for drafts. Costing confirms the quantities after submission. The active Product requirement and the approval gate for legacy Pending Products still apply before stock is posted.
+
 Production supersedes the former active Item Delivery interpretation after stakeholder clarification. Historical Phase 10.28 Delivery documents remain accurate records of what existed; this file is current authority.
 
 ## Roles and Station authority

@@ -1,6 +1,10 @@
 
+
+Phase 10.29E lets Production users record and submit their own Station’s drafts, including their own Pending Products. Submission freezes reported data without posting inventory. Products must be active and approved before confirmation.
 ---
 # University HomeStay POS
+
+The POS provides Refresh Items so cashiers can reload Station availability and keep their current order.
 
 > Phase 10.29D status (2026-12-03): Production supersedes Item Delivery as the active domain. Production Users record own-Station Drafts and submit reported quantities for same-Station Costing or global Admin confirmation. Active states are Draft, Pending Confirmation, Confirmed, and Confirmed with Variance. Only confirmed quantity may increase Station inventory. Manager is no longer a confirmer. Legacy physical Delivery storage, identifiers, notifications, and `DELIVERY` movements remain preserved for compatibility; all new records use Production APIs/terms, `PRD-*` numbers, and `PRODUCTION` movements.
 

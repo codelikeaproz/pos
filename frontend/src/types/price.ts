@@ -14,6 +14,6 @@ export type PriceList = {
   total: number
 }
 
-export type PriceItemOption = { id: number; item_code: string; name: string }
+export type PriceItemOption = { id: number; item_code: string; name: string; current_price: string | null; price_conflict: boolean }
 export type PriceStationOption = { id: number; name: string }
 export type PriceOptions = { items: PriceItemOption[]; stations: PriceStationOption[]; station: PriceStationOption | null }

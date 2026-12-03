@@ -1,5 +1,7 @@
 # Authentication and User Integrity Context
 
+Costing can review and confirm only its assigned Station’s submitted Production. Missing Station returns 409 and foreign Production IDs return 404. Admin retains global confirmation authority.
+
 ## Current role authority (Phase 10.29A)
 
 - Authority is `users.role`; no Privilege or generic RBAC path is active.

@@ -1,5 +1,9 @@
 # Inventory Context
 
+StationItem is the authoritative physical balance. Each positive confirmed Production line adds stock and writes one PRODUCTION movement in the same transaction. A zero line creates neither.
+
+Confirmed positive quantities post physical inventory even when the Product lacks a Station selling price. POS requires a valid active Station Price in addition to its other availability checks.
+
 ## Read
 
 - [[Architecture]] and [[Rules]]: current inventory architecture and invariants

@@ -14,9 +14,10 @@ export async function loadPrices(search: string, stationId: string, page: number
   return { prices: result.data, currentPage: result.meta.current_page, lastPage: result.meta.last_page, total: result.meta.total }
 }
 
-export async function loadPriceItemOptions(search: string, signal?: AbortSignal): Promise<PriceOptions> {
+export async function loadPriceItemOptions(search: string, stationId: string, signal?: AbortSignal): Promise<PriceOptions> {
   const params = new URLSearchParams()
   if (search) params.set('search', search)
+  if (stationId) params.set('station_id', stationId)
   return apiRequest<PriceOptions>(`/api/price-item-options?${params}`, { signal })
 }
 

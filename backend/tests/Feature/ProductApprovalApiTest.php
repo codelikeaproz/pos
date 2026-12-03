@@ -15,7 +15,7 @@ class ProductApprovalApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_production_request_is_pending_and_cannot_set_approval_metadata_or_activate(): void
+    public function test_production_can_create_product_without_manual_approval_or_stock(): void
     {
         $station = $this->station('First');
         $production = User::factory()->production()->create(['station_id' => $station->id]);
@@ -25,17 +25,34 @@ class ProductApprovalApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('approval_status');
         $this->postJson('/api/items', [...$this->product('BAD'), 'requested_by_station_id' => 999])
             ->assertUnprocessable()->assertJsonValidationErrors('requested_by_station_id');
+        $this->postJson('/api/items', [...$this->product('BAD'), 'pos_shortcut' => 14])
+            ->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
 
         $response = $this->postJson('/api/items', [...$this->product(), 'is_active' => false])
-            ->assertCreated()->assertJsonPath('item.approval_status', 'PENDING')
+            ->assertCreated()->assertJsonPath('item.approval_status', 'APPROVED')
             ->assertJsonPath('item.created_by_id', $production->id)
             ->assertJsonPath('item.requested_by_station_id', $station->id)
             ->assertJsonPath('item.is_active', true);
         $itemId = $response->json('item.id');
         $this->assertNull(Item::query()->findOrFail($itemId)->approved_at);
+        $this->assertDatabaseCount('prices', 0);
+        $this->assertDatabaseCount('station_items', 0);
         $this->postJson("/api/items/{$itemId}/approve")->assertForbidden();
         $this->putJson("/api/items/{$itemId}", [...$this->product(), 'is_active' => false])
-            ->assertOk()->assertJsonPath('item.is_active', true);
+            ->assertForbidden();
+        $this->putJson("/api/items/{$itemId}", [...$this->product(), 'pos_shortcut' => 14])
+            ->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
+
+        $draft = $this->postJson('/api/productions', ['items' => [['itemId' => $itemId, 'quantity' => '2.00']]])
+            ->assertCreated()->json('production');
+        $path = '/api/productions/'.$draft['id'];
+        $this->postJson("$path/submit")->assertOk()->assertJsonPath('production.status', 'PENDING_CONFIRMATION');
+        $this->assertDatabaseCount('station_items', 0);
+
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->postJson("$path/confirm", ['items' => [['id' => $draft['items'][0]['id'], 'quantityConfirmed' => '2.00']]])
+            ->assertOk()->assertJsonPath('production.status', 'CONFIRMED');
+        $this->assertDatabaseHas('station_items', ['item_id' => $itemId, 'station_id' => $station->id, 'quantity' => '2.00']);
     }
 
     public function test_costing_sees_only_own_station_requests_and_approved_catalog(): void
@@ -103,6 +120,48 @@ class ProductApprovalApiTest extends TestCase
             $this->getJson('/api/items')->assertForbidden();
             $this->postJson('/api/items', $this->product($role))->assertForbidden();
         }
+    }
+
+    public function test_costing_can_create_a_product_with_an_initial_price_at_their_station(): void
+    {
+        $own = $this->station('Own');
+        $other = $this->station('Other');
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $own->id]));
+        $this->postJson('/api/items', [...$this->product(), 'initial_selling_price' => '25.50'])
+            ->assertUnprocessable()->assertJsonValidationErrors('initial_selling_price');
+
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $own->id]));
+        $this->postJson('/api/items', [...$this->product(), 'initial_selling_price' => '25.555'])
+            ->assertUnprocessable()->assertJsonValidationErrors('initial_selling_price');
+        $this->postJson('/api/items', [...$this->product(), 'initial_selling_price' => '25.50', 'is_active' => false])
+            ->assertConflict();
+        $this->assertDatabaseCount('items', 0);
+        $this->assertDatabaseCount('prices', 0);
+
+        $id = $this->postJson('/api/items', [...$this->product(), 'initial_selling_price' => '25.50', 'station_id' => $other->id])
+            ->assertCreated()->assertJsonPath('item.approval_status', 'APPROVED')->json('item.id');
+        $this->assertDatabaseHas('prices', ['item_id' => $id, 'station_id' => $own->id, 'amount' => '25.50', 'is_active' => true]);
+        $this->assertDatabaseCount('prices', 1);
+        $this->assertDatabaseCount('station_items', 0);
+    }
+
+    public function test_production_can_find_and_use_products_created_by_costing(): void
+    {
+        $station = $this->station('Main Gate');
+        $otherPending = $this->pending('OTHER', $station);
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $coffee = $this->postJson('/api/items', [...$this->product('N-4'), 'name' => 'Coffee'])
+            ->assertCreated()->json('item');
+
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $station->id]));
+        $this->getJson('/api/items?search=Coffee')->assertOk()->assertJsonPath('data.0.id', $coffee['id']);
+        $this->getJson('/api/items')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/production-options?item_search=Coffee')
+            ->assertOk()->assertJsonPath('items.0.id', $coffee['id']);
+        $this->getJson("/api/items/{$otherPending->id}")->assertNotFound();
+        $this->putJson("/api/items/{$coffee['id']}", $this->product('N-4'))->assertForbidden();
+        $this->postJson('/api/productions', ['items' => [['itemId' => $coffee['id'], 'quantity' => '3.00']]])
+            ->assertCreated()->assertJsonPath('production.items.0.itemName', 'Coffee');
     }
 
     private function station(string $name): Station

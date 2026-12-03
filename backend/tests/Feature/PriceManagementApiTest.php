@@ -62,6 +62,27 @@ class PriceManagementApiTest extends TestCase
         }
     }
 
+    public function test_price_options_show_station_active_price_and_duplicate_amount_is_rejected(): void
+    {
+        [$first, $second] = $this->stations();
+        $item = $this->item();
+        $this->price($first, $item, '20.00');
+        $this->price($first, $item, '30.00', false);
+        $this->price($second, $item, '25.00');
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->getJson('/api/price-item-options?station_id='.$second->id)
+            ->assertOk()->assertJsonPath('items.0.current_price', '25.00');
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $first->id]));
+        $this->getJson('/api/price-item-options?station_id='.$second->id)
+            ->assertOk()->assertJsonPath('items.0.current_price', '20.00')
+            ->assertJsonPath('items.0.price_conflict', false);
+
+        $this->postJson('/api/prices', ['item_id' => $item->id, 'amount' => '20'])
+            ->assertUnprocessable()->assertJsonValidationErrors('amount');
+        $this->assertDatabaseCount('prices', 3);
+    }
+
     public function test_pos_and_checkout_resolve_only_the_authenticated_station_price(): void
     {
         [$first, $second] = $this->stations();

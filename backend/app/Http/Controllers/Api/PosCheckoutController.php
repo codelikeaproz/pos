@@ -10,6 +10,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\Price;
+use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
 use App\Services\OfficialReceiptNumberService;
@@ -47,6 +48,7 @@ class PosCheckoutController extends Controller
             if ($paymentMethod === 'credit' && ! $customer->is_active) {
                 throw ValidationException::withMessages(['customerId' => ['This Customer is inactive and cannot make a new Credit purchase.']]);
             }
+            Station::query()->whereKey($cashier->station_id)->sharedLock()->firstOrFail();
             $requests = collect($requestedItems)->keyBy('itemId');
             $stationItems = StationItem::query()
                 ->where('station_id', $cashier->station_id)
@@ -90,7 +92,7 @@ class PosCheckoutController extends Controller
                 }
 
                 $itemPrices = $activePrices->get($itemId, collect());
-                if ($itemPrices->count() !== 1) {
+                if ($itemPrices->count() !== 1 || $this->parseFixed($itemPrices->first()->amount, 2) <= 0) {
                     throw ValidationException::withMessages(['items' => ['An item has no valid active price. Refresh the cart before payment.']]);
                 }
                 $priceCents = $this->parseFixed($itemPrices->first()->amount, 2);

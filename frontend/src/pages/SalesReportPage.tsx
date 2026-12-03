@@ -82,19 +82,20 @@ export function SalesReportPage() {
 
   return <section className="page sales-report-page">
     <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">Review historical sales and transaction activity.</p></div>{!stationScoped ? <Button variant="outline" disabled={exporting || loading || (period === 'custom' && (!from || !to))} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting…' : 'Export Excel'}</Button> : null}</header>
-    <div className="sales-report__filters">
+    <div className="page-filter-bar">
+      <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order, Customer, Cashier, or Station..." label="Search sales transactions" />
       <div><Label htmlFor="report-period">Period</Label><select id="report-period" className="ui-input" value={period} onChange={(event) => { setPeriod(event.target.value as SalesReportPeriod); setPage(1) }}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="this_month">This Month</option><option value="custom">Custom Range</option></select></div>
-      <div><Label htmlFor="report-from">From</Label><Input id="report-from" type="date" disabled={period !== 'custom'} value={period === 'custom' ? from : data?.filters.from ?? ''} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></div>
-      <div><Label htmlFor="report-to">To</Label><Input id="report-to" type="date" disabled={period !== 'custom'} min={from || undefined} value={period === 'custom' ? to : data?.filters.to ?? ''} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></div>
       {!stationScoped ? <div><Label htmlFor="report-station">Station</Label><select id="report-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{data?.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
       <div><Label htmlFor="report-payment">Payment Method</Label><select id="report-payment" className="ui-input" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setPage(1) }}><option value="">All</option><option value="cash">Cash</option><option value="credit">Credit / Utang</option></select></div>
+      <div><Label htmlFor="report-from">From</Label><Input id="report-from" type="date" disabled={period !== 'custom'} value={period === 'custom' ? from : data?.filters.from ?? ''} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></div>
+      <div><Label htmlFor="report-to">To</Label><Input id="report-to" type="date" disabled={period !== 'custom'} min={from || undefined} value={period === 'custom' ? to : data?.filters.to ?? ''} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></div>
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
     <div className="sales-report__summary" aria-busy={loading}>{[
       ['Product Sales', formatPrice(summary?.productSales ?? '0')], ['MISC', formatPrice(summary?.miscSales ?? '0')], ['Total Sales', formatPrice(summary?.totalSales ?? '0')], ['Void Sales', formatPrice(summary?.voidSales ?? '0')], ['Transactions', summary?.transactions ?? 0], ['Credit / Utang', formatPrice(summary?.creditSales ?? '0')], ['Senior Discounts', formatPrice(summary?.seniorDiscounts ?? '0')]
     ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
     <section className="sales-report__transactions">
-      <div className="sales-report__transactions-head"><div><h2>Sales Transactions</h2><p>{data?.orders.meta.total ?? 0} transaction{data?.orders.meta.total === 1 ? '' : 's'}</p></div><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order, Customer, Cashier, or Station..." label="Search sales transactions" /></div>
+      <div className="sales-report__transactions-head"><div><h2>Sales Transactions</h2><p>{data?.orders.meta.total ?? 0} transaction{data?.orders.meta.total === 1 ? '' : 's'}</p></div></div>
       {loading ? <LoadingState label="Loading sales report…" /> : <Table columns={columns} rows={data?.orders.data ?? []} rowKey={(row) => String(row.id)} emptyMessage="No sales transactions found for the selected filters." />}
       {data && !loading ? <Pagination currentPage={data.orders.meta.current_page} lastPage={data.orders.meta.last_page} label="Sales Report" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} /> : null}
     </section>

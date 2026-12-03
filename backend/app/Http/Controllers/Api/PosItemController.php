@@ -20,13 +20,16 @@ class PosItemController extends Controller
         }
         $search = $request->string('search')->trim()->toString();
         $activePrices = fn ($prices) => $prices->where('station_id', $user->station_id)->where('is_active', true);
-        $items = StationItem::query()->with(['item.prices' => $activePrices])->where('station_id', $user->station_id)
-            ->whereHas('item', fn ($query) => $query->where('is_active', true)->where('approval_status', 'APPROVED')->whereNotNull('pos_shortcut')
+        $items = StationItem::query()->with(['item.prices' => $activePrices])->where('station_items.station_id', $user->station_id)
+            ->whereHas('item', fn ($query) => $query->where('is_active', true)->where('approval_status', 'APPROVED')
                 ->whereHas('prices', $activePrices, '=', 1)
+                ->whereHas('prices', fn ($prices) => $activePrices($prices)->where('amount', '>', 0))
                 ->when($search !== '', fn ($match) => $match->where(fn ($values) => $values
-                    ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")->orWhere('pos_shortcut', $search))))
-            ->join('items', 'items.id', '=', 'station_items.item_id')->select('station_items.*')
-            ->orderBy('items.pos_shortcut')->limit(100)->get();
+                    ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")->orWhere('station_item_shortcuts.shortcut', $search))))
+            ->join('station_item_shortcuts', fn ($join) => $join->on('station_item_shortcuts.station_id', '=', 'station_items.station_id')
+                ->on('station_item_shortcuts.item_id', '=', 'station_items.item_id'))
+            ->select('station_items.*', 'station_item_shortcuts.shortcut as station_shortcut')
+            ->orderBy('station_item_shortcuts.shortcut')->limit(100)->get();
 
         return response()->json(['items' => PosItemResource::collection($items)->resolve($request)]);
     }
@@ -76,16 +79,19 @@ class PosItemController extends Controller
         $activePrices = fn ($prices) => $prices->where('station_id', $user->station_id)->where('is_active', true);
         $stationItems = StationItem::query()
             ->with(['item.prices' => $activePrices])
-            ->where('station_id', $user->station_id)
+            ->where('station_items.station_id', $user->station_id)
             ->whereHas('item', fn ($query) => $query->where('is_active', true)->where('approval_status', 'APPROVED')
-                ->whereHas('prices', $activePrices, '=', 1))
+                ->whereHas('prices', $activePrices, '=', 1)
+                ->whereHas('prices', fn ($prices) => $activePrices($prices)->where('amount', '>', 0)))
             ->when($searchTerm !== '', fn ($query) => $query->whereHas('item', fn ($itemQuery) => $itemQuery
                 ->where('name', 'like', "%{$searchTerm}%")
                 ->orWhere('item_code', 'like', "%{$searchTerm}%")
-                ->orWhere('pos_shortcut', $searchTerm)
+                ->orWhere('station_item_shortcuts.shortcut', $searchTerm)
                 ->orWhere('units_backup', 'like', "%{$searchTerm}%")))
             ->join('items', 'items.id', '=', 'station_items.item_id')
-            ->select('station_items.*')
+            ->leftJoin('station_item_shortcuts', fn ($join) => $join->on('station_item_shortcuts.station_id', '=', 'station_items.station_id')
+                ->on('station_item_shortcuts.item_id', '=', 'station_items.item_id'))
+            ->select('station_items.*', 'station_item_shortcuts.shortcut as station_shortcut')
             ->when($searchTerm !== '', fn ($query) => $query->orderByRaw('CASE WHEN LOWER(items.item_code) = LOWER(?) THEN 0 ELSE 1 END', [$searchTerm]))
             ->orderBy('items.name')
             ->paginate($this->pageSize($request, 15))

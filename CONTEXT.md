@@ -1,5 +1,9 @@
 # University HomeStay POS Context Router
 
+For Production inventory posting, MariaDB locking, and POS sellability, start with `POS Memory/phases/10.29G-production-inventory-pos/CONTEXT.md` and the inventory and checkout references.
+
+For Costing Production confirmation and Station pricing review, start with `POS Memory/phases/10.29F-costing-confirmation-pricing/CONTEXT.md` and the production and pricing references.
+
 Current Production authority: Phase 10.29D supersedes active Item Delivery terminology with Production while preserving the hardened transaction boundary through a documented legacy physical-storage compatibility layer. Load `POS Memory/phases/10.29D-delivery-to-production/CONTEXT.md` and `POS Memory/references/production.md` for Production ownership, states, confirmation, variance, inventory, routes, or legacy compatibility. Phase 10.29C adds Production Product requests and Station-scoped Costing approval; Phase 10.29C.1 confirms the development MySQL schema; Phase 10.29B makes selling prices Station-specific.
 
 Current baseline: Phases 10.24 and 10.25 are implemented and stakeholder-accepted after manual logic testing. F8 classifies the current item cart as a MISC Order with required audit details, the normal Cash/Credit checkout, stock deduction, discount, shared O.R, and MISC receipt wording. F11 and the Admin/Accounting Cashier Report show net regular Product Sales grouped by cashier; MISC stays excluded from Cashier Report but appears as its own category in Sales Report/export. Phase 10.23A Accounting/Credit remains active.

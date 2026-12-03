@@ -1,5 +1,7 @@
 # Checkout Context
 
+Checkout locks the Station before reading its balances and revalidates Product approval, activation, stock, and the current Price. Refresh Items updates the catalog and preserves the cart.
+
 ## Read
 
 - [[Architecture]] and [[Rules]]: POS checkout, payment, discount, inventory, and transaction rules

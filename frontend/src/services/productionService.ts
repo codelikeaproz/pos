@@ -1,9 +1,10 @@
 import { apiRequest } from './apiClient'
 import type { Production, ProductionList, ProductionOptions } from '../types/production'
 
-export async function loadProductions(search: string, stationId: string, page: number, perPage: number, signal?: AbortSignal): Promise<ProductionList> {
+export async function loadProductions(search: string, stationId: string, page: number, perPage: number, signal?: AbortSignal, filters?: { status: string; from: string; to: string }): Promise<ProductionList> {
   const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
   if (search) params.set('search', search)
+  for (const [key, value] of Object.entries(filters ?? {})) if (value) params.set(key, value)
   if (stationId) params.set('station_id', stationId)
   const result = await apiRequest<{ data: Production[]; meta: { current_page: number; last_page: number; total: number } }>(`/api/productions?${params}`, { signal })
   return { productions: result.data, currentPage: result.meta.current_page, lastPage: result.meta.last_page, total: result.meta.total }
@@ -20,13 +21,13 @@ export async function loadProduction(id: number, signal?: AbortSignal): Promise<
   return result.production
 }
 
-export async function updateProduction(id: number, stationId: number, productionNote: string, items: Array<{ itemId: number; quantity: string }>): Promise<Production> {
-  const result = await apiRequest<{ production: Production }>(`/api/productions/${id}`, { method: 'PUT', body: { stationId, productionNote: productionNote || null, items } })
+export async function updateProduction(id: number, stationId: number, productionDate: string, productionNote: string, items: Array<{ itemId: number; quantity: string }>): Promise<Production> {
+  const result = await apiRequest<{ production: Production }>(`/api/productions/${id}`, { method: 'PUT', body: { stationId, productionDate, productionNote: productionNote || null, items } })
   return result.production
 }
 
-export async function createProduction(stationId: number, productionNote: string, items: Array<{ itemId: number; quantity: string }>): Promise<Production> {
-  const result = await apiRequest<{ production: Production }>('/api/productions', { method: 'POST', body: { stationId, productionNote: productionNote || null, items } })
+export async function createProduction(stationId: number, productionDate: string, productionNote: string, items: Array<{ itemId: number; quantity: string }>): Promise<Production> {
+  const result = await apiRequest<{ production: Production }>('/api/productions', { method: 'POST', body: { stationId, productionDate, productionNote: productionNote || null, items } })
   return result.production
 }
 

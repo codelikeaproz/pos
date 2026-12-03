@@ -20,7 +20,7 @@ const EMPTY_LIST: ItemList = { items: [], currentPage: 1, lastPage: 1, total: 0,
 
 function fieldErrorsFrom(error: unknown): ItemFieldErrors {
   if (!(error instanceof ApiError)) return {}
-  return { item_code: error.errors.item_code?.[0], pos_shortcut: error.errors.pos_shortcut?.[0], name: error.errors.name?.[0], units_backup: error.errors.units_backup?.[0], unit: error.errors.unit?.[0] }
+  return { item_code: error.errors.item_code?.[0], pos_shortcut: error.errors.pos_shortcut?.[0], name: error.errors.name?.[0], units_backup: error.errors.units_backup?.[0], unit: error.errors.unit?.[0], initial_selling_price: error.errors.initial_selling_price?.[0] }
 }
 
 export function ItemsPage() {
@@ -77,7 +77,8 @@ export function ItemsPage() {
   async function changeStatus(item: Item, isActive: boolean): Promise<void> {
     setSubmitting(true); setFormError(null)
     try {
-      const response = await updateItem(item.id, { ...item, is_active: isActive })
+      const { item_code, name, unit, units_backup } = item
+      const response = await updateItem(item.id, { item_code, name, unit, units_backup, is_active: isActive })
       setDeactivateTarget(null); showToast(response.message); await refreshItems()
     } catch (error) { setFormError(getUserFacingApiMessage(error)) }
     finally { setSubmitting(false) }
@@ -100,7 +101,7 @@ export function ItemsPage() {
   return (
     <section className="page item-page">
       <header className="page__header item-page__header">
-        <div><h1 className="page__title">{role === 'production' ? 'Product Requests' : 'Product Management'}</h1><p className="page__description">{role === 'production' ? 'Create Products for Costing approval.' : 'Manage Product definitions. Selling prices are managed separately by Station.'}</p></div>
+        <div><h1 className="page__title">{role === 'production' ? 'Product Requests' : 'Product Management'}</h1><p className="page__description">{role === 'production' ? 'Add Products for Production. Costing confirms quantities after you submit a Production draft.' : 'Manage Product definitions. Selling prices are managed separately by Station.'}</p></div>
         <Button onClick={() => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'create' }) }} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}>Add Item</Button>
       </header>
 
@@ -115,7 +116,7 @@ export function ItemsPage() {
 
       <Modal open={formDialog !== null} title={editingItem ? 'Edit Item' : 'Add Item'} onClose={closeForm} actions={<Button type="submit" form={formId} disabled={submitting} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>{submitting ? 'Saving…' : editingItem ? 'Save Changes' : 'Save Item'}</Button>}>
         {formError ? <Alert tone="error" title="Item could not be saved">{formError}</Alert> : null}
-        {formDialog ? <ItemForm key={formId} formId={formId} item={editingItem} errors={fieldErrors} disabled={submitting} unitSuggestions={unitSuggestions} showStatus={role === 'admin'} onSubmit={(input) => void save(input)} /> : null}
+        {formDialog ? <ItemForm key={formId} formId={formId} item={editingItem} errors={fieldErrors} disabled={submitting} unitSuggestions={unitSuggestions} showStatus={role === 'admin'} showShortcut={role === 'costing'} sellingPriceStation={role === 'costing' && formDialog.mode === 'create' ? currentUser?.station?.name : undefined} onSubmit={(input) => void save(input)} /> : null}
       </Modal>
 
       <Modal open={deactivateTarget !== null} title="Deactivate Item?" onClose={() => { if (!submitting) { setDeactivateTarget(null); setFormError(null) } }} actions={<Button variant="danger" disabled={submitting} onClick={() => deactivateTarget && void changeStatus(deactivateTarget, false)}>Deactivate Item</Button>}>

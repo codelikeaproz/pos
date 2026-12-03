@@ -1,7 +1,36 @@
 
+
 ---
 
 # University HomeStay POS
+
+## Current status — Phases 10.29E through 10.29G
+
+- **10.29E — Production Entry.** Implemented. Production records quantities in Station-scoped drafts and submits them to Costing.
+- **10.29F — Costing Production Confirmation & Pricing.** Implemented. Costing verifies quantities and variance, reviews Product details, and manages Station selling prices.
+- **10.29G — Production Inventory Posting & POS Availability.** Implemented. Confirmation posts verified quantities atomically. POS enforces Station stock and price eligibility, and Refresh Items preserves the cart.
+
+### Additional changes requested after phase implementation
+
+- **Product catalog and approval.** Product Requests and the draft picker share the active approved catalog, including items created by Costing. New Production Products are eligible immediately. Production enters Item Code, Item Name, and Unit and supplies the quantity in the draft. Existing Pending Products keep their legacy approval path. The Production role’s Product Requests table omits the Approval column.
+- **Station POS shortcuts.** Review Product requires a whole-number shortcut. The additive `station_item_shortcuts` migration enforces uniqueness within each Station. POS search and the shortcut directory use the cashier’s Station.
+- **Price entry.** Costing can add an optional first Station price in Add Item. Add Price shows the selected item’s active Station price and disables a duplicate amount. Its Product picker shows item names. Production review can set a missing price, while changes to an existing price go through Price Management.
+- **UI consistency.** Sidebar filter bars align search on the left and dates on the right. The Production Draft aligns Station with date and search with the red New Product action. Production and Costing reuse the Unit datalist. Confirmation uses compact quantity inputs, a red Match Reported Quantities action, and Product names without codes. The final confirmation dialog shows the posting message and any pricing warning. Product approval and price activation use check icons.
+- **Development migration consolidation.** The two temporary migration files were removed after consolidating Product approval and Production Date in the original table definitions. The Station shortcut table is a separate additive migration for the later shortcut change.
+
+Latest verification passed with **231 Laravel tests and 1,875 assertions**, Pint, TypeScript, and the Electron production build. Local MariaDB is reachable, and the Station shortcut migration is applied. Manual Electron walkthrough and Phase 10.29H — Production Notifications & History remain pending.
+
+## Phase 10.29G Handoff — Production Inventory Posting & POS Availability
+
+Development schema consolidation removed the two temporary Phase 10.29E migrations. Product approval is defined in the original Items migration and Production Date is defined in the original Item Deliveries migration. An earlier MariaDB startup failure blocked the reset at the time. The current migration ledger is reachable and shows all migrations applied, including the later Station shortcut table.
+
+Production posting and POS checkout coordinate through Station and balance locks. The MariaDB probe passed same-record, shared-balance, first-balance, and checkout races. Run future concurrency probes on a dedicated MariaDB instance, because the earlier probe's temporary schema was on the shared XAMPP instance. POS can refresh Station items while keeping the cart. Manual Electron verification remains pending. See [[phases/10.29G-production-inventory-pos/CONTEXT|Phase 10.29G context]]. Next is Phase 10.29H.
+
+## Phase 10.29F Handoff — Costing Production Confirmation & Pricing
+
+Costing starts in Pending Confirmation at its assigned Station. The Production detail links Product corrections, explicit approval, and explicit Station Price changes to existing endpoints and preserves entered quantities during review. Confirmation checks active approval, units, confirmed quantities, and variance notes before posting stock. Unpriced approved stock can enter inventory and remains unavailable at POS until priced.
+
+See [[phases/10.29F-costing-confirmation-pricing/CONTEXT|Phase 10.29F context]]. Next is Phase 10.29G.
 
 ## Phase 10.29D Handoff — Delivery-to-Production domain refactor (2026-12-03)
 

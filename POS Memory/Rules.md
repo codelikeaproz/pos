@@ -1,5 +1,11 @@
 # University HomeStay POS
 
+Phase 10.29G adds only positive confirmed quantities to Station stock using exact hundredths. Positive posted stock is sellable only with an approved, active Product and one valid positive active Price at the same Station.
+
+Phase 10.29F requires active, approved Products and matching submitted/current units at confirmation. Positive verified stock can be posted without a Station Price. POS requires a valid Station Price to sell it.
+
+Production users can create Products that are immediately eligible for drafts. Costing confirms the quantities after submission. The active Product requirement and the approval gate for legacy Pending Products still apply before stock is posted.
+
 ## Development Rules
 
 ### Phase 10.29D — Production domain
@@ -14,7 +20,7 @@
 
 ### Phase 10.29C — Product approval
 
-- Product identity remains global. Production creates Pending Products with server-derived creator and request Station. Production may edit only its own Pending requests and cannot approve, activate, price, or set approval metadata.
+- Product identity remains global. New Production Products are immediately eligible for drafts, with server-derived creator and request Station. Production can edit its own legacy Pending requests. Approval, activation, and pricing actions remain restricted.
 - Costing may create approved Products, edit global Product definitions, and approve only Pending requests from its assigned Station. Admin has global approval authority and sole activation control. Manager, Cashier, and Accounting have no Product Management access.
 - Approval and active state are distinct. A Pending Product is never priceable or sellable. POS requires Approved + Active + own-Station stock + exactly one active own-Station Price; checkout validates again under lock. Approval alone creates no stock, Price, movement, or Production confirmation.
 - Existing Products default to Approved without fabricating approver identity or time. Product deletion is unavailable; deactivation preserves history. Request Station is approval context, not Product ownership.

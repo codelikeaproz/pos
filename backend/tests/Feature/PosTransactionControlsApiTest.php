@@ -121,15 +121,30 @@ class PosTransactionControlsApiTest extends TestCase
 
     public function test_pos_shortcuts_are_unique_searchable_and_station_scoped(): void
     {
-        [$cashier, , $item] = $this->context();
-        $item->update(['pos_shortcut' => 1]);
-        Sanctum::actingAs($cashier);
-        $this->getJson('/api/pos/shortcuts?search=1')->assertOk()->assertJsonPath('items.0.pos_shortcut', 1);
-
-        Sanctum::actingAs(User::factory()->admin()->create());
+        [$cashier, $station, $item] = $this->context();
+        $other = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
+        $otherCashier = User::factory()->endUser()->create(['station_id' => $other->id]);
         $base = ['item_code' => 'DUP', 'name' => 'Duplicate', 'units_backup' => 'PCS', 'unit' => 'PCS', 'pos_shortcut' => 1];
+        $edit = ['item_code' => $item->item_code, 'name' => $item->name, 'units_backup' => $item->units_backup, 'unit' => $item->unit, 'shortcut_station_id' => $station->id];
+
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->putJson("/api/items/{$item->id}", $edit)->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
+        $this->putJson("/api/items/{$item->id}", $edit + ['pos_shortcut' => 1])->assertOk();
+        $this->putJson("/api/items/{$item->id}", $edit + ['pos_shortcut' => 1])->assertOk();
+        $this->putJson("/api/items/{$item->id}", [...$edit, 'shortcut_station_id' => $other->id, 'pos_shortcut' => 7])->assertNotFound();
         $this->postJson('/api/items', $base)->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
-        $this->postJson('/api/items', array_merge($base, ['item_code' => 'FREE', 'pos_shortcut' => null]))->assertCreated();
+        $this->assertDatabaseMissing('items', ['item_code' => 'DUP']);
+
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $other->id]));
+        $otherItemId = $this->postJson('/api/items', $base + ['initial_selling_price' => '25.00'])->assertCreated()->json('item.id');
+        StationItem::query()->create(['station_id' => $other->id, 'item_id' => $otherItemId, 'quantity' => '3.00']);
+        $this->assertDatabaseCount('station_item_shortcuts', 2);
+
+        Sanctum::actingAs($cashier);
+        $this->getJson('/api/pos/shortcuts?search=1')->assertOk()->assertJsonPath('items.0.pos_shortcut', 1)->assertJsonPath('items.0.id', $item->id);
+        $this->getJson('/api/pos/items?search=1')->assertOk()->assertJsonPath('data.0.pos_shortcut', 1);
+        Sanctum::actingAs($otherCashier);
+        $this->getJson('/api/pos/shortcuts?search=1')->assertOk()->assertJsonPath('items.0.id', $otherItemId);
     }
 
     public function test_misc_checkout_uses_shared_or_sequence_and_normal_order_inventory_path(): void

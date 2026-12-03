@@ -1,5 +1,7 @@
 # Deferred Work Register
 
+Phase 10.29G implemented Production inventory posting and POS availability safeguards. Phase 10.29H owns Production Notifications & History. Daily Reading remains deferred.
+
 Read this before implementing a future-facing feature. A current user request must explicitly activate deferred work.
 
 ## After Phase 10.29A

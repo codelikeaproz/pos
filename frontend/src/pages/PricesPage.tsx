@@ -42,6 +42,11 @@ export function PricesPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [amountError, setAmountError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const selectedItem = options.items.find((item) => String(item.id) === itemId)
+  const currentPrice = selectedItem?.current_price ?? null
+  const samePrice = currentPrice !== null && amount.trim() !== '' && Number(amount) === Number(currentPrice)
+  const validAmount = /^\d{1,8}(\.\d{1,2})?$/.test(amount.trim()) && Number(amount) > 0
+  const canSavePrice = Boolean(selectedItem && validAmount && !samePrice && !selectedItem.price_conflict)
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setPageError(null)
@@ -68,19 +73,22 @@ export function PricesPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    void loadPriceItemOptions(itemSearch, controller.signal).then(setOptions).catch((error) => {
+    void loadPriceItemOptions(itemSearch, stationId, controller.signal).then((value) => {
+      if (!controller.signal.aborted) setOptions(value)
+    }).catch((error) => {
       if (!controller.signal.aborted) setFormError(getUserFacingApiMessage(error))
     })
     return () => controller.abort()
-  }, [itemSearch])
+  }, [itemSearch, stationId, addOpen])
 
   function openAdd(): void {
+    setOptions((current) => ({ ...current, items: [] }))
     setItemId(''); setAmount(''); setItemSearchInput(''); setItemSearch(''); setFormError(null); setAmountError(null); setAddOpen(true)
   }
 
   async function save(): Promise<void> {
     if (admin && !stationId) { setFormError('Select a Station.'); return }
-    if (!itemId) { setFormError('Select an item.'); return }
+    if (!canSavePrice) return
     setSubmitting(true); setFormError(null); setAmountError(null)
     try {
       const result = await addPrice(admin ? Number(stationId) : null, Number(itemId), amount.trim())
@@ -97,7 +105,7 @@ export function PricesPage() {
     { key: 'name', header: 'Item Name', render: (row) => row.item.name },
     { key: 'amount', header: 'Price', align: 'right', render: (row) => money.format(Number(row.amount)) },
     { key: 'status', header: 'Status', render: (row) => <Badge tone={row.isActive ? 'success' : 'error'}>{row.isActive ? 'Active' : 'Inactive'}</Badge> },
-    { key: 'actions', header: 'Actions', align: 'right', render: (row) => row.isActive ? '—' : <Button variant="outline" onClick={() => void activate(row.id)}>Activate</Button> }
+    { key: 'actions', header: 'Actions', align: 'right', render: (row) => row.isActive ? '—' : <Button className="table-icon-action" variant="outline" aria-label={`Activate ${row.item.name} price ${money.format(Number(row.amount))}`} title="Activate price" onClick={() => void activate(row.id)} icon={<AppIcons.activate size={iconSize} strokeWidth={iconStroke} />} /> }
   ]
 
   async function activate(id: number): Promise<void> {
@@ -109,14 +117,14 @@ export function PricesPage() {
 
   return <section className="page prices-page">
     <header className="page__header"><div><h1 className="page__title">Price</h1><p className="page__description">Manage product price history and active selling prices.</p></div><Button onClick={openAdd} disabled={admin && !stationId} title={admin && !stationId ? 'Select a Station first' : undefined} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}>Add Price</Button></header>
-    <div className="prices-page__toolbar">
-      <SearchField className="prices-page__search" value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search by item code or name..." label="Search prices" />
+    <div className="page-filter-bar">
+      <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search by item code or name..." label="Search prices" />
       {admin ? <div className="prices-page__station"><Label htmlFor="price-station-filter">Station</Label><select id="price-station-filter" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : <div className="prices-page__station"><Label htmlFor="price-station-filter">Station</Label><select id="price-station-filter" className="ui-input prices-page__assigned-station" value={assignedStation?.id ?? ''} disabled><option value={assignedStation?.id ?? ''}>{assignedStation?.name ?? 'Not assigned'}</option></select></div>}
     </div>
     {pageError ? <Alert tone="error" title="Prices could not be loaded">{pageError}<Button variant="outline" onClick={() => void refresh()}>Try Again</Button></Alert> : null}
     {loading ? <LoadingState label="Loading prices…" /> : <><p className="page__description">{list.total} price record{list.total === 1 ? '' : 's'}</p><Table columns={columns} rows={list.prices} rowKey={(row) => String(row.id)} rowClassName={(row) => row.isActive ? undefined : 'ui-table__row--danger'} emptyMessage="No prices found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Price" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
-    <Modal open={addOpen} title="Add Price" onClose={() => !submitting && setAddOpen(false)} actions={<Button disabled={submitting} onClick={() => void save()} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>Add Price</Button>}>
-      <div className="price-form"><p className="price-form__note">Adding a new price activates it only for the selected Station and Product.</p><SearchField value={itemSearchInput} onChange={(value) => { setItemSearchInput(value); setItemId('') }} onClear={() => { setItemSearchInput(''); setItemId('') }} placeholder="Search item code or name..." label="Find item" /><Label htmlFor="price-item" required>Item</Label><select id="price-item" className="ui-input" value={itemId} onChange={(event) => setItemId(event.target.value)} disabled={submitting}><option value="">Select an item</option>{options.items.map((item) => <option key={item.id} value={item.id}>{item.item_code} — {item.name}</option>)}</select><Label htmlFor="price-amount" required>Selling Price</Label><Input id="price-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={(event) => { setAmount(event.target.value); setAmountError(null) }} disabled={submitting} error={Boolean(amountError)} placeholder="0.00" />{amountError ? <span className="page__field-error">{amountError}</span> : null}{formError ? <Alert tone="error">{formError}</Alert> : null}</div>
+    <Modal open={addOpen} title="Add Price" onClose={() => !submitting && setAddOpen(false)} actions={<Button disabled={submitting || !canSavePrice} onClick={() => void save()} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>Add Price</Button>}>
+      <div className="price-form"><p className="price-form__note">Adding a new price activates it only for the selected Station and Product.</p><SearchField value={itemSearchInput} onChange={(value) => { setItemSearchInput(value); setItemId('') }} onClear={() => { setItemSearchInput(''); setItemId('') }} placeholder="Search item code or name..." label="Find item" /><Label htmlFor="price-item" required>Item</Label><select id="price-item" className="ui-input" value={itemId} onChange={(event) => { setItemId(event.target.value); setAmountError(null); setFormError(null) }} disabled={submitting}><option value="">Select an item</option>{options.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{selectedItem ? <p className={currentPrice === null ? 'price-form__note' : 'price-form__current-price'} aria-live="polite">{selectedItem.price_conflict ? 'This item has conflicting active prices.' : currentPrice === null ? 'No active selling price.' : `CURRENT ACTIVE PRICE: ${money.format(Number(currentPrice))}`}</p> : null}<Label htmlFor="price-amount" required>Selling Price</Label><Input id="price-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={(event) => { setAmount(event.target.value); setAmountError(null) }} disabled={submitting} error={Boolean(amountError)} placeholder="0.00" />{samePrice ? <span className="page__field-help">This amount is already active.</span> : null}{amountError ? <span className="page__field-error">{amountError}</span> : null}{formError ? <Alert tone="error">{formError}</Alert> : null}</div>
     </Modal>
   </section>
 }

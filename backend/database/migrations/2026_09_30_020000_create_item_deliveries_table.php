@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId('received_by_id')->nullable()->constrained('users')->restrictOnDelete();
             $table->text('sender_note')->nullable();
             $table->text('receiver_note')->nullable();
+            $table->date('production_date')->nullable();
             $table->timestamp('delivered_at');
             $table->timestamp('submitted_at')->nullable();
             $table->timestamp('received_at')->nullable();

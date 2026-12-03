@@ -19,6 +19,7 @@ class ProductionResource extends JsonResource
             'productionNote' => $this->sender_note,
             'confirmationNote' => $this->receiver_note,
             'recordedAt' => $this->delivered_at->toIso8601String(),
+            'productionDate' => $this->production_date ?? $this->delivered_at->copy()->setTimezone('Asia/Manila')->toDateString(),
             'submittedAt' => $this->submitted_at?->toIso8601String(),
             'confirmedAt' => $this->received_at?->toIso8601String(),
             'itemCount' => $this->whenCounted('items'),
@@ -26,12 +27,18 @@ class ProductionResource extends JsonResource
                 $reported = self::toCents((string) $line->quantity_sent);
                 $confirmed = $line->quantity_received === null ? null : self::toCents((string) $line->quantity_received);
                 $variance = $confirmed === null ? null : $confirmed - $reported;
+                $prices = $this->relationLoaded('reviewPrices') ? $this->reviewPrices->get($line->item_id, collect()) : collect();
 
                 return [
                     'id' => $line->id,
                     'itemId' => $line->item_id,
                     'itemCode' => $line->item_code,
                     'itemName' => $line->item_name,
+                    'approvalStatus' => $line->item?->approval_status,
+                    'productActive' => $line->item?->is_active ?? false,
+                    'currentUnit' => $line->item?->units_backup,
+                    'currentSellingPrice' => $this->when($this->relationLoaded('reviewPrices'), fn () => $prices->count() === 1 ? $prices->first()->amount : null),
+                    'priceConflict' => $this->when($this->relationLoaded('reviewPrices'), fn () => $prices->count() > 1),
                     'unit' => $line->unit,
                     'quantityReported' => $line->quantity_sent,
                     'quantityConfirmed' => $line->quantity_received,

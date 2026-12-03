@@ -87,6 +87,7 @@ class SpoilageController extends Controller
         $spoilage = DB::transaction(function () use ($request, $data) {
             $incidentDate = $data['incidentDate'] ?? CarbonImmutable::now('Asia/Manila')->toDateString();
             $requested = collect($data['items'])->sortBy('itemId')->values();
+            Station::query()->whereKey($data['stationId'])->sharedLock()->firstOrFail();
             // Match checkout and Production: lock StationItem rows in Item order before Item rows.
             $stock = StationItem::query()->where('station_id', $data['stationId'])
                 ->whereIn('item_id', $requested->pluck('itemId'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');

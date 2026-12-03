@@ -68,9 +68,9 @@ export function TransactionsPage() {
     <header className="page__header"><div><h1 className="page__title">Transaction History</h1><p className="page__description">Review completed sales and record full or partial Voids.</p></div></header>
     <div className="transaction-filters page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search order number, cashier, or Station..." label="Search transactions" className="transaction-search" />
+      {currentUser?.role === 'admin' ? <div><Label htmlFor="history-station">Station</Label><select id="history-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
       <div><Label htmlFor="from-date">From</Label><Input id="from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div>
       <div><Label htmlFor="to-date">To</Label><Input id="to-date" type="date" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} /></div>
-      {currentUser?.role === 'admin' ? <div><Label htmlFor="history-station">Station</Label><select id="history-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
     <div className="transaction-summary">{list.total} transaction{list.total === 1 ? '' : 's'}</div>

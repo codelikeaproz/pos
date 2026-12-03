@@ -12,7 +12,7 @@ class PosItemResource extends JsonResource
         return [
             'id' => $this->item->id,
             'item_code' => $this->item->item_code,
-            'pos_shortcut' => $this->item->pos_shortcut,
+            'pos_shortcut' => $this->station_shortcut === null ? null : (int) $this->station_shortcut,
             'name' => $this->item->name,
             'unit' => $this->item->units_backup,
             'price' => $this->item->prices->sole()->amount,

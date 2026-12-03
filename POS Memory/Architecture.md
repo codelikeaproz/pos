@@ -1,4 +1,10 @@
 # University HomeStay POS
+
+Phase 10.29G aligns Production, checkout, and spoilage around Station-first locking followed by ordered balance and Product locks. Production takes the exclusive Station lock for first-balance creation.
+
+Phase 10.29F connects Production review to the existing Product and Station Price endpoints. Confirmation retains a separate, atomic stock-posting transaction.
+
+Production users can create Products that are immediately eligible for drafts. Costing confirms the quantities after submission. The active Product requirement and the approval gate for legacy Pending Products still apply before stock is posted.
 ## Architecture
 
 > Phase 10.29D (2026-12-03): Production is the active domain and API/UI route (`/api/productions`, `/productions`). The application uses `Production` and `ProductionItem`, `DRAFT → PENDING_CONFIRMATION → CONFIRMED | CONFIRMED_WITH_VARIANCE`, recorder ownership, same-Station Costing confirmation, and Admin global access. Manager has no Production access. To preserve IDs, foreign keys, historical `DEL-*` numbers, notifications, and ledger references, these models intentionally retain `item_deliveries`, `item_delivery_items`, and legacy physical columns as a compatibility storage layer. New records use `PRD-*`; new stock entries use `PRODUCTION` movements. Historical `DELIVERY` rows and old stored statuses remain readable. See [[references/production|Production Workflow]].

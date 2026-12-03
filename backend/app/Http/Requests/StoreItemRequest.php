@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreItemRequest extends FormRequest
@@ -16,13 +17,19 @@ class StoreItemRequest extends FormRequest
     {
         return [
             'item_code' => ['required', 'string', 'max:100', 'unique:items,item_code'],
-            'pos_shortcut' => ['nullable', 'integer', 'min:1', 'unique:items,pos_shortcut'],
+            'pos_shortcut' => $this->user()->role === UserRole::Production
+                ? ['missing']
+                : ['nullable', 'integer', 'min:1', 'max:4294967295'],
+            'shortcut_station_id' => $this->user()->role === UserRole::Admin ? ['sometimes', 'required', 'integer', 'exists:stations,id'] : ['missing'],
             'name' => ['required', 'string', 'max:255'],
             'quantity' => ['prohibited'],
             'units_backup' => ['required', 'string', 'max:50'],
             'unit' => ['required', 'string', 'max:20'],
             'reorder_point' => ['prohibited'],
             'price' => ['prohibited'],
+            'initial_selling_price' => $this->user()->role === UserRole::Costing
+                ? ['nullable', ...StorePriceRequest::AMOUNT_RULES]
+                : ['missing'],
             'is_active' => ['sometimes', 'boolean'],
             'approval_status' => ['prohibited'],
             'created_by_id' => ['prohibited'],

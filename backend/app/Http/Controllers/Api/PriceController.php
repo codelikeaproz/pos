@@ -39,18 +39,27 @@ class PriceController extends Controller
 
     public function options(Request $request): JsonResponse
     {
-        $validated = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'station_id' => ['nullable', 'integer', 'exists:stations,id'],
+        ]);
         $search = trim($validated['search'] ?? '');
         $user = $request->user()->loadMissing('station');
-        if ($user->role !== UserRole::Admin) {
-            $this->stationAccess->stationId($user);
-        }
+        $stationId = $this->stationAccess->stationId($user, isset($validated['station_id']) ? (int) $validated['station_id'] : null);
 
         return response()->json([
             'items' => Item::query()->where('is_active', true)->where('approval_status', Item::APPROVAL_APPROVED)
+                ->with(['prices' => fn ($prices) => $prices->where('station_id', $stationId)->where('is_active', true)])
                 ->when($search !== '', fn ($query) => $query->where(fn ($items) => $items
                     ->where('item_code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")))
-                ->orderBy('name')->orderBy('item_code')->limit(50)->get(['id', 'item_code', 'name']),
+                ->orderBy('name')->orderBy('item_code')->limit(50)->get(['id', 'item_code', 'name'])
+                ->map(fn (Item $item) => [
+                    'id' => $item->id,
+                    'item_code' => $item->item_code,
+                    'name' => $item->name,
+                    'current_price' => $item->prices->count() === 1 ? $item->prices->first()->amount : null,
+                    'price_conflict' => $item->prices->count() > 1,
+                ]),
             'stations' => $user->role === UserRole::Admin ? Station::query()->orderBy('name')->get(['id', 'name']) : [],
             'station' => $user->role === UserRole::Costing && $user->station
                 ? ['id' => $user->station->id, 'name' => $user->station->name]

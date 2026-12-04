@@ -8,17 +8,20 @@ use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Services\StationAccessService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CustomerController extends Controller
 {
+    public function __construct(private StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
         $search = trim($validated['search'] ?? '');
-        $customers = Customer::query()
-            ->select('customers.*')
+        $customers = $this->withBalances($this->accountingStation($request))
             ->when($request->user()->role === UserRole::EndUser, fn ($query) => $query->where('is_active', true))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('employee_number', 'like', "%{$search}%")
@@ -26,11 +29,6 @@ class CustomerController extends Controller
                 ->orWhere('middle_name', 'like', "%{$search}%")
                 ->orWhere('last_name', 'like', "%{$search}%")
                 ->orWhere('address', 'like', "%{$search}%")))
-            ->selectSub(function ($query) {
-                $query->from('orders')->selectRaw('COALESCE(SUM('.Order::effectiveAmountSql().'), 0)')
-                    ->whereColumn('orders.customer_id', 'customers.id')->where('payment_method', 'credit');
-            }, 'credit_orders_sum_total_amount')
-            ->withSum('creditPayments', 'amount')
             ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate($this->pageSize($request))->withQueryString();
 
         return CustomerResource::collection($customers)->response();
@@ -38,6 +36,7 @@ class CustomerController extends Controller
 
     public function store(StoreCustomerRequest $request): JsonResponse
     {
+        $this->accountingStation($request);
         $customer = Customer::query()->create($request->validated() + ['credit_limit' => '500.00']);
 
         return response()->json(['message' => 'Customer added successfully.', 'customer' => (new CustomerResource($customer))->resolve($request)], 201);
@@ -45,27 +44,37 @@ class CustomerController extends Controller
 
     public function update(StoreCustomerRequest $request, Customer $customer): JsonResponse
     {
+        $stationId = $this->accountingStation($request);
         $data = $request->validated();
         if ($request->user()->role === UserRole::Manager) {
             unset($data['credit_limit']);
         }
         $customer->update($data);
 
-        return response()->json(['message' => 'Customer updated successfully.', 'customer' => (new CustomerResource($this->withBalances($customer)))->resolve($request)]);
+        return response()->json(['message' => 'Customer updated successfully.', 'customer' => (new CustomerResource($this->withBalances($stationId)->findOrFail($customer->id)))->resolve($request)]);
     }
 
     public function updateStatus(Request $request, Customer $customer): JsonResponse
     {
+        $stationId = $this->accountingStation($request);
         $customer->update(['is_active' => $request->validate(['is_active' => ['required', 'boolean']])['is_active']]);
 
-        return response()->json(['message' => $customer->is_active ? 'Customer reactivated successfully.' : 'Customer deactivated successfully.', 'customer' => (new CustomerResource($this->withBalances($customer)))->resolve($request)]);
+        return response()->json(['message' => $customer->is_active ? 'Customer reactivated successfully.' : 'Customer deactivated successfully.', 'customer' => (new CustomerResource($this->withBalances($stationId)->findOrFail($customer->id)))->resolve($request)]);
     }
 
-    private function withBalances(Customer $customer): Customer
+    private function accountingStation(Request $request): ?int
     {
-        return Customer::query()->select('customers.*')->whereKey($customer->id)->selectSub(function ($query) {
+        return $request->user()->role === UserRole::Accounting ? $this->stationAccess->stationId($request->user()) : null;
+    }
+
+    private function withBalances(?int $stationId): Builder
+    {
+        return Customer::query()->select('customers.*')->selectSub(function ($query) use ($stationId) {
             $query->from('orders')->selectRaw('COALESCE(SUM('.Order::effectiveAmountSql().'), 0)')
-                ->whereColumn('orders.customer_id', 'customers.id')->where('payment_method', 'credit');
-        }, 'credit_orders_sum_total_amount')->withSum('creditPayments', 'amount')->firstOrFail();
+                ->whereColumn('orders.customer_id', 'customers.id')->where('payment_method', 'credit')
+                ->when($stationId !== null, fn ($order) => $order->where('orders.station_id', $stationId));
+        }, 'credit_orders_sum_total_amount')->withSum([
+            'creditPayments' => fn ($query) => $query->when($stationId !== null, fn ($payment) => $payment->where('orders.station_id', $stationId)),
+        ], 'amount');
     }
 }

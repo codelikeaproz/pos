@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\UserRole;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,7 +25,7 @@ class CustomerResource extends JsonResource
             'address' => $this->address,
             'creditLimit' => $this->credit_limit,
             'outstandingBalance' => number_format($outstanding, 2, '.', ''),
-            'availableCredit' => number_format($available, 2, '.', ''),
+            'availableCredit' => $request->user()?->role === UserRole::Accounting ? null : number_format($available, 2, '.', ''),
             'isActive' => $this->is_active,
         ];
     }

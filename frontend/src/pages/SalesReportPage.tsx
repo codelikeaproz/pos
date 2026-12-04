@@ -21,7 +21,7 @@ import './sales-report-page.css'
 
 export function SalesReportPage() {
   const { currentUser } = useAuth()
-  const stationScoped = currentUser?.role === 'manager'
+  const stationScoped = currentUser?.role !== 'admin'
   const [period, setPeriod] = useState<SalesReportPeriod>('this_month')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -81,7 +81,7 @@ export function SalesReportPage() {
   const summary = data?.summary
 
   return <section className="page sales-report-page">
-    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">Review historical sales and transaction activity.</p></div>{!stationScoped ? <Button variant="outline" disabled={exporting || loading || (period === 'custom' && (!from || !to))} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting…' : 'Export Excel'}</Button> : null}</header>
+    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">Review historical sales and transaction activity.</p></div>{currentUser?.role !== 'manager' ? <Button variant="outline" disabled={exporting || loading || (period === 'custom' && (!from || !to))} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting…' : 'Export Excel'}</Button> : null}</header>
     <div className="page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order, Customer, Cashier, or Station..." label="Search sales transactions" />
       <div><Label htmlFor="report-period">Period</Label><select id="report-period" className="ui-input" value={period} onChange={(event) => { setPeriod(event.target.value as SalesReportPeriod); setPage(1) }}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="this_month">This Month</option><option value="custom">Custom Range</option></select></div>

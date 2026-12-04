@@ -16,4 +16,5 @@ export type CashierReportData = {
   filters: { period: CashierReportPeriod; from: string; to: string; stationId: number | null }
   stations: Array<{ id: number; name: string }>
   cashiers: CashierReportGroup[]
+  cashierOptions?: Array<{ id: number; name: string }>
 }

@@ -83,7 +83,8 @@ class ProductionApiTest extends TestCase
 
         $this->assertDatabaseHas('station_items', ['station_id' => $station->id, 'item_id' => $item->id, 'quantity' => '4.00']);
         $this->assertDatabaseHas('inventory_movements', ['type' => 'PRODUCTION', 'reference_type' => 'production_item', 'quantity_change' => '4.00']);
-        $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $recorder->id, 'type' => 'PRODUCTION_CONFIRMED']);
+        $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $recorder->id, 'type' => 'PRODUCTION_CONFIRMED_WITH_VARIANCE']);
+        $this->assertDatabaseCount('operational_notifications', 1);
         $this->assertSame('4.00', StationItem::query()->firstOrFail()->quantity);
         $this->assertDatabaseCount('inventory_movements', 1);
     }
@@ -205,6 +206,7 @@ class ProductionApiTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertDatabaseHas('item_deliveries', ['id' => $draft['id'], 'status' => Production::STATUS_PENDING_CONFIRMATION]);
         $this->assertDatabaseMissing('operational_notifications', ['type' => 'PRODUCTION_CONFIRMED']);
+        $this->assertDatabaseMissing('operational_notifications', ['type' => 'PRODUCTION_CONFIRMED_WITH_VARIANCE']);
     }
 
     public function test_movement_failure_rolls_back_stock_and_confirmation(): void
@@ -366,7 +368,15 @@ class ProductionApiTest extends TestCase
         [$station, $item, $recorder] = $this->context();
         $costing = User::factory()->costing()->create(['station_id' => $station->id]);
         $otherCosting = User::factory()->costing()->create(['station_id' => $station->id]);
-        $production = $this->submitted($station, $item, $recorder, '2.00');
+        $foreign = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
+        User::factory()->costing()->create(['station_id' => $foreign->id]);
+        User::factory()->costing()->create(['station_id' => $station->id, 'is_active' => false]);
+        User::factory()->manager()->create(['station_id' => $station->id]);
+        $production = $this->draft($station, $item, $recorder, '2.00');
+        $this->assertDatabaseCount('operational_notifications', 0);
+        $this->postJson("/api/productions/{$production->id}/submit")->assertOk()->assertJsonPath('warning', null);
+        $this->postJson("/api/productions/{$production->id}/submit")->assertConflict();
+        $this->assertDatabaseCount('operational_notifications', 2);
         $notice = OperationalNotification::query()->where('recipient_user_id', $costing->id)->firstOrFail();
 
         Sanctum::actingAs($costing);
@@ -375,11 +385,68 @@ class ProductionApiTest extends TestCase
             ->assertJsonPath('unread', 1)
             ->assertJsonPath('data.0.production_status', Production::STATUS_PENDING_CONFIRMATION);
         $this->patchJson("/api/notifications/{$notice->id}/read")->assertOk();
+        $readAt = $notice->fresh()->read_at;
+        $this->patchJson("/api/notifications/{$notice->id}/read")->assertOk();
+        $this->assertEquals($readAt, $notice->fresh()->read_at);
         $this->assertNotNull($notice->fresh()->read_at);
 
         Sanctum::actingAs($otherCosting);
         $this->patchJson("/api/notifications/{$notice->id}/read")->assertNotFound();
-        $this->assertSame(Production::STATUS_PENDING_CONFIRMATION, $production->fresh()->status);
+        $this->getJson('/api/notifications')->assertOk()->assertJsonPath('unread', 1);
+        $this->patchJson('/api/notifications/read-all', ['recipient_user_id' => $recorder->id])->assertOk();
+        $this->getJson('/api/notifications')->assertOk()->assertJsonPath('unread', 0);
+        $this->assertDatabaseCount('station_items', 0);
+
+        $line = $production->items()->firstOrFail();
+        $this->postJson("/api/productions/{$production->id}/confirm", [
+            'items' => [['id' => $line->id, 'quantityConfirmed' => '2.00']],
+        ])->assertOk();
+        $this->assertDatabaseCount('operational_notifications', 3);
+        $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $recorder->id, 'type' => 'PRODUCTION_CONFIRMED']);
+        $this->getJson('/api/notifications')->assertOk()->assertJsonPath('data.0.production_status', Production::STATUS_CONFIRMED);
+        $this->patchJson('/api/notifications/read-all')->assertOk();
+        $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $recorder->id, 'read_at' => null]);
+
+        $recorder->update(['station_id' => $foreign->id]);
+        Sanctum::actingAs($recorder->fresh());
+        $this->getJson('/api/notifications')->assertOk()
+            ->assertJsonPath('data.0.related_entity_id', null)
+            ->assertJsonPath('data.0.production_status', null)
+            ->assertJsonPath('data.0.title', 'Production record unavailable');
+        $this->getJson("/api/productions/{$production->id}")->assertNotFound();
+    }
+
+    public function test_submission_without_costing_is_available_to_admin(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $production = $this->draft($station, $item, $recorder, '2.00');
+        $this->postJson("/api/productions/{$production->id}/submit")->assertOk()
+            ->assertJsonPath('production.status', Production::STATUS_PENDING_CONFIRMATION)
+            ->assertJsonPath('warning', 'No active Costing user is assigned to this Station. An Admin can still review the submission.');
+        $this->assertDatabaseCount('operational_notifications', 0);
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->getJson("/api/productions/{$production->id}")->assertOk();
+        $this->patchJson('/api/notifications/read-all')->assertForbidden();
+    }
+
+    public function test_legacy_notification_uses_current_status_without_rewriting_history(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $production = $this->draft($station, $item, $recorder, '2.00');
+        $production->update(['status' => 'RECEIVED_WITH_VARIANCE']);
+        $notice = OperationalNotification::query()->create([
+            'recipient_user_id' => $recorder->id,
+            'type' => 'DELIVERY_RECEIVED',
+            'title' => 'Delivery received',
+            'message' => 'Historical receipt.',
+            'related_entity_type' => 'item_delivery',
+            'related_entity_id' => $production->id,
+        ]);
+
+        $this->getJson('/api/notifications')->assertOk()
+            ->assertJsonPath('data.0.production_status', Production::STATUS_CONFIRMED_WITH_VARIANCE)
+            ->assertJsonPath('data.0.related_entity_id', $production->id);
+        $this->assertDatabaseHas('operational_notifications', ['id' => $notice->id, 'type' => 'DELIVERY_RECEIVED']);
     }
 
     /** @return array{Station, Item, User} */

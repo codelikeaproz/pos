@@ -1,5 +1,15 @@
 
 
+Phase 10.29L allows Costing to view Cashier Report for the authenticated Station and select an eligible Cashier in the existing Manila date filters.
+
+Phase 10.29K requires Accounting financial totals, exports, payment writes, and remittance selections to stay within the authenticated Station. Customer identity and global checkout credit limits remain shared.
+
+Phase 10.29J prints the current authorized Daily Reading through the Windows printer dialog. Success means spooler submission. Printer failures and cancellation preserve the displayed report.
+
+Phase 10.29I requires Daily Reading to count eligible Orders once, classify MISC before payment method, and use historical net amounts and the original Manila business date. The report is read-only and scoped to one Station.
+
+Phase 10.29H gives Production and Costing persistent notices with links to their authorized Production history. The original recorder sees whether confirmation included variance and can review finalized quantities and notes.
+
 Phase 10.29E lets Production users record and submit their own Station’s drafts, including their own Pending Products. Submission freezes reported data without posting inventory. Products must be active and approved before confirmation.
 ---
 # University HomeStay POS
@@ -33,7 +43,7 @@ The POS provides Refresh Items so cashiers can reload Station availability and k
 
 > Phase 10.25 status (2026-11-23): F8 preserves the item cart and adds required MISC Reference, Organization/Payer, and Description. The cart then uses normal Cash/Credit checkout, discount, stock deduction, Order/Item snapshots, shared O.R, and MISC receipt wording. Admin/Accounting receive paginated read-only MISC Order history. F11 opens a current-Station Cashier Report; Admin/Accounting also receive a Station-selectable report page. The report renders every matching cashier without pagination and groups regular Product Sale Item snapshots directly under each cashier, showing net quantity/amount after voids plus actual Product Total after Order discounts. MISC is excluded from Cashier Report but shown separately in Sales Report/export; Order lists and KPI breakdowns remain excluded from Cashier Report.
 
-> Phase 10.24 status (2026-11-23): University HomeStay is permanently Non-VAT and active Tax Configuration is retired. Senior discount accepts independent positive Customer/Senior counts (including Seniors above Customers), captures exactly one Senior name and ID per discounted Order, caps discount at Subtotal, and emphasizes Initial Price, Discount, and Final Total in its preview. F7 provides checklist-based full/partial void controls with a required reason and atomic stock restoration; successful voids refresh Available Items immediately without reloading the app or clearing the cart. F6/O.R detail remains read-only. Cashier F6/F7 access is limited to that Cashier's own Station Orders; Admin POS retains the current-Station overview. Product Management may assign optional unique POS shortcuts used by `shortcut*quantity` and Alt+Z. Phase 10.25 supersedes the original standalone MISC implementation.
+> Phase 10.24 status (2026-11-23): University HomeStay is permanently Non-VAT and active Tax Configuration is retired. Senior discount requires positive whole-number Customer/Senior counts with Seniors included in and limited to the total Customer count, captures exactly one Senior name and ID per discounted Order, caps discount at Subtotal, and emphasizes Initial Price, Discount, and Final Total in its preview. F7 provides checklist-based full/partial void controls with a required reason and atomic stock restoration; successful voids refresh Available Items immediately without reloading the app or clearing the cart. F6/O.R detail remains read-only. Cashier F6/F7 access is limited to that Cashier's own Station Orders; Admin POS retains the current-Station overview. Product Management may assign optional unique POS shortcuts used by `shortcut*quantity` and Alt+Z. Phase 10.25 supersedes the original standalone MISC implementation.
 
 > Phase 10.23H.5 status (2026-10-26): Inventory quantities accept at most two decimal places; write batches are capped at 100 rows; every Product retains an internal two-decimal Reorder Point defaulting to `10.00`, and all stock views use it for Low Stock. Product Management does not expose or accept the threshold. Desktop tokens expire after 12 hours and all sessions for a User are revoked when that User's password changes. Final-Admin changes are serialized, User Management preserves all accounts through deactivation instead of deletion, large Sales exports are memory-bounded, and the optimized Login slideshow respects reduced motion.
 

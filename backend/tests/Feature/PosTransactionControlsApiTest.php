@@ -8,6 +8,7 @@ use App\Models\Price;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
@@ -23,15 +24,15 @@ class PosTransactionControlsApiTest extends TestCase
         $this->assertFalse(Schema::hasTable('misc_collections'));
     }
 
-    public function test_one_senior_identity_is_required_even_when_senior_count_exceeds_customers(): void
+    public function test_one_senior_identity_is_required_when_all_customers_are_seniors(): void
     {
         [$cashier, , $item] = $this->context('400.00');
         Sanctum::actingAs($cashier);
-        $payload = $this->checkoutPayload($item, '1.00', '400.00') + ['customerCount' => 3, 'seniorCount' => 4];
+        $payload = $this->checkoutPayload($item, '1.00', '400.00') + ['customerCount' => 4, 'seniorCount' => 4];
 
         $this->postJson('/api/pos/checkout', $payload)->assertUnprocessable()->assertJsonValidationErrors(['seniorName', 'seniorIdNumber']);
         $this->postJson('/api/pos/checkout', $payload + ['seniorName' => 'Juan Dela Cruz', 'seniorIdNumber' => 'SC-1'])
-            ->assertCreated()->assertJsonPath('order.discountAmount', '106.67')->assertJsonPath('order.totalAmount', '293.33')
+            ->assertCreated()->assertJsonPath('order.discountAmount', '80.00')->assertJsonPath('order.totalAmount', '320.00')
             ->assertJsonPath('order.seniorName', 'Juan Dela Cruz')->assertJsonPath('order.seniorIdNumber', 'SC-1');
         $this->assertDatabaseHas('orders', ['senior_count' => 4, 'senior_name' => 'Juan Dela Cruz', 'senior_id_number' => 'SC-1']);
     }
@@ -205,6 +206,65 @@ class PosTransactionControlsApiTest extends TestCase
             ->assertJsonPath('order.transactionType', 'MISC');
         $this->getJson('/api/accounting-dashboard')->assertOk()->assertJsonPath('summary.totalCreditSales', '0.00')
             ->assertJsonPath('summary.unpaidCredit', '50.00')->assertJsonPath('summary.miscCollectionsToday', '50.00');
+    }
+
+    public function test_financial_reports_reconcile_the_same_posted_orders(): void
+    {
+        $date = '2026-11-16';
+        $this->travelTo(CarbonImmutable::parse($date.' 10:00:00', 'Asia/Manila'));
+        [$cashier, $station, $item, $stock] = $this->context('100.00');
+        $customer = Customer::query()->create(['name' => 'Reconciliation Customer', 'address' => 'CMU', 'credit_limit' => '500.00']);
+        $misc = [
+            'transactionType' => 'MISC',
+            'miscReferenceNumber' => 'FIXTURE-1',
+            'miscPayerName' => 'Reconciliation Customer',
+            'miscDescription' => 'Liquidation',
+        ];
+        Sanctum::actingAs($cashier);
+        $checkout = fn (array $payload) => $this->postJson('/api/pos/checkout', $payload)->assertCreated();
+        $senior = $checkout($this->checkoutPayload($item, '10.00', '100.00') + [
+            'customerCount' => 4, 'seniorCount' => 1, 'seniorName' => 'Senior Customer', 'seniorIdNumber' => 'SC-1',
+        ])->assertJsonPath('order.discountAmount', '50.00')->assertJsonPath('order.totalAmount', '950.00')
+            ->assertJsonPath('order.changeAmount', '50.00');
+        $credit = $checkout($this->checkoutPayload($item, '2.00', '100.00', 'credit', $customer->id));
+        $checkout($this->checkoutPayload($item, '1.00', '100.00') + $misc);
+        $checkout($this->checkoutPayload($item, '1.00', '100.00', 'credit', $customer->id) + $misc);
+        $partial = $checkout($this->checkoutPayload($item, '3.00', '100.00'));
+        $full = $checkout($this->checkoutPayload($item, '1.00', '100.00'));
+        $this->postJson('/api/orders/'.$partial->json('order.id').'/items/'.$partial->json('order.items.0.orderItemId').'/void', [
+            'quantity' => '1.00', 'reason' => 'One item returned',
+        ])->assertOk()->assertJsonPath('order.netAmount', '200.00');
+        $this->postJson('/api/orders/'.$full->json('order.id').'/void', ['reason' => 'Sale cancelled'])
+            ->assertOk()->assertJsonPath('order.netAmount', '0.00');
+
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $station->id]));
+        $this->postJson('/api/credit-orders/'.$credit->json('order.id').'/payments', [
+            'amount' => '60.00', 'paid_at' => $date.'T10:00',
+        ])->assertCreated()->assertJsonPath('order.outstandingBalance', '140.00');
+        $this->postJson('/api/sale-remittances', ['order_ids' => [$senior->json('order.id'), $full->json('order.id')]])
+            ->assertConflict();
+        $this->assertDatabaseHas('orders', ['id' => $senior->json('order.id'), 'remitted_at' => null]);
+        $this->assertDatabaseHas('orders', ['id' => $full->json('order.id'), 'remitted_at' => null]);
+        $this->postJson('/api/sale-remittances', ['order_ids' => [$senior->json('order.id'), $partial->json('order.id')]])
+            ->assertOk()->assertJsonPath('remitTotal', '1150.00');
+        $this->getJson('/api/sale-remittances')->assertOk()->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/credit-monitoring')->assertOk()->assertJsonPath('totalAmount', '240.00');
+        $this->getJson('/api/reports/sales?period=today')->assertOk()
+            ->assertJsonPath('summary.transactions', 6)->assertJsonPath('summary.totalSales', '1550.00')
+            ->assertJsonPath('summary.productSales', '1350.00')->assertJsonPath('summary.miscSales', '200.00')
+            ->assertJsonPath('summary.seniorDiscounts', '50.00')->assertJsonPath('summary.voidSales', '200.00');
+
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->getJson('/api/reports/cashiers?period=today')->assertOk()
+            ->assertJsonPath('cashiers.0.total', '1350.00')->assertJsonPath('cashiers.0.items.0.quantity', '14.00')
+            ->assertJsonPath('cashiers.0.items.0.amount', '1400.00');
+        $this->getJson('/api/daily-reading?date='.$date)->assertOk()
+            ->assertJsonPath('categories.0.transaction_count', 2)->assertJsonPath('categories.0.amount', '1150.00')
+            ->assertJsonPath('categories.1.transaction_count', 1)->assertJsonPath('categories.1.amount', '200.00')
+            ->assertJsonPath('categories.2.transaction_count', 2)->assertJsonPath('categories.2.amount', '200.00')
+            ->assertJsonPath('total.transaction_count', 5)->assertJsonPath('total.amount', '1550.00');
+        $this->assertSame('4.00', $stock->fresh()->quantity);
+        $this->assertDatabaseCount('inventory_movements', 8);
     }
 
     /** @return array{User, Station, Item, StationItem} */

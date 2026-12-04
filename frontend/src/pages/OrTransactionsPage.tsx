@@ -21,7 +21,7 @@ const EMPTY: OrderHistoryList = { orders: [], currentPage: 1, lastPage: 1, total
 
 export function OrTransactionsPage() {
   const { currentUser } = useAuth()
-  const stationScoped = currentUser?.role === 'manager'
+  const stationScoped = currentUser?.role !== 'admin'
   const [list, setList] = useState(EMPTY)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')

@@ -23,6 +23,7 @@ class ItemController extends Controller
             abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
         }
         $searchTerm = $request->string('search')->trim()->toString();
+        $statusSort = $request->validate(['status_sort' => ['nullable', 'in:asc,desc']])['status_sort'] ?? null;
 
         $items = Item::query()->addSelect(['station_shortcut' => DB::table('station_item_shortcuts')->select('shortcut')
             ->whereColumn('item_id', 'items.id')->where('station_id', $user->role === UserRole::Costing ? $user->station_id : null)])
@@ -38,7 +39,9 @@ class ItemController extends Controller
                         ->orWhere('units_backup', 'like', "%{$searchTerm}%");
                 });
             })
+            ->when($statusSort, fn ($query) => $query->orderBy('is_active', $statusSort === 'asc' ? 'desc' : 'asc'))
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate($this->pageSize($request))
             ->withQueryString();
 

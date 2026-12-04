@@ -1,0 +1,52 @@
+const record = (value: unknown) => value && typeof value === 'object' ? value as Record<string, unknown> : undefined
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255
+const isDecimal = (value: unknown): value is string => typeof value === 'string' && /^-?\d{1,17}\.\d{2}$/.test(value)
+const isDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+const escape = (value: string) => value.replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]!)
+
+export function cashierReportDocument(value: unknown): string | null {
+  const report = record(value)
+  const filters = record(report?.filters)
+  if (!filters || !isDate(filters.from) || !isDate(filters.to) || filters.from > filters.to
+    || typeof filters.stationId !== 'number' || !Number.isSafeInteger(filters.stationId) || filters.stationId < 1
+    || !Array.isArray(report?.stations) || !Array.isArray(report.cashiers)) return null
+  const station = report.stations.map(record).find((entry) => entry?.id === filters.stationId)
+  if (!station || !isText(station.name)) return null
+
+  const sections: string[] = []
+  for (const entry of report.cashiers) {
+    const group = record(entry)
+    const cashier = record(group?.cashier)
+    if (!group || !cashier || !isText(cashier.name) || !isDecimal(group.total) || !Array.isArray(group.items)) return null
+    const rows: string[] = []
+    for (const value of group.items) {
+      const item = record(value)
+      if (!item || !isText(item.itemCode) || !isText(item.itemName) || !isText(item.unit)
+        || !isDecimal(item.quantity) || !isDecimal(item.unitPrice) || !isDecimal(item.amount)) return null
+      rows.push(`<tr><td>${escape(item.itemCode)}</td><td>${escape(item.itemName)}</td><td>${item.quantity} ${escape(item.unit)}</td><td>${item.unitPrice}</td><td>${item.amount}</td></tr>`)
+    }
+    sections.push(`<section><h2>${escape(cashier.name)}</h2><table><thead><tr><th>Item Code</th><th>Item Name</th><th>Qty with Unit</th><th>Price</th><th>Amount</th></tr></thead>
+      <tbody>${rows.join('')}</tbody><tfoot><tr><th colspan="4">Total</th><td>PHP ${group.total}</td></tr></tfoot></table></section>`)
+  }
+  const printedAt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short', hour12: true
+  }).format(new Date())
+
+  return `<!doctype html><html lang="en"><meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+    <title>Cashier Report</title><style>
+      body { font: 10pt/1.4 Arial, sans-serif; color: #000; background: #fff; overflow-wrap: anywhere; }
+      header { text-align: center; } h1 { font-size: 15pt; } h2 { font-size: 12pt; break-after: avoid; }
+      table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 3pt; border-bottom: 1px solid #aaa; }
+      th:nth-last-child(-n+3), td:nth-last-child(-n+3) { text-align: right; } tr { break-inside: avoid; }
+      tfoot { font-weight: bold; } tfoot td { white-space: nowrap; }
+      footer { margin-top: 12pt; text-align: left; }
+    </style><header><strong>Central Mindanao University</strong><h1>Cashier Report</h1>
+    <p>Station: ${escape(station.name)} · ${filters.from} to ${filters.to} (Manila)</p></header>
+    ${sections.join('') || '<p>No cashier activity found for this period.</p>'}
+    <footer><em>Printed on ${printedAt} (Manila)</em></footer></html>`
+}

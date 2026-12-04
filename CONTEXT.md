@@ -1,5 +1,17 @@
 # University HomeStay POS Context Router
 
+For financial regression coverage, cross-report reconciliation, and MySQL race verification, start with `POS Memory/phases/10.29M-sales-credit-discount-regression/CONTEXT.md`.
+
+For Cashier Report authorization, historical items, and Costing Cashier selection, start with `POS Memory/references/cashier-report.md` and Phase 10.29L.
+
+For Accounting Station authorization, credit payments, Customer financial visibility, and financial exports, start with `POS Memory/references/accounting.md` and the Phase 10.29K context.
+
+For Daily Reading printing, start with `POS Memory/references/printing.md` and the Phase 10.29J context.
+
+For Daily Reading, use `POS Memory/references/daily-reading.md` and the Phase 10.29I context.
+
+For Production notifications, recipient read state, or Production history, start with `POS Memory/references/notifications.md` and the Phase 10.29H context.
+
 For Production inventory posting, MariaDB locking, and POS sellability, start with `POS Memory/phases/10.29G-production-inventory-pos/CONTEXT.md` and the inventory and checkout references.
 
 For Costing Production confirmation and Station pricing review, start with `POS Memory/phases/10.29F-costing-confirmation-pricing/CONTEXT.md` and the production and pricing references.

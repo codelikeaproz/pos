@@ -1,5 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import { PRINTERS_GET, RECEIPT_PRINT } from './channels'
+import { CASHIER_REPORT_PRINT, DAILY_READING_PRINT, PRINTERS_GET, RECEIPT_PRINT } from './channels'
+import { cashierReportDocument } from './cashierReportDocument'
+import { dailyReadingDocument } from './dailyReadingDocument'
 
 export const RECEIPT_COLUMNS = 32
 
@@ -138,26 +140,56 @@ export function formatPrintReceipt(order: ReceiptPrintData): string {
 const escapeHtml = (value: string): string => value.replace(/[&<>]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]!)
 
 async function printText(content: string): Promise<PrintResult> {
-  const printWindow = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } })
+  const html = `<!doctype html><meta charset="utf-8"><title>Receipt</title><style>@page{margin:0}body{box-sizing:border-box;width:67mm;margin:2mm 0 0;padding:0;color:#000;background:#fff;font:400 10pt/1.25 "Courier New",monospace;white-space:pre-wrap}pre{margin:0}</style><pre>${escapeHtml(content)}</pre>`
+  return printDocument(html, 'receipt')
+}
+
+async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 'Cashier Report'): Promise<PrintResult> {
+  const receipt = title === 'receipt'
+  const failure: PrintResult = { status: 'error', message: `${title} could not be sent to the printer. Check the printer and driver in Windows, then try again.` }
+  let printWindow: BrowserWindow | undefined
   try {
-    const html = `<!doctype html><meta charset="utf-8"><title>Receipt</title><style>@page{margin:0}body{box-sizing:border-box;width:67mm;margin:2mm 0 0;padding:0;color:#000;background:#fff;font:400 10pt/1.25 "Courier New",monospace;white-space:pre-wrap}pre{margin:0}</style><pre>${escapeHtml(content)}</pre>`
+    printWindow = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } })
     await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-    return await new Promise((resolve) => printWindow.webContents.print({ silent: false, printBackground: false, usePrinterDefaultPageSize: true, margins: { marginType: 'printableArea' } }, (success, failureReason) => {
-      if (success) resolve({ status: 'success', message: 'Receipt was sent to the selected printer.' })
-      else if (/cancel/i.test(failureReason)) resolve({ status: 'cancelled', message: 'Printing was cancelled. The completed Order remains saved.' })
-      else resolve({ status: 'error', message: `Printing failed${failureReason ? `: ${failureReason}` : '.'} The completed Order remains saved.` })
+    const contents = printWindow.webContents
+    return await new Promise((resolve) => contents.print({ silent: false, printBackground: false, usePrinterDefaultPageSize: true, margins: { marginType: 'printableArea' } }, (success, failureReason) => {
+      if (success) resolve({ status: 'success', message: receipt ? 'Receipt was sent to the selected printer.' : `${title} sent to printer.` })
+      else if (/cancel/i.test(failureReason)) resolve({ status: 'cancelled', message: receipt ? 'Printing was cancelled. The completed Order remains saved.' : `${title} printing was cancelled.` })
+      else resolve(receipt ? { status: 'error', message: `Printing failed${failureReason ? `: ${failureReason}` : '.'} The completed Order remains saved.` } : failure)
     }))
   } catch (error) {
-    return { status: 'error', message: `Printing failed: ${error instanceof Error ? error.message : 'Unable to load print document'}. The completed Order remains saved.` }
+    return receipt ? { status: 'error', message: `Printing failed: ${error instanceof Error ? error.message : 'Unable to load print document'}. The completed Order remains saved.` } : failure
   } finally {
-    if (!printWindow.isDestroyed()) printWindow.destroy()
+    if (printWindow && !printWindow.isDestroyed()) printWindow.destroy()
   }
 }
 
 export function registerPrintingIpc(): void {
+  const reportInFlight = new Set<number>()
   ipcMain.handle(PRINTERS_GET, async (event) => (await event.sender.getPrintersAsync()).map(({ name, displayName, description }) => ({ name, displayName, description })))
   ipcMain.handle(RECEIPT_PRINT, async (_event, value: unknown): Promise<PrintResult> => {
     const order = parseReceipt(value)
     return order ? printText(formatPrintReceipt(order)) : { status: 'error', message: 'Printing failed: invalid receipt data. The completed Order remains saved.' }
   })
+  const registerReport = (channel: string, title: 'Daily Reading' | 'Cashier Report', render: (value: unknown) => string | null) => {
+    ipcMain.handle(channel, async (event, value: unknown): Promise<PrintResult> => {
+      const senderId = event.sender.id
+      if (reportInFlight.has(senderId)) return { status: 'error', message: 'A report print request is already in progress.' }
+      const html = render(value)
+      if (!html) return { status: 'error', message: `${title} data is invalid. Reload the report and try again.` }
+      reportInFlight.add(senderId)
+      try {
+        if ((await event.sender.getPrintersAsync()).length === 0) {
+          return { status: 'error', message: 'No printer found. Add or reconnect a printer in Windows, then try again.' }
+        }
+        return await printDocument(html, title)
+      } catch {
+        return { status: 'error', message: 'Unable to check Windows printers. Check printer setup and try again.' }
+      } finally {
+        reportInFlight.delete(senderId)
+      }
+    })
+  }
+  registerReport(DAILY_READING_PRINT, 'Daily Reading', dailyReadingDocument)
+  registerReport(CASHIER_REPORT_PRINT, 'Cashier Report', cashierReportDocument)
 }

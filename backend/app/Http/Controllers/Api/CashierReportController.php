@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,16 +15,29 @@ use Illuminate\Support\Facades\DB;
 
 class CashierReportController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, StationAccessService $stationAccess): JsonResponse
     {
         $filters = $this->filters($request);
         [$from, $to] = $this->dateRange($filters['period'] ?? 'today', $filters);
-        $stationId = $this->stationId($request, $filters);
+        $stationId = $stationAccess->stationId($request->user(), $filters['station_id'] ?? null);
+        $cashiers = collect($stationId ? $this->cashierReports($stationId, $from, $to) : []);
+        $costing = $request->user()->role === UserRole::Costing;
+        $cashierOptions = $costing
+            ? User::query()->where(fn ($query) => $query
+                ->whereIn('id', $cashiers->pluck('cashier.id'))
+                ->orWhere(fn ($active) => $active->where('station_id', $stationId)
+                    ->where('role', UserRole::EndUser->value)->where('is_active', true)))
+                ->orderBy('name')->orderBy('id')->get(['id', 'name'])
+            : [];
+        if ($costing && isset($filters['cashier_id'])) {
+            $cashiers = $cashiers->where('cashier.id', (int) $filters['cashier_id']);
+        }
 
         return response()->json([
             'filters' => $this->filterResponse($filters, $from, $to, $stationId),
-            'stations' => $this->stations($request),
-            'cashiers' => $stationId ? $this->cashierReports($stationId, $from, $to) : [],
+            'stations' => Station::query()->when($stationAccess->isStationScoped($request->user()), fn ($query) => $query->whereKey($stationId))->orderBy('name')->get(['id', 'name']),
+            'cashiers' => $cashiers->values(),
+            'cashierOptions' => $cashierOptions,
         ]);
     }
 
@@ -35,29 +49,8 @@ class CashierReportController extends Controller
             'from' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
             'to' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d', 'after_or_equal:from'],
             'station_id' => ['nullable', 'integer', 'exists:stations,id'],
+            'cashier_id' => ['nullable', 'integer', 'min:1'],
         ]);
-    }
-
-    /** @param array<string, mixed> $filters */
-    private function stationId(Request $request, array $filters): ?int
-    {
-        $user = $request->user();
-        if (in_array($user->role, [UserRole::EndUser, UserRole::Manager], true)) {
-            abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
-
-            return (int) $user->station_id;
-        }
-
-        return isset($filters['station_id']) ? (int) $filters['station_id'] : null;
-    }
-
-    private function stations(Request $request): array
-    {
-        if (in_array($request->user()->role, [UserRole::EndUser, UserRole::Manager], true)) {
-            return Station::query()->whereKey($request->user()->station_id)->get(['id', 'name'])->all();
-        }
-
-        return Station::query()->orderBy('name')->get(['id', 'name'])->all();
     }
 
     /** @return array<int, array<string, mixed>> */

@@ -1,4 +1,5 @@
 import { Badge } from '../../components/ui/Badge'
+import { StatusSortHeader, type StatusSort } from '../../components/ui/StatusSortHeader'
 import { Button } from '../../components/ui/Button'
 import { Table, type TableColumn } from '../../components/ui/Table'
 import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
@@ -8,6 +9,8 @@ import type { Employee } from '../../types/user'
 type EmployeeTableProps = {
   employees: Employee[]
   currentUserId: number
+  statusSort: StatusSort
+  onStatusSortChange: (value: StatusSort) => void
   onEdit: (employee: Employee) => void
   onStatusChange: (employee: Employee) => void
 }
@@ -15,6 +18,8 @@ type EmployeeTableProps = {
 export function EmployeeTable({
   employees,
   currentUserId,
+  statusSort,
+  onStatusSortChange,
   onEdit,
   onStatusChange
 }: EmployeeTableProps) {
@@ -43,7 +48,7 @@ export function EmployeeTable({
         </Badge>
       )
     },
-    { key: 'status', header: 'Status', render: (employee) => <Badge tone={employee.is_active ? 'success' : 'error'}>{employee.is_active ? 'Active' : 'Inactive'}</Badge> },
+    { key: 'status', header: <StatusSortHeader value={statusSort} onChange={onStatusSortChange} ascendingLabel="Show Active first" descendingLabel="Show Inactive first" />, render: (employee) => <Badge tone={employee.is_active ? 'success' : 'error'}>{employee.is_active ? 'Active' : 'Inactive'}</Badge> },
     {
       key: 'actions',
       header: 'Actions',

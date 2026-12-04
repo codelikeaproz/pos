@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { type StatusSort } from '../components/ui/StatusSortHeader'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
@@ -58,6 +59,7 @@ export function EmployeesPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [statusSort, setStatusSort] = useState<StatusSort>('')
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState<string | null>(null)
@@ -78,7 +80,7 @@ export function EmployeesPage() {
       setPageError(null)
 
       try {
-        const result = await loadEmployees(search, page, pageSize, signal)
+        const result = await loadEmployees(search, page, pageSize, signal, statusSort)
         setEmployeeList(result)
       } catch (error) {
         if (!signal?.aborted) {
@@ -90,7 +92,7 @@ export function EmployeesPage() {
         }
       }
     },
-    [page, pageSize, search]
+    [page, pageSize, search, statusSort]
   )
 
   useEffect(() => {
@@ -223,6 +225,8 @@ export function EmployeesPage() {
             {employeeList.total} {managerMode ? 'Cashier' : 'user'}{employeeList.total === 1 ? '' : 's'}
           </div>
           <EmployeeTable
+            statusSort={statusSort}
+            onStatusSortChange={(value) => { setStatusSort(value); setPage(1) }}
             employees={employeeList.employees}
             currentUserId={currentUser?.id ?? 0}
             onEdit={openEditDialog}

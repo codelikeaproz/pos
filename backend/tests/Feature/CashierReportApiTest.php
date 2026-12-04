@@ -82,6 +82,66 @@ class CashierReportApiTest extends TestCase
         $this->getJson('/api/misc-orders/'.$misc->id)->assertOk()->assertJsonPath('order.station.id', $station->id);
     }
 
+    public function test_costing_filters_by_recorded_station_cashier_and_manila_period(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-16 10:00:00', 'Asia/Manila'));
+        [$station, $historical, $active, $otherStation, $foreignCashier] = $this->context();
+        $first = $this->order($station, $historical, 'cash', '50.00', 'FIRST-PRICE', '2.00', '25.00');
+        $first->update(['ordered_at' => '2026-11-15 16:00:00', 'status' => 'PARTIALLY_VOIDED']);
+        $line = $first->orderItems()->firstOrFail();
+        OrderItemVoid::query()->create(['order_id' => $first->id, 'order_item_id' => $line->id, 'quantity' => '0.50', 'amount' => '12.50', 'reason' => 'Test void', 'voided_by_id' => $historical->id, 'voided_at' => now()]);
+        $second = $this->order($station, $historical, 'credit', '30.00', 'SECOND-PRICE', '1.00', '30.00');
+        $second->orderItems()->update(['item_id' => $line->item_id, 'item_code' => $line->item_code, 'item_name' => $line->item_name]);
+        Item::query()->findOrFail($line->item_id)->update(['name' => 'Renamed Product', 'is_active' => false]);
+        $this->order($station, $historical, 'cash', '99.00', 'PREVIOUS-DATE', '1.00', '99.00')
+            ->update(['ordered_at' => '2026-11-15 15:59:59']);
+        $this->order($otherStation, $historical, 'cash', '70.00', 'TRANSFER-SALE', '1.00', '70.00');
+        $this->order($otherStation, $foreignCashier, 'cash', '90.00', 'FOREIGN-SALE', '1.00', '90.00');
+        $this->misc($station, $active, '20.00', 'EXCLUDED');
+        $historical->update(['station_id' => $otherStation->id, 'is_active' => false]);
+        $costing = User::factory()->costing()->create(['station_id' => $station->id]);
+        Sanctum::actingAs($costing);
+
+        $url = '/api/reports/cashiers?period=custom&from=2026-11-16&to=2026-11-16&station_id='.$otherStation->id;
+        $response = $this->getJson($url.'&cashier_id='.$historical->id)->assertOk()
+            ->assertJsonPath('filters.stationId', $station->id)->assertJsonCount(1, 'stations')
+            ->assertJsonCount(2, 'cashierOptions')->assertJsonPath('cashierOptions.0', ['id' => $historical->id, 'name' => $historical->name])
+            ->assertJsonPath('cashierOptions.1.id', $active->id)
+            ->assertJsonCount(1, 'cashiers')->assertJsonPath('cashiers.0.total', '67.50')->assertJsonCount(2, 'cashiers.0.items')
+            ->assertJsonMissing(['itemCode' => 'FOREIGN-SALE'])->assertJsonMissing(['itemCode' => 'PREVIOUS-DATE']);
+        $items = collect($response->json('cashiers.0.items'))->keyBy('unitPrice');
+        $this->assertSame('1.50', $items['25.00']['quantity']);
+        $this->assertSame('FIRST-PRICE', $items['30.00']['itemName']);
+        $this->getJson($url.'&cashier_id='.$foreignCashier->id)->assertOk()->assertJsonCount(0, 'cashiers');
+        $this->getJson($url.'&cashier_id='.$active->id)->assertOk()->assertJsonCount(0, 'cashiers');
+
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $otherStation->id]));
+        $this->getJson($url.'&cashier_id='.$historical->id)->assertOk()->assertJsonPath('cashiers.0.total', '70.00');
+        $costing->update(['station_id' => $otherStation->id]);
+        Sanctum::actingAs($costing->fresh());
+        $this->getJson($url.'&cashier_id='.$historical->id)->assertOk()->assertJsonPath('cashiers.0.total', '70.00');
+        $this->assertDatabaseCount('orders', 6);
+        $this->assertDatabaseCount('order_item_voids', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_costing_report_does_not_expand_other_financial_permissions(): void
+    {
+        [$station, $cashier] = $this->context();
+        $credit = $this->order($station, $cashier, 'credit', '25.00', 'CREDIT-ORDER', '1.00', '25.00');
+        $this->getJson('/api/reports/cashiers')->assertUnauthorized();
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $station->id]));
+        $this->getJson('/api/reports/cashiers')->assertForbidden();
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => null]));
+        $this->getJson('/api/reports/cashiers?station_id='.$station->id)->assertConflict();
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        foreach (['accounting-dashboard', 'reports/sales', 'reports/sales/export', 'credit-monitoring', 'sale-remittances', 'or-transactions', 'misc-orders', 'users', 'pos/items'] as $path) {
+            $this->getJson('/api/'.$path)->assertForbidden();
+        }
+        $this->postJson("/api/credit-orders/{$credit->id}/payments", [])->assertForbidden();
+        $this->getJson('/api/daily-reading?date=2026-11-16')->assertOk();
+    }
+
     /** @return array{Station, User, User, Station, User} */
     private function context(): array
     {

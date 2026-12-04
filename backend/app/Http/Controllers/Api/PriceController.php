@@ -27,11 +27,13 @@ class PriceController extends Controller
             'station_id' => ['nullable', 'integer', 'exists:stations,id'],
         ]);
         $search = trim($validated['search'] ?? '');
+        $statusSort = $request->validate(['status_sort' => ['nullable', 'in:asc,desc']])['status_sort'] ?? null;
         $prices = $this->stationAccess->apply(Price::query(), $request->user(), 'station_id', isset($validated['station_id']) ? (int) $validated['station_id'] : null)
             ->with(['item', 'station'])
             ->when(isset($validated['item_id']), fn ($query) => $query->where('item_id', $validated['item_id']))
             ->when($search !== '', fn ($query) => $query->whereHas('item', fn ($items) => $items
                 ->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")))
+            ->when($statusSort, fn ($query) => $query->orderBy('is_active', $statusSort === 'asc' ? 'desc' : 'asc'))
             ->orderByDesc('created_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
 
         return PriceResource::collection($prices)->response();

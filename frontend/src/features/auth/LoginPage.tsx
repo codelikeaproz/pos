@@ -16,6 +16,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [passwordRequired, setPasswordRequired] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -87,7 +88,14 @@ export function LoginPage() {
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  setPasswordRequired(false)
+                }}
+                onInvalid={(event) => setPasswordRequired(event.currentTarget.validity.valueMissing)}
+                error={passwordRequired}
+                shakeOnError
+                aria-describedby={passwordRequired ? 'login-password-error' : undefined}
                 disabled={isBusy}
                 required
               />
@@ -105,6 +113,9 @@ export function LoginPage() {
                   : <AppIcons.visibilityOff size={18} strokeWidth={iconStroke} aria-hidden="true" />}
               </button>
             </div>
+            {passwordRequired ? (
+              <span id="login-password-error" className="page__field-error">Enter your password.</span>
+            ) : null}
           </div>
 
           <Button type="submit" variant="primary" disabled={isBusy}>

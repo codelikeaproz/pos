@@ -27,7 +27,7 @@ class CheckoutOrderRequest extends FormRequest
             'cashReceived' => ['required_if:paymentMethod,cash', 'nullable', 'string', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
             'customerId' => ['required_if:paymentMethod,credit', 'nullable', 'integer', 'exists:customers,id'],
             'customerCount' => ['nullable', 'required_with:seniorCount', 'integer', 'min:1'],
-            'seniorCount' => ['nullable', 'required_with:customerCount', 'integer', 'min:1'],
+            'seniorCount' => ['nullable', 'required_with:customerCount', 'integer', 'min:1', 'lte:customerCount'],
             'seniorName' => ['nullable', 'required_with:seniorCount', 'string', 'max:255'],
             'seniorIdNumber' => ['nullable', 'required_with:seniorCount', 'string', 'max:100'],
         ];
@@ -45,6 +45,7 @@ class CheckoutOrderRequest extends FormRequest
             'miscPayerName.required_if' => 'Enter the MISC Organization / Payer.',
             'miscDescription.required_if' => 'Enter the MISC Description.',
             'cashReceived.regex' => 'Cash received must be a valid amount with no more than two decimal places.',
+            'seniorCount.lte' => 'Number of Senior Citizens cannot exceed Number of Customers.',
         ];
     }
 }

@@ -75,11 +75,17 @@ export function OrdersPage() {
   }, [])
 
   const [inventoryRefresh, setInventoryRefresh] = useState(0)
+  const [refreshingItems, setRefreshingItems] = useState(false)
   const loadItems = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError(null)
     try { setList(await loadPosItems(search, page, signal)) }
     catch (loadError) { if (!signal?.aborted) { setList(EMPTY_LIST); setError(getUserFacingApiMessage(loadError)) } }
-    finally { if (!signal?.aborted) setLoading(false) }
+    finally {
+      if (!signal?.aborted) {
+        setLoading(false)
+        setRefreshingItems(false)
+      }
+    }
   }, [page, search])
 
   useEffect(() => {
@@ -294,7 +300,21 @@ export function OrdersPage() {
   return <section className="page pos-page">
     <header className="pos-masthead"><div className="pos-masthead__brand"><img src={logo} alt="CMU HomeStay" /><div><p className="pos-masthead__eyebrow">POINT OF SALE AND INVENTORY SYSTEM</p><h1>CMU HomeStay</h1></div></div><div className="pos-masthead__identity"><span>Station: <strong>{stationName}</strong></span><span>User: <strong>{currentUser?.name ?? 'Unknown user'}</strong></span></div></header>
     <div className="pos-layout">
-      <div className="pos-left-column"><section className="pos-panel pos-inventory"><div className="pos-panel__heading"><div><h2>Available Items</h2><p>{list.total} item{list.total === 1 ? '' : 's'} assigned to this Station</p></div><Button variant="outline" disabled={loading || processingPayment} onClick={() => setInventoryRefresh((value) => value + 1)}>Refresh Items</Button></div><PosItemSearch inline value={searchInput} search={search} list={list} loading={loading} error={error} suspended={Boolean(editing || quantityPickerOpen || newOrderOpen || exitOpen || cashDialogOpen || customerSelectorOpen || discountDialogOpen || orTransactionsOpen || transactionsOpen || stationInventoryOpen || shortcutDirectoryOpen || miscCollectionOpen || cashierReportOpen || completedOrder || processingPayment)} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} onPageChange={setPage} onAdd={addItem} onCommand={executeShortcutCommand} /></section></div>
+      <div className="pos-left-column"><section className="pos-panel pos-inventory"><div className="pos-panel__heading"><div><h2>Available Items</h2><p>{list.total} item{list.total === 1 ? '' : 's'} assigned to this Station</p></div>
+        <Button
+          variant="ghost"
+          className="pos-refresh-items"
+          aria-label="Refresh items"
+          aria-busy={refreshingItems}
+          title="Refresh items"
+          icon={<AppIcons.refresh size={iconSize} strokeWidth={2.75} aria-hidden="true" />}
+          disabled={loading || processingPayment}
+          onClick={() => {
+            setRefreshingItems(true)
+            setInventoryRefresh((value) => value + 1)
+          }}
+        />
+      </div><PosItemSearch inline value={searchInput} search={search} list={list} loading={loading} error={error} suspended={Boolean(editing || quantityPickerOpen || newOrderOpen || exitOpen || cashDialogOpen || customerSelectorOpen || discountDialogOpen || orTransactionsOpen || transactionsOpen || stationInventoryOpen || shortcutDirectoryOpen || miscCollectionOpen || cashierReportOpen || completedOrder || processingPayment)} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} onPageChange={setPage} onAdd={addItem} onCommand={executeShortcutCommand} /></section></div>
       <section className="pos-right-column"><div className="pos-transaction-top"><div><span className="pos-transaction-top__label">Transaction Number</span><strong>Assigned after payment</strong></div><div><span className="pos-transaction-top__label">Customer</span><strong>{paymentMethod === 'credit' ? selectedCustomer?.name ?? 'Select Customer' : 'Walk-in'}</strong></div></div><section className="pos-panel pos-order"><div className="pos-panel__heading"><div><h2>{miscDetails ? 'Current MISC Order' : 'Current Order'}</h2><p>{miscDetails ? `MISC · ${miscDetails.payerName}` : `${cart.length} item${cart.length === 1 ? '' : 's'} in cart`}</p></div></div><div className="pos-order__table"><CurrentOrderTable items={cart} onEdit={openQuantityEditor} onRemove={(itemId) => setCart((current) => current.filter((item) => item.itemId !== itemId))} /></div></section><PaymentPanel subtotal={formatPesoCents(subtotal)} discount={formatPesoCents(discount)} total={formatPesoCents(total)} cashReceived={cashReceived} change={changeCents === null ? '—' : formatPesoCents(changeCents)} paymentMethod={paymentMethod} customer={selectedCustomer} isMisc={miscDetails !== null} onCashSelect={openCashDialog} onCreditSelect={openCreditDialog} error={paymentError ?? (cashNeedsCorrection ? 'Cash Received is below the current total. Press F3 to update it.' : null)} processing={processingPayment} disabled={cart.length === 0} onPay={() => void pay()} /></section>
     </div>
     <footer className="pos-action-strip"><time className="pos-action-strip__clock" dateTime={now.toISOString()}>{currentTime}</time><div className="pos-action-strip__shortcuts"><button type="button" onClick={openDiscount} disabled={processingPayment}>Ctrl+D · Apply Discount</button><button type="button" onClick={() => setShortcutDirectoryOpen(true)} disabled={processingPayment}>Alt+Z · Shortcuts</button><button type="button" onClick={openOrTransactions} disabled={processingPayment}>F6 · O.R Transactions</button><button type="button" onClick={openTransactions} disabled={processingPayment}>F7 · Current Station Transactions</button><button type="button" onClick={() => setMiscCollectionOpen(true)} disabled={processingPayment}>F8 · MISC</button><button type="button" onClick={chooseQuantity} disabled={processingPayment}>F9 · Qty</button><button type="button" onClick={startNewOrder} disabled={processingPayment}>F10 · New Order</button><button type="button" onClick={() => setCashierReportOpen(true)} disabled={processingPayment}>F11 · Cashier Report</button><button type="button" onClick={() => setStationInventoryOpen(true)} disabled={processingPayment}>F12 · Station Inventory</button></div><button type="button" className="pos-action-strip__exit" onClick={exitPos} disabled={processingPayment}>Esc · Exit POS</button></footer>

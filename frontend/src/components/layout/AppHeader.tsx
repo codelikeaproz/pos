@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import logo from '../../assets/cmuhomestaylogo.webp'
 import { Modal } from '../feedback/Modal'
@@ -7,7 +7,7 @@ import { Badge } from '../ui/Badge'
 import { useAuth } from '../../features/auth/AuthContext'
 import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
 import { formatManilaDateTime } from '../../lib/dateTime'
-import { loadNotifications, markNotificationRead } from '../../services/notificationService'
+import { loadNotifications, markAllNotificationsRead, markNotificationRead } from '../../services/notificationService'
 import type { NotificationList } from '../../types/notification'
 import { SidebarProfileMenu } from './SidebarProfileMenu'
 import './app-header.css'
@@ -21,24 +21,51 @@ export function AppHeader() {
   const navigate = useNavigate()
   const [notifications, setNotifications] = useState(EMPTY_NOTIFICATIONS)
   const [notificationOpen, setNotificationOpen] = useState(false)
+  const [notificationError, setNotificationError] = useState(false)
+  const activeRequest = useRef<AbortController | null>(null)
+  const mounted = useRef(false)
   const hasNotifications = currentUser?.role === 'costing' || currentUser?.role === 'production'
-  const refreshNotifications = useCallback(async (signal?: AbortSignal) => {
+  const refreshNotifications = useCallback(async () => {
     if (!hasNotifications) return
-    setNotifications(await loadNotifications(1, signal))
+    activeRequest.current?.abort()
+    const controller = new AbortController()
+    activeRequest.current = controller
+    try {
+      const result = await loadNotifications(1, controller.signal)
+      if (!controller.signal.aborted) {
+        setNotifications(result)
+        setNotificationError(false)
+      }
+    } catch {
+      if (!controller.signal.aborted) setNotificationError(true)
+    }
   }, [hasNotifications])
 
   useEffect(() => {
     if (!hasNotifications) return
-    const controller = new AbortController()
-    void refreshNotifications(controller.signal).catch(() => undefined)
-    return () => controller.abort()
+    mounted.current = true
+    const refresh = () => void refreshNotifications()
+    refresh()
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('notifications-read', refresh)
+    return () => {
+      mounted.current = false
+      window.clearInterval(timer)
+      window.removeEventListener('notifications-read', refresh)
+      activeRequest.current?.abort()
+    }
   }, [hasNotifications, pathname, refreshNotifications])
 
   async function openProduction(notificationId: number, productionId: number | null) {
-    await markNotificationRead(notificationId)
-    setNotificationOpen(false)
-    await refreshNotifications()
-    if (productionId) navigate(`/productions?production=${productionId}`)
+    try {
+      await markNotificationRead(notificationId)
+      if (productionId && mounted.current) {
+        setNotificationOpen(false)
+        navigate(`/productions?production=${productionId}`)
+      }
+    } catch {
+      if (mounted.current) setNotificationError(true)
+    }
   }
 
   return (
@@ -54,12 +81,13 @@ export function AppHeader() {
         </button> : null}
         {currentUser ? <SidebarProfileMenu user={currentUser} logout={logout} updateProfile={updateProfile} /> : null}
       </div>
-      <Modal open={notificationOpen} title="Notifications" onClose={() => setNotificationOpen(false)} actions={<Button variant="outline" onClick={() => { setNotificationOpen(false); navigate('/notifications') }}>View All Notifications</Button>}>
+      <Modal open={notificationOpen} title="Notifications" onClose={() => setNotificationOpen(false)} actions={<><Button variant="outline" disabled={!notifications.unread} onClick={() => void markAllNotificationsRead().catch(() => setNotificationError(true))}>Mark All as Read</Button><Button variant="outline" onClick={() => { setNotificationOpen(false); navigate('/notifications') }}>View All Notifications</Button></>}>
+        {notificationError ? <p role="alert">Unable to update notifications. Please try again.</p> : null}
         <p className="notification-dialog__summary">{notifications.unread} unread Production notification{notifications.unread === 1 ? '' : 's'}.</p>
         <div className="notification-dialog__list">
           {notifications.notifications.slice(0, 5).map((notice) => <article key={notice.id} className={`notification-dialog__item${notice.read_at ? '' : ' is-unread'}`}>
             <div><h3>{notice.title}</h3><div className="notification-dialog__badges"><Badge tone={notice.read_at ? 'neutral' : 'accent'}>{notice.read_at ? 'Read' : 'Unread'}</Badge>{notice.production_status ? <Badge tone={notice.production_status === 'PENDING_CONFIRMATION' ? 'warning' : 'success'}>{productionStatusLabel(notice.production_status)}</Badge> : null}</div><p>{notice.message}</p><small>{formatManilaDateTime(notice.created_at)}</small></div>
-            <Button onClick={() => void openProduction(notice.id, notice.related_entity_id)}>View</Button>
+            {notice.production_status || !notice.read_at ? <Button onClick={() => void openProduction(notice.id, notice.production_status ? notice.related_entity_id : null)}>{notice.production_status ? 'View' : 'Mark as Read'}</Button> : null}
           </article>)}
           {notifications.notifications.length === 0 ? <p className="notification-dialog__empty">No notifications found.</p> : null}
         </div>

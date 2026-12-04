@@ -1,5 +1,7 @@
 # Reporting Context
 
+Accounting Sales Report and Excel exports use the authenticated Station for metadata, totals, and rows. Cashier Report uses the recorded Order Station, including Orders from cashiers transferred afterward.
+
 ## Read
 
 - [[Architecture]], [[Rules]], and [[Database Schema]] for the relevant report sections
@@ -24,3 +26,6 @@
 - Phase 10.25 Cashier Report is Station-scoped and Manila-period-aware. It renders one table per historical cashier using persisted regular-Sale Order Item snapshots and void rows. Cash and Credit / Utang regular Sales are included; MISC is excluded.
 - Item rows show net quantity/amount after voids and retain the historical Unit Price. The cashier Total uses actual net Product Sales after Order discounts, which are not allocated across individual Item rows.
 - PDF, CSV, formal report printing, advanced charts, and comparative analytics remain deferred.
+# Daily Reading reconciliation
+
+See [[references/daily-reading]] for the separate Station/day report. For the same eligible orders, net amounts reconcile with Sales Report. Sales Report counts fully voided orders in its transaction population. Daily Reading excludes them.

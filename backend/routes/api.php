@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CashierReportController;
 use App\Http\Controllers\Api\CreditMonitoringController;
 use App\Http\Controllers\Api\CreditPaymentController;
 use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\DailyReadingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ItemController;
@@ -51,7 +52,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reports/sales', [SalesReportController::class, 'index'])->middleware('role:admin,accounting,manager');
     Route::get('/reports/sales/export', [SalesReportController::class, 'export'])->middleware('role:admin,accounting,manager');
     Route::get('/reports/sales/{order}', [SalesReportController::class, 'show'])->middleware('role:admin,accounting,manager');
-    Route::get('/reports/cashiers', [CashierReportController::class, 'index'])->middleware('role:admin,cashier,accounting,manager');
+    Route::get('/reports/cashiers', [CashierReportController::class, 'index'])->middleware('role:admin,cashier,accounting,manager,costing');
     Route::get('/pos/items', [PosItemController::class, 'index'])->middleware('role:admin,cashier,manager');
     Route::get('/pos/shortcuts', [PosItemController::class, 'shortcuts'])->middleware('role:admin,cashier,manager');
     Route::get('/pos/station-inventory', [PosItemController::class, 'stationInventory'])->middleware('role:admin,cashier,manager');
@@ -113,5 +114,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/station-item-options', [StationItemController::class, 'options'])->middleware('role:admin,manager');
     Route::apiResource('station-items', StationItemController::class)->except('index')->middleware('admin');
     Route::get('/notifications', [OperationalNotificationController::class, 'index'])->middleware('role:costing,production');
+    Route::get('/daily-reading', [DailyReadingController::class, 'index'])->middleware('role:admin,costing');
+    Route::get('/daily-reading/stations', [DailyReadingController::class, 'stations'])->middleware('admin');
+    Route::patch('/notifications/read-all', [OperationalNotificationController::class, 'readAll'])->middleware('role:costing,production');
     Route::patch('/notifications/{notification}/read', [OperationalNotificationController::class, 'read'])->middleware('role:costing,production');
 });

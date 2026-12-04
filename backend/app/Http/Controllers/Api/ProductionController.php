@@ -127,7 +127,7 @@ class ProductionController extends Controller
             $this->stationAccess->stationId($request->user());
         }
         $this->authorizeProduction($request, $production);
-        $production = DB::transaction(function () use ($request, $production) {
+        [$production, $recipientCount] = DB::transaction(function () use ($request, $production) {
             $locked = Production::query()->whereKey($production->id)->lockForUpdate()->firstOrFail();
             $this->authorizeProduction($request, $locked);
             abort_unless($locked->status === Production::STATUS_DRAFT, 409, 'Only Draft Production records may be submitted.');
@@ -143,17 +143,22 @@ class ProductionController extends Controller
             $this->validateProducts($items, $lines->count(), $request->user(), $station->id);
             $locked->update(['status' => Production::STATUS_PENDING_CONFIRMATION, 'submitted_at' => now()]);
             $costingUsers = User::query()->where('role', UserRole::Costing->value)->where('station_id', $locked->station_id)->where('is_active', true)->get();
+            $productionDate = $locked->production_date ?? $locked->delivered_at->copy()->setTimezone('Asia/Manila')->toDateString();
             foreach ($costingUsers as $costingUser) {
                 OperationalNotification::query()->create([
                     'recipient_user_id' => $costingUser->id, 'type' => 'PRODUCTION_SUBMITTED', 'title' => 'Production Awaiting Confirmation',
-                    'message' => "{$locked->delivery_number} is awaiting confirmation at {$station->name}.", 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
+                    'message' => "{$locked->recordedBy->name} submitted {$locked->delivery_number} for confirmation at {$station->name} for {$productionDate} (".$lines->count().' product lines).', 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
                 ]);
             }
 
-            return $locked;
+            return [$locked, $costingUsers->count()];
         });
 
-        return response()->json(['message' => 'Production submitted for confirmation.', 'production' => $this->resource($request, $production)]);
+        return response()->json([
+            'message' => 'Production submitted for confirmation.',
+            'warning' => $recipientCount === 0 ? 'No active Costing user is assigned to this Station. An Admin can still review the submission.' : null,
+            'production' => $this->resource($request, $production),
+        ]);
     }
 
     public function update(StoreProductionRequest $request, Production $production): JsonResponse
@@ -238,8 +243,13 @@ class ProductionController extends Controller
             }
             $locked->update(['status' => $hasVariance ? Production::STATUS_CONFIRMED_WITH_VARIANCE : Production::STATUS_CONFIRMED, 'received_by_id' => $request->user()->id, 'receiver_note' => $data['confirmationNote'] ?? null, 'received_at' => now()]);
             OperationalNotification::query()->create([
-                'recipient_user_id' => $locked->delivered_by_id, 'type' => 'PRODUCTION_CONFIRMED', 'title' => 'Production Confirmed',
-                'message' => "{$locked->delivery_number} for {$station->name} was ".($hasVariance ? 'confirmed with variance.' : 'confirmed.'), 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
+                'recipient_user_id' => $locked->delivered_by_id,
+                'type' => $hasVariance ? 'PRODUCTION_CONFIRMED_WITH_VARIANCE' : 'PRODUCTION_CONFIRMED',
+                'title' => $hasVariance ? 'Production Confirmed with Variance' : 'Production Confirmed',
+                'message' => $hasVariance
+                    ? "{$locked->delivery_number} was confirmed with quantity discrepancies. Review the variance notes."
+                    : "{$locked->delivery_number} was confirmed by {$request->user()->name}.",
+                'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
             ]);
 
             return $locked;

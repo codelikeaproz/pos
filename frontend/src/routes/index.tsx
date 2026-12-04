@@ -8,6 +8,7 @@ import { AppShell } from '../layouts/AppShell'
 import { CreditMonitoringPage } from '../pages/CreditMonitoringPage'
 import { CustomerManagementPage } from '../pages/CustomerManagementPage'
 import { DashboardPage } from '../pages/DashboardPage'
+import { DailyReadingPage } from '../pages/DailyReadingPage'
 import { AccountingDashboardPage } from '../pages/AccountingDashboardPage'
 import { CashierHomePage } from '../pages/CashierHomePage'
 import { CashierReportPage } from '../pages/CashierReportPage'
@@ -25,7 +26,6 @@ import { StationsPage } from '../pages/StationsPage'
 import { StationInventoryPage } from '../pages/StationInventoryPage'
 import { SpoilagesPage } from '../pages/SpoilagesPage'
 import { TransactionsPage } from '../pages/TransactionsPage'
-import { RoleHomePage } from '../pages/RoleHomePage'
 import { homePathForRole } from '../types/auth'
 
 export const appRoutes: RouteObject[] = [
@@ -54,7 +54,6 @@ export const appRoutes: RouteObject[] = [
           { element: <RoleRoute allowedRoles={['admin', 'accounting', 'manager']} />, children: [
             { path: 'sale-remittance', element: <SaleRemittancesPage /> },
             { path: 'sales-report', element: <SalesReportPage /> },
-            { path: 'cashier-report', element: <CashierReportPage /> },
             { path: 'or-transactions', element: <OrTransactionsPage /> },
             { path: 'misc-collections', element: <MiscCollectionsPage /> },
             { path: 'credit-monitoring', element: <CreditMonitoringPage /> },
@@ -62,10 +61,10 @@ export const appRoutes: RouteObject[] = [
           ] },
           { element: <RoleRoute allowedRoles={['admin', 'costing', 'production']} />, children: [{ path: 'items', element: <ItemsPage /> }] },
           { element: <RoleRoute allowedRoles={['admin', 'accounting']} />, children: [{ path: 'accounting-dashboard', element: <AccountingDashboardPage /> }] },
+          { element: <RoleRoute allowedRoles={['admin', 'accounting', 'manager', 'costing']} />, children: [{ path: 'cashier-report', element: <CashierReportPage /> }] },
           { element: <RoleRoute allowedRoles={['admin', 'costing', 'production']} />, children: [{ path: 'productions', element: <ProductionsPage /> }] },
           { element: <RoleRoute allowedRoles={['costing', 'production']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
-          { element: <RoleRoute allowedRoles={['costing']} />, children: [{ path: 'role-home', element: <RoleHomePage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'costing']} />, children: [{ path: 'prices', element: <PricesPage /> }] },
+          { element: <RoleRoute allowedRoles={['admin', 'costing']} />, children: [{ path: 'prices', element: <PricesPage /> }, { path: 'daily-reading', element: <DailyReadingPage /> }] },
           { element: <RoleRoute allowedRoles={['cashier']} />, children: [{ path: 'cashier-home', element: <CashierHomePage /> }] },
           { element: <RoleRoute allowedRoles={['admin', 'cashier']} />, children: [{ path: 'transactions', element: <TransactionsPage /> }] },
           { element: <PosRoute />, children: [{ path: 'orders', element: <OrdersPage /> }] },

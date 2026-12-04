@@ -31,8 +31,8 @@ export async function createProduction(stationId: number, productionDate: string
   return result.production
 }
 
-export async function submitProduction(id: number): Promise<Production> {
-  return (await apiRequest<{ production: Production }>(`/api/productions/${id}/submit`, { method: 'POST' })).production
+export async function submitProduction(id: number): Promise<{ production: Production; warning: string | null }> {
+  return apiRequest(`/api/productions/${id}/submit`, { method: 'POST' })
 }
 
 export async function confirmProduction(id: number, confirmationNote: string, items: Array<{ id: number; quantityConfirmed: string; confirmationNote: string }>): Promise<Production> {

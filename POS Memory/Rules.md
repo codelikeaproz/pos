@@ -1,5 +1,15 @@
 # University HomeStay POS
 
+Costing may read Cashier Report for its assigned Station only. Cashier selection cannot expand Station scope. Historical reports preserve recorded Order Station and Product price snapshots, including activity of transferred and inactive Cashiers.
+
+Phase 10.29K requires Accounting financial reads and writes to use the assigned Station. Missing Station returns 409 and foreign financial IDs are denied. Customer master changes and credit limits remain global. Accounting Customer responses provide Station outstanding balances and mask global available credit.
+
+Daily Reading printing uses the displayed successful snapshot for the current Station and date. The action is operator-initiated and never writes financial or inventory data or opens the cash drawer.
+
+Daily Reading is Admin or Costing only. Admin selects one Station and Costing uses the authenticated Station. MISC is classified first. Use original Manila sale date and current net sale amounts. Exclude fully voided orders and repayments.
+
+Phase 10.29H scopes notification reads to the recipient. Submission notifies active same-Station Costing users. Confirmation notifies the original recorder and distinguishes variance. Notification read state has no effect on Production or stock.
+
 Phase 10.29G adds only positive confirmed quantities to Station stock using exact hundredths. Positive posted stock is sellable only with an approved, active Product and one valid positive active Price at the same Station.
 
 Phase 10.29F requires active, approved Products and matching submitted/current units at confirmation. Positive verified stock can be posted without a Station Price. POS requires a valid Station Price to sell it.
@@ -224,7 +234,7 @@ Print Receipt may call the standard browser print dialog with receipt-only print
 
 ### Phase 10.19.1 Senior Citizen discount rules
 
-Use the exact Order-level formula `Senior Discount = (Order Subtotal / Number of Customers) × 20% × Number of Senior Citizens`. Require positive whole-number counts, but do not constrain Senior count by Customer count. Cap the final discount at the Order Subtotal so Amount Due cannot become negative. Calculate authoritatively during Laravel checkout using integer cents, with one half-up rounding to the nearest cent on the final discount.
+Use the exact Order-level formula `Senior Discount = (Order Subtotal / Number of Customers) × 20% × Number of Senior Citizens`. Require positive whole-number counts and reject a Senior count greater than the total Customer count. Cap the final discount at the Order Subtotal so Amount Due cannot become negative. Calculate authoritatively during Laravel checkout using integer cents, with one half-up rounding to the nearest cent on the final discount.
 
 Accept only Customer and Senior counts from the client. Never trust submitted subtotal, discount, or final-total values. Preserve authoritative subtotal, discount, final total, and counts on the Order. Keep Order Item snapshots, Station stock deductions, and SALE movement quantities unchanged by monetary discounting.
 
@@ -1188,7 +1198,7 @@ The goal is to create a reliable system that matches the actual business workflo
 
 # Phase 10.24 Rules
 
-- Exactly one Senior identity (`senior_name`, `senior_id_number`) is required when the Senior Discount is used, regardless of the entered `senior_count`. Customer and Senior counts are independent positive whole numbers; the Senior count drives the accepted formula and may exceed the Customer count. The POS uses two steps: the count/preview modal first, followed by one Senior Name/ID form before applying.
+- Exactly one Senior identity (`senior_name`, `senior_id_number`) is required when the Senior Discount is used, regardless of the entered `senior_count`. Customer count includes Seniors. Both counts are positive whole numbers, and Senior count cannot exceed Customer count. The POS uses two steps: the count/preview modal first, followed by one Senior Name/ID form before applying.
 - Admin and Cashier may directly full-void or partial-item-void a sale with a required reason. Never delete or renumber the original Order, Order Items, or O.R.
 - A void transaction locks the Order, affected rows, and Station stock; restores the exact two-decimal quantity; and creates an explicit positive `VOID` Inventory Movement. Repeated or excessive void quantities are rejected.
 - Any Credit payment or Cash remittance blocks voiding. Partial void of a Senior-discounted Order is blocked because discount reallocation is not approved; full void remains allowed.

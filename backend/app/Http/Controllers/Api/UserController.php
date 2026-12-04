@@ -21,6 +21,7 @@ class UserController extends Controller
     public function index(Request $request): JsonResponse
     {
         $search = $request->string('search')->trim()->toString();
+        $statusSort = $request->validate(['status_sort' => ['nullable', 'in:asc,desc']])['status_sort'] ?? null;
         $managerStationId = $this->managerStationId($request);
 
         $users = User::query()->with('station')
@@ -34,7 +35,9 @@ class UserController extends Controller
                         ->orWhereHas('station', fn ($stationQuery) => $stationQuery->where('name', 'like', "%{$search}%"));
                 });
             })
+            ->when($statusSort, fn ($query) => $query->orderBy('is_active', $statusSort === 'asc' ? 'desc' : 'asc'))
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate($this->pageSize($request))
             ->withQueryString();
 

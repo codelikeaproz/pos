@@ -1,5 +1,15 @@
 # University HomeStay POS
 
+Phase 10.29L reuses the Cashier Report API and view for Costing. Station scope is enforced before grouping historical Order Items or resolving Cashier options.
+
+Phase 10.29K derives Accounting financial scope from the authenticated Station. Order-based history and payments use the persisted Order Station. Dashboard, report metadata and export rows, and Customer balance queries follow that boundary.
+
+Daily Reading printing uses the report-specific `dailyReading:print` preload bridge. Electron Main validates and renders the authorized report snapshot in a sandboxed print window using the shared Windows dialog lifecycle.
+
+Daily Reading uses a dedicated read-only endpoint and a single grouped query over Station/date Orders. It reuses the existing effective-amount expression and returns decimal strings.
+
+Phase 10.29H reuses `operational_notifications` for recipient-specific Production events inside the existing transition transactions. Notification responses authorize the linked Production record before returning its content.
+
 Phase 10.29G aligns Production, checkout, and spoilage around Station-first locking followed by ordered balance and Product locks. Production takes the exclusive Station lock for first-balance creation.
 
 Phase 10.29F connects Production review to the existing Product and Station Price endpoints. Confirmation retains a separate, atomic stock-posting transaction.

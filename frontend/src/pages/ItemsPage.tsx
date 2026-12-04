@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { type StatusSort } from '../components/ui/StatusSortHeader'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
@@ -31,6 +32,7 @@ export function ItemsPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [statusSort, setStatusSort] = useState<StatusSort>('')
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState<string | null>(null)
@@ -44,10 +46,10 @@ export function ItemsPage() {
 
   const refreshItems = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setPageError(null)
-    try { setItemList(await loadItems(search, page, pageSize, signal)) }
+    try { setItemList(await loadItems(search, page, pageSize, signal, statusSort)) }
     catch (error) { if (!signal?.aborted) setPageError(getUserFacingApiMessage(error)) }
     finally { if (!signal?.aborted) setLoading(false) }
-  }, [page, pageSize, search])
+  }, [page, pageSize, search, statusSort])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => { setPage(1); setSearch(searchInput.trim()) }, 350)
@@ -110,7 +112,7 @@ export function ItemsPage() {
       {pageError ? <Alert tone="error" title="Items could not be loaded">{pageError}<div className="item-page__retry"><Button variant="outline" onClick={() => void refreshItems()}>Try Again</Button></div></Alert> : null}
       {loading ? <LoadingState label="Loading items…" /> : <>
         <div className="item-page__summary">{itemList.total} item{itemList.total === 1 ? '' : 's'}</div>
-        <ItemTable items={itemList.items} role={role} onApprove={(item) => { setApproveError(null); setApproveTarget(item) }} onEdit={(item) => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'edit', item }) }} onDeactivate={(item) => { setFormError(null); setDeactivateTarget(item) }} onActivate={(item) => void changeStatus(item, true)} />
+        <ItemTable statusSort={statusSort} onStatusSortChange={(value) => { setStatusSort(value); setPage(1) }} items={itemList.items} role={role} onApprove={(item) => { setApproveError(null); setApproveTarget(item) }} onEdit={(item) => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'edit', item }) }} onDeactivate={(item) => { setFormError(null); setDeactivateTarget(item) }} onActivate={(item) => void changeStatus(item, true)} />
         <Pagination currentPage={itemList.currentPage} lastPage={itemList.lastPage} label="Item" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} />
       </>}
 

@@ -1,4 +1,5 @@
 .cashier-report { display: grid; gap: var(--space-4); min-width: 0; }
+.cashier-report > .page__actions { justify-self: end; }
 .cashier-report__filters { display: flex; align-items: end; gap: var(--space-3); min-width: 0; }
 .cashier-report__filters > div:first-child { flex: 0 1 760px; width: 100%; }
 .cashier-report__filters > div:first-child + div { margin-left: auto; }

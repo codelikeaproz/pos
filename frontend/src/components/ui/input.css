@@ -31,8 +31,21 @@
   cursor: not-allowed;
 }
 
-.ui-input--error {
+.ui-input.ui-input--error {
   border-color: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-input--shake {
+    animation: ui-input-shake 970ms ease-in-out;
+  }
+}
+
+@keyframes ui-input-shake {
+  0%, 60%, 100% { transform: translateX(0); }
+  10%, 30% { transform: translateX(-4px); }
+  20%, 40% { transform: translateX(4px); }
+  50% { transform: translateX(-2px); }
 }
 
 .ui-input--error:focus {

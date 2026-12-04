@@ -29,6 +29,11 @@ const NO_OPTIONS: ProductionOptions = { stations: [], items: [] }
 const validReported = (value: string) => /^\d{1,9}(\.\d{1,2})?$/.test(value) && Number(value) > 0
 const validConfirmed = (value: string) => /^\d{1,9}(\.\d{1,2})?$/.test(value)
 const productionStatusLabel = (status: ProductionStatus) => ({ DRAFT: 'Draft', PENDING_CONFIRMATION: 'Pending Confirmation', CONFIRMED: 'Confirmed', CONFIRMED_WITH_VARIANCE: 'Confirmed with Variance' })[status]
+const productionStatusRowClass: Partial<Record<ProductionStatus, string>> = {
+  PENDING_CONFIRMATION: 'ui-table__row--danger',
+  CONFIRMED: 'ui-table__row--success',
+  CONFIRMED_WITH_VARIANCE: 'ui-table__row--warning'
+}
 const confirmationPreview = (reported: string, confirmed: string) => {
   if (!validConfirmed(confirmed)) return null
   const toCents = (value: string) => { const [whole, fraction = ''] = value.split('.'); return Number(whole) * 100 + Number(fraction.padEnd(2, '0')) }
@@ -64,6 +69,7 @@ export function ProductionsPage() {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [detail, setDetail] = useState<Production | null>(null)
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
+  const [submissionWarning, setSubmissionWarning] = useState<string | null>(null)
   const [confirmingProduction, setConfirmingProduction] = useState(false)
   const [confirmation, setConfirmation] = useState<ConfirmationLine[]>([])
   const [confirmationNote, setConfirmationNote] = useState('')
@@ -93,10 +99,14 @@ export function ProductionsPage() {
   useEffect(() => {
     const id = Number(searchParams.get('production'))
     if (!Number.isInteger(id) || id < 1) return
+    setDetail(null)
+    setError(null)
     const controller = new AbortController()
     void loadProduction(id, controller.signal).then((value) => {
+      if (controller.signal.aborted) return
       setDetail(value)
       setConfirmation((value.items ?? []).map((line) => ({ id: line.id, quantityConfirmed: '', confirmationNote: '' })))
+      setConfirmationNote('')
       setSearchParams({}, { replace: true })
     }).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) })
     return () => controller.abort()
@@ -126,7 +136,23 @@ export function ProductionsPage() {
     setCart(detail.items.map((line) => ({ id: line.itemId, item_code: line.itemCode, name: line.itemName, units_backup: line.unit, approval_status: line.approvalStatus ?? undefined, quantity: line.quantityReported })))
     setEditingId(detail.id); setDetail(null); setCreating(true); setError(null)
   }
-  async function submitDraft() { if (!detail) return; const id = detail.id; setSubmitting(true); try { setDetail(await submitProduction(id)); await refresh() } catch (failure) { setError(getUserFacingApiMessage(failure)); try { setDetail(await loadProduction(id)) } catch { /* Keep the current detail if refresh also fails. */ } } finally { setSubmitting(false); setConfirmingSubmit(false) } }
+  async function submitDraft() {
+    if (!detail) return
+    const id = detail.id
+    setSubmitting(true)
+    try {
+      const { production, warning } = await submitProduction(id)
+      setDetail(production)
+      setSubmissionWarning(warning)
+      await refresh()
+    } catch (failure) {
+      setError(getUserFacingApiMessage(failure))
+      try { setDetail(await loadProduction(id)) } catch { /* Keep the current detail if refresh also fails. */ }
+    } finally {
+      setSubmitting(false)
+      setConfirmingSubmit(false)
+    }
+  }
   async function openProductReview(itemId: number) {
     setSubmitting(true)
     setError(null)
@@ -198,7 +224,7 @@ export function ProductionsPage() {
   const detailColumns: TableColumn<NonNullable<Production['items']>[number]>[] = [
     { key: 'code', header: 'Item Code', render: (row) => row.itemCode }, { key: 'item', header: 'Item', render: (row) => row.approvalStatus === 'PENDING' ? `${row.itemName} · Pending Approval` : row.itemName }, { key: 'unit', header: 'Unit', render: (row) => row.unit },
     { key: 'reported', header: 'Reported', render: (row) => formatQuantity(row.quantityReported) }, { key: 'confirmed', header: 'Confirmed', render: (row) => row.quantityConfirmed === null ? '—' : formatQuantity(row.quantityConfirmed) },
-    { key: 'variance', header: 'Variance', render: (row) => row.variance === null ? '—' : `${row.result === 'OVER' ? '+' : ''}${formatQuantity(row.variance)}` }, { key: 'result', header: 'Result', render: (row) => row.result ?? 'Awaiting confirmation' },
+    { key: 'variance', header: 'Variance', render: (row) => row.variance === null ? '—' : `${row.result === 'OVER' ? '+' : ''}${row.variance} ${row.unit}` }, { key: 'result', header: 'Result', render: (row) => row.result ?? 'Awaiting confirmation' },
     { key: 'note', header: 'Confirmation Note', render: (row) => row.confirmationNote ?? '—' }
   ]
   const confirmationColumns: TableColumn<NonNullable<Production['items']>[number]>[] = [
@@ -218,7 +244,17 @@ export function ProductionsPage() {
       <div><Label htmlFor="production-to">To</Label><Input id="production-to" type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></div>
     </div>
     {error ? <Alert tone="error">{error}</Alert> : null}
-    {loading ? <LoadingState label="Loading Production…" /> : <><Table columns={columns} rows={list.productions} rowKey={(row) => String(row.id)} emptyMessage="No Production records found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Production" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
+    {submissionWarning ? <Alert tone="warning">{submissionWarning}</Alert> : null}
+    {loading ? <LoadingState label="Loading Production…" /> : <>
+      <Table
+        columns={columns}
+        rows={list.productions}
+        rowKey={(row) => String(row.id)}
+        rowClassName={(row) => productionStatusRowClass[row.status]}
+        emptyMessage="No Production records found."
+      />
+      <Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Production" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} />
+    </>}
 
     <Modal open={creating} size="large" title={editingId ? 'Edit Production Draft' : 'New Production Draft'} onClose={() => !submitting && setCreating(false)} actions={<Button disabled={submitting} onClick={() => void saveDraft()}>Save Draft</Button>}>
       {error ? <Alert tone="error">{error}</Alert> : null}

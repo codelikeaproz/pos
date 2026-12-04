@@ -7,6 +7,7 @@ use App\Http\Requests\StoreCreditPaymentRequest;
 use App\Http\Resources\CreditMonitoringResource;
 use App\Models\CreditPayment;
 use App\Models\Order;
+use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -14,10 +15,13 @@ use Illuminate\Support\Str;
 
 class CreditPaymentController extends Controller
 {
-    public function store(StoreCreditPaymentRequest $request, Order $order): JsonResponse
+    public function store(StoreCreditPaymentRequest $request, Order $order, StationAccessService $stationAccess): JsonResponse
     {
-        $order = DB::transaction(function () use ($request, $order) {
+        $stationAccess->stationId($request->user());
+        $stationAccess->authorize($request->user(), $order->station_id);
+        $order = DB::transaction(function () use ($request, $order, $stationAccess) {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $stationAccess->authorize($request->user(), $locked->station_id);
             abort_unless($locked->payment_method === 'credit', 404);
             abort_if($locked->status === 'VOIDED', 409, 'A voided Credit Order has no collectible balance.');
             $locked->loadSum('itemVoids', 'amount');

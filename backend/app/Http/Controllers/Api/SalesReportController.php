@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderDetailResource;
 use App\Http\Resources\OrderHistoryResource;
@@ -34,7 +33,7 @@ class SalesReportController extends Controller
 
         return response()->json([
             'filters' => ['period' => $period, 'from' => $from->setTimezone('Asia/Manila')->toDateString(), 'to' => $to->subSecond()->setTimezone('Asia/Manila')->toDateString()],
-            'stations' => $request->user()->role === UserRole::Manager
+            'stations' => $this->stationAccess->isStationScoped($request->user())
                 ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name'])
                 : Station::query()->orderBy('name')->get(['id', 'name']),
             'summary' => [

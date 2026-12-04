@@ -54,11 +54,11 @@ class SaleRemittanceController extends Controller
             if ($orders->count() !== $ids->count()) {
                 abort(409, 'One or more selected Orders no longer exist. Nothing was remitted.');
             }
-            if ($orders->contains(fn (Order $order) => $order->payment_method !== 'cash' || $order->remitted_at !== null)) {
-                abort(409, 'One or more selected Orders are no longer eligible. Nothing was remitted.');
-            }
             if ($managerStationId && $orders->contains(fn (Order $order) => $order->station_id !== $managerStationId)) {
                 abort(404);
+            }
+            if ($orders->contains(fn (Order $order) => $order->payment_method !== 'cash' || $order->status === 'VOIDED' || $order->remitted_at !== null)) {
+                abort(409, 'One or more selected Orders are no longer eligible. Nothing was remitted.');
             }
             $totalCents = $orders->sum(function (Order $order) {
                 [$whole, $fraction] = array_pad(explode('.', $order->total_amount, 2), 2, '');

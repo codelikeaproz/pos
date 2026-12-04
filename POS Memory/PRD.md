@@ -1,5 +1,15 @@
 
 
+Phase 10.29L gives Costing read-only Cashier Report access under Reports, separate from Daily Reading. Item quantities and selling prices come from historical sales.
+
+Phase 10.29K reconciles Accounting reports, collections, and remittance to the assigned Station while retaining global Customer profile and credit-limit management.
+
+Phase 10.29J enables Admin and Costing to print the displayed Daily Reading, including the Station, business date, categories, totals, operator, and Manila print timestamp.
+
+Phase 10.29I provides Admin and Costing with a Daily Reading for one Station and Manila date, showing counts and net amounts for Cash / Product Sale, Customer Receivable, and MISC.
+
+Phase 10.29H gives Production and Costing persistent notices with links to their authorized Production history. The original recorder sees whether confirmation included variance and can review finalized quantities and notes.
+
 Phase 10.29E lets Production users record and submit their own Station’s drafts, including their own Pending Products. Submission freezes reported data without posting inventory. Products must be active and approved before confirmation.
 ---
 

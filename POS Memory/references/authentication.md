@@ -1,5 +1,14 @@
 # Authentication and User Integrity Context
 
+Costing may read Cashier Report for its assigned Station. No additional financial routes are granted.
+Costing opens Product Management (`/items`) after sign-in. The retired `/role-home` URL follows the standard role landing redirect.
+
+Accounting financial operations require the authenticated Station and return 409 when it is missing. Direct foreign financial records return 404. Global Customer profile permissions follow the existing role rules.
+
+Daily Reading is restricted to Admin and Costing. Costing derives its Station from the authenticated account. Admin must select an explicit Station.
+
+Production notifications are personal to the authenticated recipient. Linked Production details require current role, Station, and ownership access. Lost access masks protected notification content and removes its link.
+
 Costing can review and confirm only its assigned Station’s submitted Production. Missing Station returns 409 and foreign Production IDs return 404. Admin retains global confirmation authority.
 
 ## Current role authority (Phase 10.29A)

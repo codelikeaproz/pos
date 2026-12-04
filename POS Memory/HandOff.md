@@ -4,6 +4,40 @@
 
 # University HomeStay POS
 
+Price, Product Management, and User Management use Status column arrows to sort all matching records before pagination. The up arrow puts Active first, the down arrow puts Inactive first, and clicking the selected arrow restores the default order.
+
+Costing now opens Product Management after sign-in. The former workspace URL redirects to Product Management for Costing.
+
+## Phase 10.29M — Sales, Credit & Discount Regression
+
+Added a shared checkout-to-report reconciliation fixture and an isolated MySQL concurrency probe. Sale Remittance now rejects a batch containing a fully voided Order under the existing lock. See [[phases/10.29M-sales-credit-discount-regression/CONTEXT|Phase 10.29M results and coverage]]. Next is Phase 10.29N — Navigation & Role UX Reconciliation.
+
+## Phase 10.29L — Costing Cashier Report Access
+
+Costing now sees Cashier Report under Reports, with assigned Station context and a Cashier filter. Existing report calculations, recorded Station ownership, historical item snapshots, and POS F11 behavior are preserved. See [[phases/10.29L-costing-cashier-report/CONTEXT|Phase 10.29L context]]. Next is Phase 10.29M — Sales, Credit & Discount Regression.
+
+## Phase 10.29K — Accounting Station-scope reconciliation
+
+Accounting uses its assigned Station for financial reads, payments, remittance, and exports. Shared Customer identities and credit limits remain global. Accounting sees Station outstanding balances without the global available-credit figure. See [[phases/10.29K-accounting-station-scope/CONTEXT|Phase 10.29K context]]. Next is Phase 10.29L — Costing Cashier Report Access.
+
+## Daily Reading period filters and POS refresh
+
+Daily Reading now loads automatically for Today, This Week, This Month, or an inclusive custom range. The printed snapshot shows the selected period. POS keeps the same cart-preserving inventory refresh behind an icon with an accessible label and tooltip.
+
+## Phase 10.29J — Daily Reading Printing
+
+Print Daily Reading uses the loaded authorized report and the visible Windows printer dialog. Electron Main validates and renders a monochrome PHP report using the selected driver's page size. Print dispatch does not open the cash drawer or write operational data. See [[phases/10.29J-daily-reading-printing/CONTEXT|Phase 10.29J context]]. Manual Electron and physical output verification remain pending. Next is Phase 10.29K.
+
+## Phase 10.29I — Daily Reading
+
+Admin and Costing can review Cash / Product Sale, Customer Receivable, and MISC counts and net amounts for one Station and Manila date. The report is computed and read-only. See [[references/daily-reading]] and [[phases/10.29I-daily-reading/CONTEXT|Phase 10.29I context]]. Next is Phase 10.29J — Daily Reading Printing.
+
+## Phase 10.29H — Production Notifications & History
+
+Production and Costing use recipient-owned notices with bulk read, unread counts, current Production links, and session-scoped refresh. Submission with no active Costing recipient remains pending for Admin review. Confirmation distinguishes exact and variance outcomes within the existing atomic posting transaction. The notification schema and historical Delivery records remain intact. See [[phases/10.29H-production-notifications-history/CONTEXT|Phase 10.29H context]].
+
+Manual Electron verification is pending. Next is Phase 10.29I — Daily Reading.
+
 ## Current status — Phases 10.29E through 10.29G
 
 - **10.29E — Production Entry.** Implemented. Production records quantities in Station-scoped drafts and submits them to Costing.
@@ -492,7 +526,7 @@ The redundant Done action was removed. The header X remains the close action, an
 
 POS Ctrl+D opens a compact Senior Citizen discount dialog with Customer and Senior counts, live Initial Price / Discount / Final Total preview, Apply Discount, and Remove Discount. Empty carts are rejected with POS feedback. The saved count configuration remains in the unfinished Order and automatically recalculates after Item, quantity, or Price changes.
 
-Checkout validates independent positive whole-number Customer/Senior counts, recalculates the authoritative subtotal from locked active Prices, calculates the discount in integer cents with a Subtotal cap, validates Cash and computes Change from the final total, and stores `customer_count`, `senior_count`, `subtotal_amount`, `discount_amount`, and final `total_amount`. One Senior name/ID is required regardless of Senior count. Credit checkout supports the same discount. Order Item snapshots and inventory quantities remain unchanged.
+Checkout validates positive whole-number Customer/Senior counts and limits Seniors to the total Customer count, recalculates the authoritative subtotal from locked active Prices, calculates the discount in integer cents with a Subtotal cap, validates Cash and computes Change from the final total, and stores `customer_count`, `senior_count`, `subtotal_amount`, `discount_amount`, and final `total_amount`. One Senior name/ID is required regardless of Senior count. Credit checkout supports the same discount. Order Item snapshots and inventory quantities remain unchanged.
 
 Receipt preview and read-only F7/F6/standalone transaction details show persisted Subtotal, Senior Discount, Customer/Senior counts, and Total when discounted. Sale Remittance, Credit Monitoring, and O.R Transactions continue using final `orders.total_amount`. Physical printing and Accounting Office O.R Number integration remain deferred.
 

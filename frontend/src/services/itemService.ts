@@ -8,8 +8,9 @@ type PaginatedItemsResponse = {
 
 type ItemResponse = { message: string; item: Item }
 
-export async function loadItems(search: string, page: number, perPage: number, signal?: AbortSignal): Promise<ItemList> {
+export async function loadItems(search: string, page: number, perPage: number, signal?: AbortSignal, statusSort: '' | 'asc' | 'desc' = ''): Promise<ItemList> {
   const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+  if (statusSort) params.set('status_sort', statusSort)
   if (search.trim()) params.set('search', search.trim())
   const response = await apiRequest<PaginatedItemsResponse>(`/api/items?${params.toString()}`, { signal })
   return {

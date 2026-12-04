@@ -6,8 +6,9 @@ type PaginatedPrices = {
   meta: { current_page: number; last_page: number; total: number }
 }
 
-export async function loadPrices(search: string, stationId: string, page: number, perPage: number, signal?: AbortSignal): Promise<PriceList> {
+export async function loadPrices(search: string, stationId: string, page: number, perPage: number, signal?: AbortSignal, statusSort: '' | 'asc' | 'desc' = ''): Promise<PriceList> {
   const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+  if (statusSort) params.set('status_sort', statusSort)
   if (search) params.set('search', search)
   if (stationId) params.set('station_id', stationId)
   const result = await apiRequest<PaginatedPrices>(`/api/prices?${params}`, { signal })

@@ -327,10 +327,11 @@ class PosCheckoutApiTest extends TestCase
         foreach ([[0, 1], [-1, 1], [3.5, 1], [3, 0], [3, -1], [3, 1.5]] as [$customers, $seniors]) {
             $this->postJson('/api/pos/checkout', $base + ['customerCount' => $customers, 'seniorCount' => $seniors])->assertUnprocessable();
         }
-        $this->postJson('/api/pos/checkout', array_merge($base, ['customerCount' => 3, 'seniorCount' => 4]))->assertCreated();
+        $this->postJson('/api/pos/checkout', array_merge($base, ['customerCount' => 4, 'seniorCount' => 44]))
+            ->assertUnprocessable()->assertJsonValidationErrors('seniorCount');
         $this->postJson('/api/pos/checkout', $base + ['customerCount' => 3])->assertUnprocessable()->assertJsonValidationErrors('seniorCount');
         $this->postJson('/api/pos/checkout', $base + ['seniorCount' => 1])->assertUnprocessable()->assertJsonValidationErrors('customerCount');
-        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_credit_discount_flows_to_monitoring_remittance_and_or_history(): void

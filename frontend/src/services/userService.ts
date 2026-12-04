@@ -20,9 +20,10 @@ export async function loadEmployees(
   search: string,
   page: number,
   perPage: number,
-  signal?: AbortSignal
+  signal?: AbortSignal, statusSort: '' | 'asc' | 'desc' = ''
 ): Promise<EmployeeList> {
   const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+  if (statusSort) params.set('status_sort', statusSort)
   if (search.trim()) {
     params.set('search', search.trim())
   }

@@ -10,10 +10,13 @@ class OfficialReceiptNumberService
     public function next(CarbonInterface $occurredAt): string
     {
         $sequenceDate = $occurredAt->copy()->setTimezone('Asia/Manila')->toDateString();
-        DB::table('official_receipt_sequences')->insertOrIgnore(['sequence_date' => $sequenceDate, 'last_number' => 0]);
-        $sequence = DB::table('official_receipt_sequences')->where('sequence_date', $sequenceDate)->lockForUpdate()->first();
-        $next = $sequence->last_number + 1;
-        DB::table('official_receipt_sequences')->where('sequence_date', $sequenceDate)->update(['last_number' => $next]);
+        // Increment under the checkout transaction's write lock to avoid competing lock upgrades.
+        DB::table('official_receipt_sequences')->upsert(
+            ['sequence_date' => $sequenceDate, 'last_number' => 1],
+            ['sequence_date'],
+            ['last_number' => DB::raw('official_receipt_sequences.last_number + 1')],
+        );
+        $next = DB::table('official_receipt_sequences')->where('sequence_date', $sequenceDate)->value('last_number');
 
         return 'OR#'.str_replace('-', '', $sequenceDate).str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }

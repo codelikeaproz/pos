@@ -13,6 +13,8 @@
   },
   "include": [
     "electron.vite.config.ts",
-    "electron/**/*"
+    "electron/**/*",
+    "src/types/dailyReading.ts",
+    "src/types/cashierReport.ts"
   ]
 }

@@ -15,6 +15,18 @@
 .pos-panel__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .pos-panel__heading h2 { margin: 0; color: var(--color-brand-green); font-size: var(--font-size-section); }
 .pos-panel__heading p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
+.ui-btn.pos-refresh-items { padding-inline: var(--space-2); }
+.ui-btn.pos-refresh-items:hover:not(:disabled) { background: transparent; color: var(--color-brand-green-hover); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pos-refresh-items[aria-busy='true'] .ui-btn__icon {
+    animation: pos-refresh-spin 650ms linear infinite;
+  }
+
+  @keyframes pos-refresh-spin {
+    to { transform: rotate(1turn); }
+  }
+}
 .pos-transaction-top { display: flex; justify-content: space-between; gap: var(--space-5); padding: var(--space-2) var(--space-1); }
 .pos-transaction-top > div { display: flex; flex-direction: column; gap: var(--space-1); }
 .pos-transaction-top > div:last-child { text-align: right; }

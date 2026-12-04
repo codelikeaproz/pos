@@ -70,6 +70,7 @@ class CreditMonitoringController extends Controller
 
     public function show(Request $request, Order $order): JsonResponse
     {
+        $this->stationAccess->stationId($request->user());
         abort_unless($order->payment_method === 'credit', 404);
         $this->stationAccess->authorize($request->user(), $order->station_id);
         $order->load(['customer', 'station', 'cashier', 'creditPayments.recordedBy'])->loadSum('creditPayments', 'amount')->loadSum('itemVoids', 'amount');

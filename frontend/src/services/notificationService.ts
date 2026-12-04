@@ -8,4 +8,10 @@ export async function loadNotifications(page: number, signal?: AbortSignal): Pro
 
 export async function markNotificationRead(id: number): Promise<void> {
   await apiRequest(`/api/notifications/${id}/read`, { method: 'PATCH' })
+  window.dispatchEvent(new Event('notifications-read'))
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await apiRequest('/api/notifications/read-all', { method: 'PATCH' })
+  window.dispatchEvent(new Event('notifications-read'))
 }

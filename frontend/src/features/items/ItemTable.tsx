@@ -9,16 +9,48 @@ type Props = { items: Item[]; onEdit: (item: Item) => void; onDeactivate: (item:
 
 export function ItemTable({ items, onEdit, onDeactivate, onActivate, onApprove, role, statusSort, onStatusSortChange }: Props) {
   const columns: TableColumn<Item>[] = [
+    ...(role === 'costing' ? [{ key: 'shortcut', header: 'Shortcut Code', render: (item: Item) => item.pos_shortcut ?? '—' }] : []),
     { key: 'itemCode', header: 'Item Code', render: (item) => item.item_code },
     { key: 'name', header: 'Item Name', render: (item) => item.name },
     { key: 'unit', header: 'Unit', render: (item) => item.units_backup },
-    ...(role === 'production' ? [] : [{
-      key: 'approval',
-      header: 'Approval',
-      render: (item: Item) => <Badge tone={item.approval_status === 'APPROVED' ? 'success' : 'warning'}>{item.approval_status === 'APPROVED' ? 'Approved' : 'Pending Approval'}</Badge>
-    }]),
     { key: 'status', header: <StatusSortHeader value={statusSort} onChange={onStatusSortChange} ascendingLabel="Show Active first" descendingLabel="Show Inactive first" />, render: (item) => <Badge tone={item.is_active ? 'success' : 'error'}>{item.is_active ? 'Active' : 'Inactive'}</Badge> },
-    { key: 'actions', header: 'Actions', align: 'right', render: (item) => <div className="item-table__actions">{role !== 'production' || item.approval_status === 'PENDING' ? <Button className="table-icon-action" variant="outline" aria-label={`Edit ${item.name}`} title={`Edit ${item.name}`} onClick={() => onEdit(item)} icon={<AppIcons.edit size={iconSize} strokeWidth={iconStroke} />} /> : null}{role !== 'production' && item.approval_status === 'PENDING' ? <Button className="table-icon-action" variant="outline" aria-label={`Approve ${item.name}`} title={`Approve ${item.name}`} onClick={() => onApprove(item)} icon={<AppIcons.success size={iconSize} strokeWidth={iconStroke} />} /> : null}{role === 'admin' ? item.is_active ? <Button className="table-icon-action" variant="outline" aria-label={`Deactivate ${item.name}`} title={`Deactivate ${item.name}`} onClick={() => onDeactivate(item)} icon={<AppIcons.deactivate size={iconSize} strokeWidth={iconStroke} />} /> : <Button className="table-icon-action" variant="outline" aria-label={`Activate ${item.name}`} title={`Activate ${item.name}`} onClick={() => onActivate(item)} icon={<AppIcons.activate size={iconSize} strokeWidth={iconStroke} />} /> : null}</div> }
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (item) => {
+        const statusLabel = `${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`
+        const StatusIcon = item.is_active ? AppIcons.deactivate : AppIcons.activate
+        return (
+          <div className="item-table__actions">
+            {item.can_edit && (
+              <Button
+                className="table-icon-action" variant="outline"
+                aria-label={`Edit ${item.name}`} title={`Edit ${item.name}`}
+                onClick={() => onEdit(item)}
+                icon={<AppIcons.edit size={iconSize} strokeWidth={iconStroke} />}
+              />
+            )}
+            {role !== 'production' && item.approval_status === 'PENDING' && (
+              <Button
+                className="table-icon-action" variant="outline"
+                aria-label={`Approve ${item.name}`} title={`Approve ${item.name}`}
+                onClick={() => onApprove(item)}
+                icon={<AppIcons.success size={iconSize} strokeWidth={iconStroke} />}
+              />
+            )}
+            {role === 'admin' && (
+              <Button
+                className="table-icon-action" variant="outline"
+                aria-label={statusLabel} title={statusLabel}
+                onClick={() => (item.is_active ? onDeactivate(item) : onActivate(item))}
+                icon={<StatusIcon size={iconSize} strokeWidth={iconStroke} />}
+              />
+            )}
+          </div>
+        )
+      }
+    }
   ]
   return <Table columns={columns} rows={items} rowKey={(item) => String(item.id)} emptyMessage="No items found." />
 }

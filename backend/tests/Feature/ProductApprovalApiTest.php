@@ -38,8 +38,11 @@ class ProductApprovalApiTest extends TestCase
         $this->assertDatabaseCount('prices', 0);
         $this->assertDatabaseCount('station_items', 0);
         $this->postJson("/api/items/{$itemId}/approve")->assertForbidden();
-        $this->putJson("/api/items/{$itemId}", [...$this->product(), 'is_active' => false])
-            ->assertForbidden();
+        $this->putJson("/api/items/{$itemId}", [...$this->product(), 'name' => 'Corrected Product', 'is_active' => false])
+            ->assertOk()
+            ->assertJsonPath('item.name', 'Corrected Product')
+            ->assertJsonPath('item.is_active', true)
+            ->assertJsonPath('item.can_edit', true);
         $this->putJson("/api/items/{$itemId}", [...$this->product(), 'pos_shortcut' => 14])
             ->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
 
@@ -53,6 +56,38 @@ class ProductApprovalApiTest extends TestCase
         $this->postJson("$path/confirm", ['items' => [['id' => $draft['items'][0]['id'], 'quantityConfirmed' => '2.00']]])
             ->assertOk()->assertJsonPath('production.status', 'CONFIRMED');
         $this->assertDatabaseHas('station_items', ['item_id' => $itemId, 'station_id' => $station->id, 'quantity' => '2.00']);
+    }
+
+    public function test_costing_sees_station_shortcuts_and_only_the_production_recorder_can_edit(): void
+    {
+        $first = $this->station('First');
+        $second = $this->station('Second');
+        $recorder = User::factory()->production()->create(['station_id' => $first->id]);
+        Sanctum::actingAs($recorder);
+        $id = $this->postJson('/api/items', $this->product())->assertCreated()->json('item.id');
+        $path = "/api/items/{$id}";
+
+        foreach ([[$first, 14], [$second, 21]] as [$station, $shortcut]) {
+            Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+            $this->putJson($path, [...$this->product(), 'pos_shortcut' => $shortcut])->assertOk();
+            $this->getJson('/api/items')->assertOk()->assertJsonPath('data.0.pos_shortcut', $shortcut);
+            $this->getJson($path)->assertOk()->assertJsonPath('item.pos_shortcut', $shortcut);
+        }
+
+        Sanctum::actingAs($recorder);
+        $this->getJson('/api/items')->assertOk()->assertJsonPath('data.0.pos_shortcut', null)->assertJsonPath('data.0.can_edit', true);
+        $this->getJson($path)->assertOk()->assertJsonPath('item.pos_shortcut', null);
+        $this->getJson("$path?shortcut_station_id={$second->id}")->assertForbidden();
+        $this->putJson($path, [...$this->product(), 'name' => 'Typo corrected'])->assertOk();
+        $this->assertDatabaseHas('station_item_shortcuts', ['station_id' => $first->id, 'item_id' => $id, 'shortcut' => 14]);
+
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $first->id]));
+        $this->getJson($path)->assertOk()->assertJsonPath('item.can_edit', false);
+        $this->putJson($path, $this->product())->assertForbidden();
+
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $second->id]));
+        $this->getJson($path)->assertOk()->assertJsonPath('item.pos_shortcut', null)->assertJsonPath('item.can_edit', false);
+        $this->putJson($path, $this->product())->assertForbidden();
     }
 
     public function test_costing_sees_only_own_station_requests_and_approved_catalog(): void

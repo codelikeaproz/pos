@@ -18,7 +18,6 @@ class Item extends Model
     /** @var list<string> */
     protected $fillable = [
         'item_code',
-        'pos_shortcut',
         'name',
         'units_backup',
         'unit',
@@ -36,7 +35,6 @@ class Item extends Model
     {
         return [
             'reorder_point' => 'decimal:2',
-            'pos_shortcut' => 'integer',
             'is_active' => 'boolean',
             'approved_at' => 'datetime',
         ];
@@ -51,6 +49,16 @@ class Item extends Model
                     ->where('created_by_id', $recorder->id)->where('requested_by_station_id', $recorder->station_id));
             }
         });
+    }
+
+    public function canEditInProduction(User $recorder): bool
+    {
+        return $this->is_active
+            && $recorder->station_id !== null
+            && $this->created_by_id === $recorder->id
+            && $this->requested_by_station_id === $recorder->station_id
+            && ($this->approval_status === self::APPROVAL_PENDING
+                || ($this->approval_status === self::APPROVAL_APPROVED && $this->approved_by_id === null && $this->approved_at === null));
     }
 
     public function isLowStock(string $quantity): bool

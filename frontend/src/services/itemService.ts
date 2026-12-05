@@ -38,7 +38,3 @@ export function updateItem(id: number, input: ItemInput): Promise<ItemResponse> 
 export function approveItem(id: number): Promise<ItemResponse> {
   return apiRequest(`/api/items/${id}/approve`, { method: 'POST' })
 }
-
-export function deleteItem(id: number): Promise<{ message: string }> {
-  return apiRequest(`/api/items/${id}`, { method: 'DELETE' })
-}

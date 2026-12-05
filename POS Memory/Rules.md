@@ -30,7 +30,7 @@ Production users can create Products that are immediately eligible for drafts. C
 
 ### Phase 10.29C — Product approval
 
-- Product identity remains global. New Production Products are immediately eligible for drafts, with server-derived creator and request Station. Production can edit its own legacy Pending requests. Approval, activation, and pricing actions remain restricted.
+- Product identity remains global. New Production Products are immediately eligible for drafts, with server-derived creator and request Station. Production can correct its own active Products at its assigned Station while they are automatically approved or legacy Pending. Approval, activation, shortcut assignment, and pricing remain restricted. Costing's product table shows the shortcut for the signed-in Station as its first column.
 - Costing may create approved Products, edit global Product definitions, and approve only Pending requests from its assigned Station. Admin has global approval authority and sole activation control. Manager, Cashier, and Accounting have no Product Management access.
 - Approval and active state are distinct. A Pending Product is never priceable or sellable. POS requires Approved + Active + own-Station stock + exactly one active own-Station Price; checkout validates again under lock. Approval alone creates no stock, Price, movement, or Production confirmation.
 - Existing Products default to Approved without fabricating approver identity or time. Product deletion is unavailable; deactivation preserves history. Request Station is approval context, not Product ownership.

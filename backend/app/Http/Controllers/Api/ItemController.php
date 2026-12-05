@@ -117,15 +117,22 @@ class ItemController extends Controller
         $this->authorizeItem($request, $item, true);
         $values = $request->validated();
         $stationId = $this->shortcutStation($request, $values);
-        if ($request->user()->role !== UserRole::Admin) {
+        $user = $request->user();
+        if ($user->role !== UserRole::Admin) {
             unset($values['is_active']);
         }
-        DB::transaction(function () use ($item, $stationId, $values) {
+        $item = DB::transaction(function () use ($item, $stationId, $values, $user) {
             if ($stationId !== null && array_key_exists('pos_shortcut', $values)) {
                 Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
             }
+            if ($user->role === UserRole::Production) {
+                $item = Item::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
+                abort_unless($item->canEditInProduction($user), 403);
+            }
             $item->update(collect($values)->except(['pos_shortcut', 'shortcut_station_id'])->all());
             $this->saveShortcut($item, $stationId, $values);
+
+            return $item;
         });
 
         return response()->json([
@@ -200,7 +207,7 @@ class ItemController extends Controller
             abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
             abort_unless(Item::query()->availableForProduction($user)->whereKey($item->id)->exists(), 404);
             if ($editing) {
-                abort_unless($item->approval_status === Item::APPROVAL_PENDING, 403);
+                abort_unless($item->canEditInProduction($user), 403);
             }
         } elseif ($user->role === UserRole::Costing) {
             abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');

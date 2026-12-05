@@ -4,6 +4,10 @@
 
 # University HomeStay POS
 
+## Production product corrections
+
+Costing Product Management shows the assigned Station's Shortcut Code before Item Code. Production Product Requests begins with Item Code. Production can edit Product details it entered at that Station while the Product is active and has no manual approval. Costing retains Station-scoped shortcut assignment. See [[references/production]].
+
 ## Phase 10.29O — End-to-End Verification
 
 The Phase 10.29 feature set is stable in automated verification. React, Electron, Laravel and MySQL retain the six-role and authenticated Station boundaries, Station Price and inventory authority, and immutable financial history. The full suite passed on SQLite and MySQL, all eleven real MySQL races passed, and the isolated Electron build passed sign-in and selected workspace checks for all six roles. The renderer now permits the configured HTTP(S) API origin in its content security policy.

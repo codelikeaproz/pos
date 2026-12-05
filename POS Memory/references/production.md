@@ -8,6 +8,10 @@ Phase 10.29F adds Costing review and explicit quantity verification. A mismatch 
 
 Production users can create Products that are immediately eligible for drafts. Costing confirms the quantities after submission. The active Product requirement and the approval gate for legacy Pending Products still apply before stock is posted.
 
+Production can correct active Products it created for its assigned Station, including automatically approved Products and its legacy Pending requests. Manual approval ends Production editing. Costing manages the assigned Station's Shortcut Code and sees it before Item Code in Product Management. Existing Production snapshots retain their recorded values.
+
+The Product Management table omits the Approval column. Admin and Costing retain the Approve action for eligible legacy Pending Products.
+
 Production supersedes the former active Item Delivery interpretation after stakeholder clarification. Historical Phase 10.28 Delivery documents remain accurate records of what existed; this file is current authority.
 
 ## Roles and Station authority

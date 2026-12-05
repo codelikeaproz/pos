@@ -75,7 +75,7 @@ Checkout remains the only sale writer. It now uses a fixed Non-VAT policy, store
 
 `OrderVoidService` owns full and partial void transactions. It locks the Order, Order Items, existing void rows, and Station stock; appends `order_item_voids`; restores stock; and emits positive `VOID` Inventory Movements. The original Order, Item snapshots, and O.R are retained. Credit-payment, remittance, repeated/excessive, and partial Senior-discount voids are rejected.
 
-`items.pos_shortcut` supports Station-scoped `shortcut*quantity` POS entry, bare-shortcut quantity-one entry, and the Alt+Z directory. `orders.transaction_type` separates normal Sales from item-based MISC Orders while both reuse checkout and the locked daily O.R sequence. Cash MISC Orders appear in Sale Remittance with a MISC label; Credit MISC Orders participate in Customer debt and Credit Monitoring. MISC remains excluded from Product Sales and Cashier Report totals.
+`station_item_shortcuts` supports Station-scoped `shortcut*quantity` POS entry, bare-shortcut quantity-one entry, and the Alt+Z directory. The legacy `items.pos_shortcut` column remains available to the migration backfill. `orders.transaction_type` separates normal Sales from item-based MISC Orders while both reuse checkout and the locked daily O.R sequence. Cash MISC Orders appear in Sale Remittance with a MISC label; Credit MISC Orders participate in Customer debt and Credit Monitoring. MISC remains excluded from Product Sales and Cashier Report totals.
 
 ### Phase 10.23H — Security, Data Integrity, and Code Health (2026-10-26)
 

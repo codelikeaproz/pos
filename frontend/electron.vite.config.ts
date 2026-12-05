@@ -1,6 +1,28 @@
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
+
+function apiConnectionPolicy(): Plugin {
+  let apiOrigin = ''
+
+  return {
+    name: 'pos-api-connection-policy',
+    configResolved(config) {
+      const baseUrl = config.env.VITE_API_BASE_URL?.trim()
+      if (!baseUrl) return
+
+      const url = new URL(baseUrl)
+      if (!['http:', 'https:'].includes(url.protocol) || !/^[a-z0-9.:[\]-]+$/i.test(url.hostname) || url.username || url.password) {
+        throw new Error('VITE_API_BASE_URL must be an HTTP(S) URL without credentials.')
+      }
+      apiOrigin = url.origin
+    },
+    transformIndexHtml(html) {
+      return apiOrigin ? html.replace("connect-src 'self'", `connect-src 'self' ${apiOrigin}`) : html
+    }
+  }
+}
 
 export default defineConfig({
   main: {
@@ -37,6 +59,6 @@ export default defineConfig({
         '@renderer': resolve('src')
       }
     },
-    plugins: [react()]
+    plugins: [react(), apiConnectionPolicy()]
   }
 })

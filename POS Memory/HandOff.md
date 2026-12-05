@@ -4,6 +4,28 @@
 
 # University HomeStay POS
 
+## Phase 10.29O — End-to-End Verification
+
+The Phase 10.29 feature set is stable in automated verification. React, Electron, Laravel and MySQL retain the six-role and authenticated Station boundaries, Station Price and inventory authority, and immutable financial history. The full suite passed on SQLite and MySQL, all eleven real MySQL races passed, and the isolated Electron build passed sign-in and selected workspace checks for all six roles. The renderer now permits the configured HTTP(S) API origin in its content security policy.
+
+Deployment preparation is conditional. Obtain stakeholder acceptance, approve the workstation delivery and rollback plan, rehearse backup restoration and any applicable legacy upgrade on a protected copy, and verify physical Epson output if it is part of go-live. Cash drawer and Audit Logs remain deferred. See [[phases/10.29O-end-to-end-verification/CONTEXT]] for the acceptance matrix, environment, results, and owners of open items.
+
+## Phase 10.29N.3 — Shared Sales Report KPI & UI Refinement
+
+Sales Report shows Total Sales with its recorded transaction count, Cash / Product Sale, Customer Receivable, MISC, and Sales Adjustments. The report and Excel share one filtered backend summary. Admin retains the Station column. Manager and Accounting use assigned-Station context. See [[phases/10.29N.3-shared-sales-report-refinement/CONTEXT]].
+
+## Phase 10.29N.2 — Admin & Manager Dashboard Refinement
+
+Admin and Manager share four Sales Overview cards and three Operational Attention cards. Admin sees Pending Production and Manager sees enabled Cashier accounts at its Station. Sales reconcile with Daily Reading, while the sales table retains regular sale history and void status. See [[phases/10.29N.2-admin-manager-dashboard/CONTEXT]].
+
+## Phase 10.29N.1 — Accounting Dashboard KPI Refinement
+
+Accounting Dashboard shows Outstanding Receivables, Collections Today with the month-to-date amount, Customers With Balance, and Unremitted Cash Sales. The existing API computes each value within the authenticated Station for Accounting. See [[phases/10.29N.1-accounting-dashboard-refinement/CONTEXT]].
+
+## Phase 10.29N — Navigation & Role UX Reconciliation
+
+Sidebar and protected route guards share role metadata. Costing lands on Product Management and opens Production with Pending Confirmation selected. Accounts missing a required Station see an assignment message with account controls available. Late responses from a prior token cannot end a replacement session or deliver its predecessor's export. See [[references/role-workspaces]] and [[phases/10.29N-navigation-role-ux/CONTEXT]].
+
 Price, Product Management, and User Management use Status column arrows to sort all matching records before pagination. The up arrow puts Active first, the down arrow puts Inactive first, and clicking the selected arrow restores the default order.
 
 Costing now opens Product Management after sign-in. The former workspace URL redirects to Product Management for Costing.

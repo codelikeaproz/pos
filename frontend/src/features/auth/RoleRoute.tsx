@@ -1,12 +1,12 @@
 import { Navigate, Outlet } from 'react-router-dom'
-import type { UserRole } from '../../types/auth'
+import { canAccessWorkspaceRoute } from '../../lib/navigation'
 import { homePathForRole } from '../../types/auth'
 import { useAuth } from './AuthContext'
 
-export function RoleRoute({ allowedRoles }: { allowedRoles: UserRole[] }) {
+export function RoleRoute({ path }: { path: string }) {
   const { currentUser } = useAuth()
 
-  if (!currentUser || !allowedRoles.includes(currentUser.role)) {
+  if (!currentUser || !canAccessWorkspaceRoute(path, currentUser.role)) {
     return <Navigate to={currentUser ? homePathForRole(currentUser.role) : '/login'} replace />
   }
 

@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderHistoryResource;
 use App\Models\Order;
+use App\Models\Production;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
@@ -30,25 +31,29 @@ class DashboardController extends Controller
         $today = CarbonImmutable::now('Asia/Manila');
         $start = $today->startOfDay()->utc()->toDateTimeString();
         $end = $today->addDay()->startOfDay()->utc()->toDateTimeString();
-        $stations = $request->user()->role === UserRole::Manager
+        $isManager = $request->user()->role === UserRole::Manager;
+        $stations = $isManager
             ? Station::query()->whereKey($stationId)->get(['id', 'name'])
             : Station::query()->orderBy('name')->get(['id', 'name']);
-        $stationIds = $stations->pluck('id');
-
-        $todayOrders = Order::query()->where('transaction_type', 'SALE')->whereIn('station_id', $stationIds)
-            ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
+        $stationOrders = Order::query()->when($stationId, fn ($query) => $query->where('station_id', $stationId));
+        $todayOrders = (clone $stationOrders)
             ->where('ordered_at', '>=', $start)->where('ordered_at', '<', $end);
-        $totals = (clone $todayOrders)->selectRaw("COUNT(*) AS transactions, COALESCE(SUM(total_amount), 0) AS sales, COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) AS cash, COALESCE(SUM(CASE WHEN payment_method = 'credit' THEN total_amount ELSE 0 END), 0) AS credit")->first();
-        $unremittedCash = Order::query()->whereIn('station_id', $stationIds)
-            ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
-            ->where('payment_method', 'cash')->whereNull('remitted_at')->sum('total_amount');
+        $netCents = 'ROUND(('.Order::effectiveAmountSql().') * 100)';
+        $totals = (clone $todayOrders)->selectRaw("
+            COUNT(CASE WHEN status != 'VOIDED' THEN 1 END) AS transactions,
+            COALESCE(SUM(CASE WHEN transaction_type = 'SALE' AND payment_method = 'cash' THEN {$netCents} ELSE 0 END), 0) AS cash,
+            COALESCE(SUM(CASE WHEN transaction_type = 'SALE' AND payment_method = 'credit' THEN {$netCents} ELSE 0 END), 0) AS credit,
+            COALESCE(SUM(CASE WHEN transaction_type = 'MISC' THEN {$netCents} ELSE 0 END), 0) AS misc,
+            COALESCE(SUM(CASE WHEN status = 'VOIDED' THEN ROUND(total_amount * 100) ELSE 0 END), 0) AS void_sales
+        ")->toBase()->first();
+        $unremittedCash = (clone $stationOrders)->pendingCashRemittance()
+            ->selectRaw("COALESCE(SUM({$netCents}), 0) AS cents")->value('cents');
         $stock = StationItem::query()->join('items', 'items.id', '=', 'station_items.item_id')
-            ->whereIn('station_items.station_id', $stationIds)
             ->when($stationId, fn ($query) => $query->where('station_items.station_id', $stationId))
             ->selectRaw('SUM(CASE WHEN station_items.quantity > 0 AND station_items.quantity <= items.reorder_point THEN 1 ELSE 0 END) AS low_stock, SUM(CASE WHEN station_items.quantity <= 0 THEN 1 ELSE 0 END) AS out_of_stock')->first();
 
         $search = trim($filters['search'] ?? '');
-        $orders = (clone $todayOrders)->with(['station', 'cashier', 'customer'])
+        $orders = (clone $todayOrders)->where('transaction_type', 'SALE')->with(['station', 'cashier', 'customer'])
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
                 ->where('order_number', 'like', "%{$search}%")
                 ->orWhere('or_number', 'like', "%{$search}%")
@@ -62,18 +67,30 @@ class DashboardController extends Controller
             'date' => $today->toDateString(),
             'stations' => $stations,
             'summary' => [
-                'sales' => number_format((float) $totals->sales, 2, '.', ''),
+                'sales' => $this->money((int) $totals->cash + (int) $totals->credit + (int) $totals->misc),
                 'transactions' => (int) $totals->transactions,
-                'cash' => number_format((float) $totals->cash, 2, '.', ''),
-                'credit' => number_format((float) $totals->credit, 2, '.', ''),
-                'unremittedCash' => number_format((float) $unremittedCash, 2, '.', ''),
+                'cash' => $this->money((int) $totals->cash),
+                'credit' => $this->money((int) $totals->credit),
+                'unremittedCash' => $this->money((int) $unremittedCash),
                 'lowStock' => (int) $stock->low_stock,
                 'outOfStock' => (int) $stock->out_of_stock,
-                'misc' => number_format((float) Order::query()->where('transaction_type', 'MISC')->when($stationId, fn ($query) => $query->where('station_id', $stationId))->where('ordered_at', '>=', $start)->where('ordered_at', '<', $end)->sum('total_amount'), 2, '.', ''),
-                'voidSales' => number_format((float) Order::query()->when($stationId, fn ($query) => $query->where('station_id', $stationId))->where('ordered_at', '>=', $start)->where('ordered_at', '<', $end)->where('status', 'VOIDED')->sum('total_amount'), 2, '.', ''),
-                'activeCashiers' => User::query()->where('role', UserRole::EndUser->value)->when($stationId, fn ($query) => $query->where('station_id', $stationId))->where('is_active', true)->count(),
+                'misc' => $this->money((int) $totals->misc),
+                'voidSales' => $this->money((int) $totals->void_sales),
+                ...($isManager ? [
+                    'activeCashiers' => User::query()->where('role', UserRole::EndUser->value)
+                        ->where('station_id', $stationId)->where('is_active', true)->count(),
+                ] : [
+                    'pendingProduction' => Production::query()
+                        ->whereIn('status', Production::storageStatuses(Production::STATUS_PENDING_CONFIRMATION))
+                        ->when($stationId, fn ($query) => $query->where('station_id', $stationId))->count(),
+                ]),
             ],
             'orders' => OrderHistoryResource::collection($orders)->response()->getData(true),
         ]);
+    }
+
+    private function money(int $cents): string
+    {
+        return bcdiv((string) $cents, '100', 2);
     }
 }

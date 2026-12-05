@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
+import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Label } from '../components/ui/Label'
@@ -31,23 +32,35 @@ export function SalesReportPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
-  const [data, setData] = useState<SalesReportData | null>(null)
+  const [response, setResponse] = useState<{ key: string; data: SalesReportData } | null>(null)
+  const [stations, setStations] = useState<SalesReportData['stations']>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [detail, setDetail] = useState<OrderDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const detailAbort = useRef<AbortController | null>(null)
+  const requestKey = JSON.stringify([period, from, to, stationId, paymentMethod, search, page, pageSize])
+  const data = response?.key === requestKey ? response.data : null
+  const needsDates = period === 'custom' && (!from || !to)
 
   useEffect(() => { const timeout = window.setTimeout(() => { setSearch(searchInput.trim()); setPage(1) }, 350); return () => window.clearTimeout(timeout) }, [searchInput])
   useEffect(() => {
-    if (period === 'custom' && (!from || !to)) { setData(null); setLoading(false); return }
+    if (needsDates) { setLoading(false); setError(null); return }
     const controller = new AbortController(); setLoading(true); setError(null)
     void loadSalesReport({ period, from, to, stationId, paymentMethod, search, page, perPage: pageSize }, controller.signal)
-      .then(setData).catch((failure) => { if (!controller.signal.aborted) { setData(null); setError(getUserFacingApiMessage(failure)) } })
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setResponse({ key: requestKey, data: result })
+          setStations(result.stations)
+        }
+      })
+      .catch((failure) => { if (!controller.signal.aborted) { setResponse(null); setError(getUserFacingApiMessage(failure)) } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [from, page, pageSize, paymentMethod, period, search, stationId, to])
+  }, [from, needsDates, page, pageSize, paymentMethod, period, requestKey, search, stationId, to])
+
+  useEffect(() => () => detailAbort.current?.abort(), [])
 
   async function view(order: OrderHistoryRow) {
     detailAbort.current?.abort(); const controller = new AbortController(); detailAbort.current = controller; setDetailLoading(true); setError(null)
@@ -70,10 +83,10 @@ export function SalesReportPage() {
     { key: 'type', header: 'Type', render: (row) => row.transactionType === 'MISC' ? 'MISC' : 'Product Sale' },
     { key: 'customer', header: 'Customer', render: (row) => row.customer?.name ?? 'Walk-in' },
     { key: 'mop', header: 'MOP', render: (row) => row.paymentMethod === 'credit' ? 'Credit / Utang' : 'Cash' },
-    { key: 'station', header: 'Station', render: (row) => row.station.name },
+    ...(!stationScoped ? [{ key: 'station', header: 'Station', render: (row: OrderHistoryRow) => row.station.name }] : []),
     { key: 'cashier', header: 'Cashier', render: (row) => row.cashier.name },
     { key: 'discount', header: 'Discount', align: 'right', render: (row) => formatPrice(row.discountAmount) },
-    { key: 'status', header: 'Status', render: (row) => row.status.replaceAll('_', ' ') },
+    { key: 'status', header: 'Status', render: (row) => row.status === 'COMPLETED' ? 'Completed' : <Badge tone={row.status === 'VOIDED' ? 'error' : 'warning'}>{row.status === 'VOIDED' ? 'Voided' : 'Partially voided'}</Badge> },
     { key: 'void', header: 'Void', align: 'right', render: (row) => formatPrice(row.voidAmount) },
     { key: 'total', header: 'Amount', align: 'right', render: (row) => formatPrice(row.netAmount) },
     { key: 'view', header: 'View', align: 'center', render: (row) => <Button variant="outline" className="table-icon-action" icon={<AppIcons.view size={18} strokeWidth={iconStroke} />} aria-label={`View ${row.orderNumber ?? row.orNumber}`} title={`View ${row.orderNumber ?? row.orNumber}`} onClick={() => void view(row)} /> }
@@ -81,23 +94,36 @@ export function SalesReportPage() {
   const summary = data?.summary
 
   return <section className="page sales-report-page">
-    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">Review historical sales and transaction activity.</p></div>{currentUser?.role !== 'manager' ? <Button variant="outline" disabled={exporting || loading || (period === 'custom' && (!from || !to))} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting…' : 'Export Excel'}</Button> : null}</header>
+    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">{currentUser?.role === 'manager' ? `Station: ${currentUser.station?.name}` : 'Review historical sales and transaction activity.'}</p></div>{currentUser?.role !== 'manager' ? <Button variant="outline" disabled={exporting || loading || !data || searchInput.trim() !== search} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting…' : 'Export Excel'}</Button> : null}</header>
     <div className="page-filter-bar">
-      <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order, Customer, Cashier, or Station..." label="Search sales transactions" />
+      <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder={stationScoped ? 'Search Order, Customer, or Cashier...' : 'Search Order, Customer, Cashier, or Station...'} label="Search sales transactions" />
       <div><Label htmlFor="report-period">Period</Label><select id="report-period" className="ui-input" value={period} onChange={(event) => { setPeriod(event.target.value as SalesReportPeriod); setPage(1) }}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="this_month">This Month</option><option value="custom">Custom Range</option></select></div>
-      {!stationScoped ? <div><Label htmlFor="report-station">Station</Label><select id="report-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{data?.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
+      {!stationScoped ? <div><Label htmlFor="report-station">Station</Label><select id="report-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
       <div><Label htmlFor="report-payment">Payment Method</Label><select id="report-payment" className="ui-input" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setPage(1) }}><option value="">All</option><option value="cash">Cash</option><option value="credit">Credit / Utang</option></select></div>
       <div><Label htmlFor="report-from">From</Label><Input id="report-from" type="date" disabled={period !== 'custom'} value={period === 'custom' ? from : data?.filters.from ?? ''} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></div>
       <div><Label htmlFor="report-to">To</Label><Input id="report-to" type="date" disabled={period !== 'custom'} min={from || undefined} value={period === 'custom' ? to : data?.filters.to ?? ''} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></div>
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
-    <div className="sales-report__summary" aria-busy={loading}>{[
-      ['Product Sales', formatPrice(summary?.productSales ?? '0')], ['MISC', formatPrice(summary?.miscSales ?? '0')], ['Total Sales', formatPrice(summary?.totalSales ?? '0')], ['Void Sales', formatPrice(summary?.voidSales ?? '0')], ['Transactions', summary?.transactions ?? 0], ['Credit / Utang', formatPrice(summary?.creditSales ?? '0')], ['Senior Discounts', formatPrice(summary?.seniorDiscounts ?? '0')]
-    ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
-    <section className="sales-report__transactions">
-      <div className="sales-report__transactions-head"><div><h2>Sales Transactions</h2><p>{data?.orders.meta.total ?? 0} transaction{data?.orders.meta.total === 1 ? '' : 's'}</p></div></div>
-      {loading ? <LoadingState label="Loading sales report…" /> : <Table columns={columns} rows={data?.orders.data ?? []} rowKey={(row) => String(row.id)} emptyMessage="No sales transactions found for the selected filters." />}
-      {data && !loading ? <Pagination currentPage={data.orders.meta.current_page} lastPage={data.orders.meta.last_page} label="Sales Report" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} /> : null}
+    {summary ? <div className="sales-report__summary">
+      <article><span>Total Sales</span><strong>{formatPrice(summary.totalSales)}</strong><small>{summary.transactions} recorded transaction{summary.transactions === 1 ? '' : 's'}</small></article>
+      <article><span>Cash / Product Sale</span><strong>{formatPrice(summary.cashProductSales)}</strong></article>
+      <article><span>Customer Receivable</span><strong>{formatPrice(summary.customerReceivableSales)}</strong></article>
+      <article><span>MISC</span><strong>{formatPrice(summary.miscSales)}</strong></article>
+      <article className="sales-report__adjustments">
+        <span>Sales Adjustments</span>
+        <div className="sales-report__adjustment-values">
+          <div><strong>{formatPrice(summary.seniorDiscounts)}</strong><small>Senior Discounts</small></div>
+          <div><strong>{formatPrice(summary.voidSales)}</strong><small>Void Sales</small></div>
+        </div>
+      </article>
+    </div> : null}
+    <section className={`sales-report__transactions${stationScoped ? ' sales-report__transactions--station-scoped' : ''}`}>
+      <div className="sales-report__transactions-head"><h2>Sales Transactions</h2></div>
+      {needsDates ? <p>Select From and To dates to run the report.</p> : loading || (!data && !error) ? <LoadingState label="Loading sales report…" /> : null}
+      {data ? <>
+        <Table columns={columns} rows={data.orders.data} rowKey={(row) => String(row.id)} emptyMessage="No sales transactions found for the selected filters." />
+        <Pagination currentPage={data.orders.meta.current_page} lastPage={data.orders.meta.last_page} label="Sales Report" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />
+      </> : null}
     </section>
     <Modal open={detail !== null || detailLoading} title="Order Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>{detailLoading ? <LoadingState label="Loading order…" /> : detail ? <OrderDetailView order={detail} /> : null}</Modal>
   </section>

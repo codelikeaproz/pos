@@ -45,6 +45,7 @@ class ManagerUserManagementApiTest extends TestCase
             'name' => "Requested {$requestedRole}",
             'email' => "{$requestedRole}@example.com",
             'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
             'role' => $requestedRole,
             'sex' => 'male',
             'station_id' => $otherStation->id,
@@ -117,7 +118,7 @@ class ManagerUserManagementApiTest extends TestCase
         $cashier = User::factory()->endUser()->create(['station_id' => null]);
         $manager = User::factory()->manager()->create(['station_id' => null]);
         Sanctum::actingAs($manager);
-        $payload = ['name' => 'Cashier', 'email' => 'cashier@example.com', 'password' => 'secure-password', 'role' => 'admin', 'sex' => 'male'];
+        $payload = ['name' => 'Cashier', 'email' => 'cashier@example.com', 'password' => 'secure-password', 'password_confirmation' => 'secure-password', 'role' => 'admin', 'sex' => 'male'];
 
         $this->getJson('/api/users')->assertConflict();
         $this->getJson('/api/employee-options')->assertConflict();

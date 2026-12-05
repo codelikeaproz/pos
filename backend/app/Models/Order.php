@@ -2,12 +2,23 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
+    public function scopeCashRemittanceHistory(Builder $query): Builder
+    {
+        return $query->where('payment_method', 'cash')->where('status', '!=', 'VOIDED');
+    }
+
+    public function scopePendingCashRemittance(Builder $query): Builder
+    {
+        return $query->cashRemittanceHistory()->whereNull('remitted_at');
+    }
+
     public static function effectiveAmountSql(): string
     {
         return "CASE WHEN orders.status = 'VOIDED' THEN 0 ELSE orders.total_amount - (SELECT COALESCE(SUM(amount), 0) FROM order_item_voids WHERE order_item_voids.order_id = orders.id) END";

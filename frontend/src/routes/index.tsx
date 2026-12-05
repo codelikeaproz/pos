@@ -2,7 +2,6 @@ import { Navigate, RouteObject } from 'react-router-dom'
 import { ProtectedRoute } from '../features/auth/ProtectedRoute'
 import { useAuth } from '../features/auth/AuthContext'
 import { RoleRoute } from '../features/auth/RoleRoute'
-import { PosRoute } from '../features/auth/PosRoute'
 import { LoginPage } from '../features/auth/LoginPage'
 import { AppShell } from '../layouts/AppShell'
 import { CreditMonitoringPage } from '../pages/CreditMonitoringPage'
@@ -28,6 +27,30 @@ import { SpoilagesPage } from '../pages/SpoilagesPage'
 import { TransactionsPage } from '../pages/TransactionsPage'
 import { homePathForRole } from '../types/auth'
 
+const workspacePages = {
+  'dashboard': <DashboardPage />,
+  'employees': <EmployeesPage />,
+  'stations': <StationsPage />,
+  'station-inventory': <StationInventoryPage />,
+  'spoilages': <SpoilagesPage />,
+  'sale-remittance': <SaleRemittancesPage />,
+  'sales-report': <SalesReportPage />,
+  'or-transactions': <OrTransactionsPage />,
+  'misc-collections': <MiscCollectionsPage />,
+  'credit-monitoring': <CreditMonitoringPage />,
+  'customer-management': <CustomerManagementPage />,
+  'items': <ItemsPage />,
+  'accounting-dashboard': <AccountingDashboardPage />,
+  'cashier-report': <CashierReportPage />,
+  'productions': <ProductionsPage />,
+  'notifications': <NotificationsPage />,
+  'prices': <PricesPage />,
+  'daily-reading': <DailyReadingPage />,
+  'cashier-home': <CashierHomePage />,
+  'transactions': <TransactionsPage />,
+  'orders': <OrdersPage />,
+}
+
 export const appRoutes: RouteObject[] = [
   {
     path: '/login',
@@ -41,33 +64,11 @@ export const appRoutes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { index: true, element: <RoleLanding /> },
-          {
-            element: <RoleRoute allowedRoles={['admin', 'manager']} />,
-            children: [
-              { path: 'dashboard', element: <DashboardPage /> },
-              { path: 'employees', element: <EmployeesPage /> },
-              { path: 'stations', element: <RoleRoute allowedRoles={['admin']} />, children: [{ index: true, element: <StationsPage /> }] },
-              { path: 'station-inventory', element: <StationInventoryPage /> },
-              { path: 'spoilages', element: <SpoilagesPage /> }
-            ]
-          },
-          { element: <RoleRoute allowedRoles={['admin', 'accounting', 'manager']} />, children: [
-            { path: 'sale-remittance', element: <SaleRemittancesPage /> },
-            { path: 'sales-report', element: <SalesReportPage /> },
-            { path: 'or-transactions', element: <OrTransactionsPage /> },
-            { path: 'misc-collections', element: <MiscCollectionsPage /> },
-            { path: 'credit-monitoring', element: <CreditMonitoringPage /> },
-            { path: 'customer-management', element: <CustomerManagementPage /> }
-          ] },
-          { element: <RoleRoute allowedRoles={['admin', 'costing', 'production']} />, children: [{ path: 'items', element: <ItemsPage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'accounting']} />, children: [{ path: 'accounting-dashboard', element: <AccountingDashboardPage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'accounting', 'manager', 'costing']} />, children: [{ path: 'cashier-report', element: <CashierReportPage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'costing', 'production']} />, children: [{ path: 'productions', element: <ProductionsPage /> }] },
-          { element: <RoleRoute allowedRoles={['costing', 'production']} />, children: [{ path: 'notifications', element: <NotificationsPage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'costing']} />, children: [{ path: 'prices', element: <PricesPage /> }, { path: 'daily-reading', element: <DailyReadingPage /> }] },
-          { element: <RoleRoute allowedRoles={['cashier']} />, children: [{ path: 'cashier-home', element: <CashierHomePage /> }] },
-          { element: <RoleRoute allowedRoles={['admin', 'cashier']} />, children: [{ path: 'transactions', element: <TransactionsPage /> }] },
-          { element: <PosRoute />, children: [{ path: 'orders', element: <OrdersPage /> }] },
+          ...Object.entries(workspacePages).map(([path, element]) => ({
+            path,
+            element: <RoleRoute path={`/${path}`} />,
+            children: [{ index: true as const, element }]
+          })),
           { path: '*', element: <RoleLanding /> }
         ]
       }

@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useRef, useState } from 'react'
 import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import { Select } from '../../components/ui/Select'
@@ -42,6 +42,9 @@ export function EmployeeForm({
   const [name, setName] = useState(employee?.name ?? '')
   const [email, setEmail] = useState(employee?.email ?? '')
   const [password, setPassword] = useState('')
+  const [passwordConfirmation, setPasswordConfirmation] = useState('')
+  const [confirmationError, setConfirmationError] = useState<string | null>(null)
+  const confirmationRef = useRef<HTMLInputElement>(null)
   const [role, setRole] = useState<UserRole>(employee?.role ?? 'cashier')
   const [sex, setSex] = useState<UserSex>(employee?.sex ?? 'male')
   const [stationId, setStationId] = useState(employee?.station?.id ?? 0)
@@ -50,6 +53,14 @@ export function EmployeeForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+
+    if (password !== passwordConfirmation) {
+      setConfirmationError(!passwordConfirmation
+        ? 'Confirm the password.'
+        : 'Passwords do not match.')
+      confirmationRef.current?.focus()
+      return
+    }
 
     const input: EmployeeInput = {
       name: name.trim(),
@@ -61,6 +72,7 @@ export function EmployeeForm({
 
     if (password) {
       input.password = password
+      input.password_confirmation = passwordConfirmation
     }
 
     onSubmit(input)
@@ -121,24 +133,55 @@ export function EmployeeForm({
           id={`${formId}-password`}
           type="password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value)
+            setConfirmationError(null)
+          }}
           autoComplete="new-password"
           minLength={8}
           required={!employee}
           disabled={disabled}
           error={Boolean(errors.password)}
+          shakeOnError
           aria-describedby={`${formId}-password-help${
             errors.password ? ` ${formId}-password-error` : ''
           }`}
         />
         <span id={`${formId}-password-help`} className="employee-form__help">
           {employee
-            ? 'Leave blank to keep the current password.'
+            ? 'Leave both password fields blank to keep the current password.'
             : 'Use at least 8 characters.'}
         </span>
         {errors.password ? (
           <span id={`${formId}-password-error`} className="page__field-error">
             {errors.password}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="employee-form__field">
+        <Label htmlFor={`${formId}-password-confirmation`} required={!employee || Boolean(password)}>
+          Confirm Password
+        </Label>
+        <Input
+          ref={confirmationRef}
+          id={`${formId}-password-confirmation`}
+          type="password"
+          value={passwordConfirmation}
+          onChange={(event) => {
+            setPasswordConfirmation(event.target.value)
+            setConfirmationError(null)
+          }}
+          autoComplete="new-password"
+          disabled={disabled}
+          aria-required={!employee || Boolean(password)}
+          error={Boolean(confirmationError)}
+          shakeOnError
+          aria-describedby={confirmationError ? `${formId}-password-confirmation-error` : undefined}
+        />
+        {confirmationError ? (
+          <span id={`${formId}-password-confirmation-error`} role="alert" className="page__field-error">
+            {confirmationError}
           </span>
         ) : null}
       </div>

@@ -27,19 +27,29 @@ class AccountingDashboardController extends Controller
         $endToday = $today->addDay()->utc();
         $startMonth = $today->startOfMonth()->utc();
 
+        $remainingCents = "ROUND(({$effective} - {$paid}) * 100)";
+        $receivables = (clone $credit)->where('status', '!=', 'VOIDED')->whereRaw("{$remainingCents} > 0")
+            ->selectRaw("COALESCE(SUM({$remainingCents}), 0) AS cents, COUNT(DISTINCT customer_id) AS customers")
+            ->toBase()->first();
+        $collections = $payments->where('paid_at', '>=', $startMonth)->where('paid_at', '<', $endToday)
+            ->selectRaw('COALESCE(SUM(CASE WHEN paid_at >= ? THEN ROUND(amount * 100) ELSE 0 END), 0) AS today_cents, COALESCE(SUM(ROUND(amount * 100)), 0) AS month_cents', [$startToday])
+            ->toBase()->first();
+        $unremittedCents = (clone $orders)->pendingCashRemittance()
+            ->selectRaw("COALESCE(SUM(ROUND(({$effective}) * 100)), 0) AS cents")->value('cents');
+
         return response()->json(['summary' => [
+            'outstandingReceivables' => bcdiv((string) $receivables->cents, '100', 2),
+            'unremittedCashSales' => bcdiv((string) $unremittedCents, '100', 2),
             'totalCreditSales' => $this->money((clone $credit)->where('transaction_type', 'SALE')->selectRaw("COALESCE(SUM({$effective}), 0) AS amount")->value('amount')),
             'unpaidCredit' => $this->money((clone $credit)->where('status', '!=', 'VOIDED')->whereRaw("{$paid} = 0")->selectRaw("COALESCE(SUM({$effective} - {$paid}), 0) AS amount")->value('amount')),
             'partiallyPaidCredit' => $this->money((clone $credit)->where('status', '!=', 'VOIDED')->whereRaw("{$paid} > 0 AND {$paid} < {$effective}")->selectRaw("COALESCE(SUM({$effective} - {$paid}), 0) AS amount")->value('amount')),
             'paidCredit' => (clone $credit)->where('status', '!=', 'VOIDED')->whereRaw("{$paid} >= {$effective}")->count(),
-            'collectionsToday' => $this->money((clone $payments)->where('paid_at', '>=', $startToday)->where('paid_at', '<', $endToday)->sum('amount')),
-            'collectionsThisMonth' => $this->money((clone $payments)->where('paid_at', '>=', $startMonth)->where('paid_at', '<', $endToday)->sum('amount')),
+            'collectionsToday' => bcdiv((string) $collections->today_cents, '100', 2),
+            'collectionsThisMonth' => bcdiv((string) $collections->month_cents, '100', 2),
             'miscCollectionsToday' => $this->money((clone $misc)->where('ordered_at', '>=', $startToday)->where('ordered_at', '<', $endToday)->selectRaw('COALESCE(SUM('.Order::effectiveAmountSql().'), 0) AS amount')->value('amount')),
             'miscCollectionsThisMonth' => $this->money((clone $misc)->where('ordered_at', '>=', $startMonth)->where('ordered_at', '<', $endToday)->selectRaw('COALESCE(SUM('.Order::effectiveAmountSql().'), 0) AS amount')->value('amount')),
             'totalCustomers' => Customer::query()->where('is_active', true)->count(),
-            'customersWithOutstandingBalance' => Customer::query()->whereHas('orders', fn ($query) => $query
-                ->when($stationId !== null, fn ($order) => $order->where('station_id', $stationId))
-                ->where('payment_method', 'credit')->where('status', '!=', 'VOIDED')->whereRaw("{$effective} > {$paid}"))->count(),
+            'customersWithOutstandingBalance' => (int) $receivables->customers,
         ]]);
     }
 

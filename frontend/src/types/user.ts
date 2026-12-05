@@ -14,6 +14,7 @@ export type EmployeeInput = {
   name: string
   email: string
   password?: string
+  password_confirmation?: string
   sex: UserSex
   role: UserRole
   station_id: number | null

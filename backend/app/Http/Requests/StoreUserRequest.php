@@ -22,7 +22,7 @@ class StoreUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', Password::min(8)],
+            'password' => ['required', 'string', Password::min(8), 'confirmed'],
             'role' => ['required', Rule::enum(UserRole::class)],
             'sex' => ['required', Rule::in(['male', 'female'])],
             'station_id' => ['nullable', 'required_unless:role,admin', 'integer', 'exists:stations,id'],

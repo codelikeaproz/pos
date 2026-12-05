@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SalesReportController extends Controller
@@ -26,7 +27,7 @@ class SalesReportController extends Controller
         $period = $filters['period'] ?? 'this_month';
         [$from, $to] = $this->dateRange($period, $filters);
         $query = $this->filteredOrders($filters, $from, $to);
-        $summary = $this->summary($query, $from, $to, $filters);
+        $summary = $this->summary($query);
         $orders = (clone $query)->with(['station', 'cashier', 'customer'])->withSum('itemVoids', 'amount')
             ->orderByDesc('ordered_at')->orderByDesc('id')
             ->paginate((int) ($filters['per_page'] ?? 10))->withQueryString();
@@ -36,16 +37,7 @@ class SalesReportController extends Controller
             'stations' => $this->stationAccess->isStationScoped($request->user())
                 ? Station::query()->whereKey($request->user()->station_id)->get(['id', 'name'])
                 : Station::query()->orderBy('name')->get(['id', 'name']),
-            'summary' => [
-                'totalSales' => number_format((float) $summary->total_sales, 2, '.', ''),
-                'productSales' => number_format((float) $summary->product_sales, 2, '.', ''),
-                'miscSales' => number_format((float) $summary->misc_sales, 2, '.', ''),
-                'transactions' => (int) $summary->transactions,
-                'cashSales' => number_format((float) $summary->cash_sales, 2, '.', ''),
-                'creditSales' => number_format((float) $summary->credit_sales, 2, '.', ''),
-                'seniorDiscounts' => number_format((float) $summary->senior_discounts, 2, '.', ''),
-                'voidSales' => number_format((float) $summary->void_sales, 2, '.', ''),
-            ],
+            'summary' => $summary,
             'orders' => OrderHistoryResource::collection($orders)->response()->getData(true),
         ]);
     }
@@ -56,7 +48,7 @@ class SalesReportController extends Controller
         $period = $filters['period'] ?? 'this_month';
         [$from, $to] = $this->dateRange($period, $filters);
         $query = $this->filteredOrders($filters, $from, $to);
-        $summary = $this->summary($query, $from, $to, $filters);
+        $summary = $this->summary($query);
         $orders = (clone $query)->with(['station', 'cashier', 'customer'])->withSum('itemVoids', 'amount')
             ->orderByDesc('ordered_at')->orderByDesc('id')->lazy(500);
         $fromDate = $from->setTimezone('Asia/Manila')->toDateString();
@@ -67,7 +59,7 @@ class SalesReportController extends Controller
             'station' => isset($filters['station_id']) ? Station::query()->findOrFail($filters['station_id'])->name : 'All Stations',
             'payment' => ($filters['payment_method'] ?? null) === 'cash' ? 'Cash' : (($filters['payment_method'] ?? null) === 'credit' ? 'Credit / Utang' : 'All'),
             'search' => trim($filters['search'] ?? ''),
-        ], (int) $summary->transactions);
+        ]);
 
         return response()->download($path, "sales-report-{$fromDate}-to-{$toDate}.xlsx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }
@@ -122,13 +114,41 @@ class SalesReportController extends Controller
         return $filters;
     }
 
-    /** @param array<string, mixed> $filters */
-    private function summary(Builder $query, CarbonImmutable $from, CarbonImmutable $to, array $filters): object
+    private function summary(Builder $query): array
     {
-        $voids = "CASE WHEN status = 'VOIDED' THEN total_amount ELSE (SELECT COALESCE(SUM(amount), 0) FROM order_item_voids WHERE order_item_voids.order_id = orders.id) END";
-        $summary = (clone $query)->selectRaw("COUNT(*) AS transactions, COALESCE(SUM({$voids}), 0) AS void_sales, COALESCE(SUM(CASE WHEN transaction_type = 'SALE' THEN total_amount - {$voids} ELSE 0 END), 0) AS product_sales, COALESCE(SUM(CASE WHEN transaction_type = 'MISC' THEN total_amount - {$voids} ELSE 0 END), 0) AS misc_sales, COALESCE(SUM(total_amount - {$voids}), 0) AS total_sales, COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount - {$voids} ELSE 0 END), 0) AS cash_sales, COALESCE(SUM(CASE WHEN payment_method = 'credit' THEN total_amount - {$voids} ELSE 0 END), 0) AS credit_sales, COALESCE(SUM(discount_amount), 0) AS senior_discounts")->first();
+        $effective = Order::effectiveAmountSql();
+        $amounts = (clone $query)->select('transaction_type', 'payment_method')
+            ->selectRaw("ROUND(({$effective}) * 100) AS net_cents, ROUND((total_amount - ({$effective})) * 100) AS void_cents, ROUND(discount_amount * 100) AS discount_cents");
+        $totals = DB::query()->fromSub($amounts, 'amounts')->selectRaw("
+            COUNT(*) AS transactions,
+            COALESCE(SUM(net_cents), 0) AS total_sales,
+            COALESCE(SUM(CASE WHEN transaction_type = 'SALE' THEN net_cents ELSE 0 END), 0) AS product_sales,
+            COALESCE(SUM(CASE WHEN transaction_type = 'MISC' THEN net_cents ELSE 0 END), 0) AS misc_sales,
+            COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN net_cents ELSE 0 END), 0) AS cash_sales,
+            COALESCE(SUM(CASE WHEN payment_method = 'credit' THEN net_cents ELSE 0 END), 0) AS credit_sales,
+            COALESCE(SUM(CASE WHEN transaction_type = 'SALE' AND payment_method = 'cash' THEN net_cents ELSE 0 END), 0) AS cash_product_sales,
+            COALESCE(SUM(CASE WHEN transaction_type = 'SALE' AND payment_method = 'credit' THEN net_cents ELSE 0 END), 0) AS customer_receivable_sales,
+            COALESCE(SUM(discount_cents), 0) AS senior_discounts,
+            COALESCE(SUM(void_cents), 0) AS void_sales
+        ")->first();
 
-        return $summary;
+        return [
+            'transactions' => (int) $totals->transactions,
+            'totalSales' => $this->money((int) $totals->total_sales),
+            'productSales' => $this->money((int) $totals->product_sales),
+            'miscSales' => $this->money((int) $totals->misc_sales),
+            'cashSales' => $this->money((int) $totals->cash_sales),
+            'creditSales' => $this->money((int) $totals->credit_sales),
+            'cashProductSales' => $this->money((int) $totals->cash_product_sales),
+            'customerReceivableSales' => $this->money((int) $totals->customer_receivable_sales),
+            'seniorDiscounts' => $this->money((int) $totals->senior_discounts),
+            'voidSales' => $this->money((int) $totals->void_sales),
+        ];
+    }
+
+    private function money(int $cents): string
+    {
+        return bcdiv((string) $cents, '100', 2);
     }
 
     /** @param array<string, mixed> $filters

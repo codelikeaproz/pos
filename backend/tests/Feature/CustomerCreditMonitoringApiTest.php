@@ -145,6 +145,35 @@ class CustomerCreditMonitoringApiTest extends TestCase
         $this->getJson('/api/credit-monitoring?customer_sort=invalid')->assertUnprocessable()->assertJsonValidationErrors('customer_sort');
     }
 
+    public function test_status_filters_work_before_customers_exist_and_match_credit_payment_state(): void
+    {
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        $accounting = User::factory()->accounting()->create(['station_id' => $station->id]);
+        Sanctum::actingAs($accounting);
+
+        foreach (['paid', 'partially_paid', 'unpaid'] as $status) {
+            $this->getJson('/api/credit-monitoring?status='.$status)->assertOk()
+                ->assertJsonCount(0, 'data')->assertJsonPath('totalOutstanding', '0.00');
+        }
+
+        $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
+        $customer = Customer::query()->create(['name' => 'Credit Customer', 'address' => 'CMU']);
+        foreach (['paid' => '50.00', 'partially_paid' => '10.00', 'unpaid' => null] as $status => $amount) {
+            $orders[$status] = $this->order($station, $cashier, $customer->id, 'credit', '50.00');
+            if ($amount !== null) {
+                $this->postJson('/api/credit-orders/'.$orders[$status]->id.'/payments', [
+                    'amount' => $amount, 'paid_at' => now('Asia/Manila')->format('Y-m-d H:i:s'),
+                ])->assertCreated();
+            }
+        }
+        $this->order($station, $cashier, $customer->id, 'credit', '50.00')->update(['status' => 'VOIDED']);
+        foreach (['paid' => '0.00', 'partially_paid' => '40.00', 'unpaid' => '50.00'] as $status => $outstanding) {
+            $this->getJson('/api/credit-monitoring?status='.$status)->assertOk()->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $orders[$status]->id)
+                ->assertJsonPath('totalOutstanding', $outstanding);
+        }
+    }
+
     private function context(): array
     {
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);

@@ -12,12 +12,13 @@ use Illuminate\Support\Facades\Date;
 use Laravel\Sanctum\Sanctum;
 use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
+use ZipArchive;
 
 class ReportExcelExportApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_sales_export_is_admin_only_and_contains_every_filtered_order(): void
+    public function test_admin_export_contains_every_filtered_order_and_summary(): void
     {
         $this->getJson('/api/reports/sales/export?period=today')->assertUnauthorized();
         $cashier = User::factory()->endUser()->create();
@@ -45,11 +46,63 @@ class ReportExcelExportApiTest extends TestCase
         $this->assertSame(25, count($rows) - $header - 1);
         $this->assertContains(['Total Sales', 250], $rows);
         $this->assertContains(['Transactions', 25], $rows);
+        $this->assertContains(['Product Sales', 250], $rows);
+        $this->assertContains(['Cash / Product Sale', 250], $rows);
+        $this->assertContains(['Customer Receivable', 0], $rows);
         $this->assertSame('Product Sale', $rows[$header + 1][3]);
         $this->assertSame('Excel Customer', $rows[$header + 1][4]);
         $this->assertSame(10, $rows[$header + 1][10]);
         $this->assertSame($before, [Order::query()->count(), InventoryMovement::query()->count()]);
         Date::setTestNow();
+    }
+
+    public function test_scoped_exports_reconcile_summary_without_foreign_station_rows(): void
+    {
+        $this->travelTo(Date::parse('2026-10-22 04:00:00 UTC'));
+        $station = Station::query()->create(['name' => 'Assigned Station', 'location' => 'Main']);
+        $other = Station::query()->create(['name' => 'Foreign Station', 'location' => 'Gate']);
+        $cashier = User::factory()->endUser()->create(['station_id' => $other->id]);
+        $customer = Customer::query()->create(['name' => 'Workbook Customer', 'address' => 'CMU']);
+        $this->order($station, $cashier, 'OWN-CREDIT', 'credit', '24.70', customer: $customer);
+        $this->order($station, $cashier, 'OWN-MISC', 'credit', '3.58', customer: $customer)->update(['transaction_type' => 'MISC']);
+        $this->order($other, $cashier, 'FOREIGN-CREDIT', 'credit', '999.00', customer: $customer);
+
+        foreach ([
+            User::factory()->manager()->create(['station_id' => $station->id]),
+            User::factory()->accounting()->create(['station_id' => $station->id]),
+        ] as $user) {
+            Sanctum::actingAs($user);
+            $filters = '?period=today&payment_method=credit&search=Workbook&station_id='.$other->id;
+            $this->getJson('/api/reports/sales'.$filters)->assertOk()
+                ->assertJsonPath('summary.totalSales', '28.28')->assertJsonPath('summary.customerReceivableSales', '24.70')
+                ->assertJsonPath('summary.miscSales', '3.58');
+            $response = $this->get('/api/reports/sales/export'.$filters)->assertOk();
+            $path = $response->baseResponse->getFile()->getPathname();
+            try {
+                [, $rows] = $this->workbook($path);
+                $this->assertContains(['Station', 'Assigned Station'], $rows);
+                $this->assertContains(['Total Sales', 28.28], $rows);
+                $this->assertContains(['Customer Receivable', 24.7], $rows);
+                $this->assertContains(['MISC', 3.58], $rows);
+                $this->assertContains(['Transactions', 2], $rows);
+                $this->assertStringNotContainsString('FOREIGN-CREDIT', json_encode($rows));
+
+                $archive = new ZipArchive;
+                $this->assertTrue($archive->open($path));
+                try {
+                    $this->assertFalse($archive->locateName('xl/worksheets/sheet2.xml'));
+                    $xml = simplexml_load_string($archive->getFromName('xl/worksheets/sheet1.xml'));
+                    $header = $xml->xpath('//*[local-name()="row"][.//*[local-name()="t" and text()="Order Number"]]')[0];
+                    $filter = $xml->xpath('//*[local-name()="autoFilter"]')[0];
+                    $rowNumber = (int) $header['r'];
+                    $this->assertSame("A{$rowNumber}:K".($rowNumber + 2), (string) $filter['ref']);
+                } finally {
+                    $archive->close();
+                }
+            } finally {
+                unlink($path);
+            }
+        }
     }
 
     private function order(Station $station, User $cashier, string $number, string $method, string $total, string $discount = '0.00', ?Customer $customer = null): Order

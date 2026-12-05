@@ -1,107 +1,108 @@
 # Graph Report - POS  (2026-12-05)
 
 ## Corpus Check
-- 346 files · ~164,025 words
+- 347 files · ~169,878 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 24 file(s) not represented in the graph (top: (none) 18, .ico 3, .example 2)
 
 ## Summary
-- 2196 nodes · 6153 edges · 142 communities (56 shown, 86 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 87 edges (avg confidence: 0.85)
+- 2216 nodes · 6211 edges · 145 communities (62 shown, 83 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 91 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ed4b7aef`
+- Built from commit: `e78f9ff6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Button
+- getUserFacingApiMessage
 - ProductApprovalApiTest
 - Illuminate\Database\Eloquent\Relations\BelongsTo
 - getUserFacingApiMessage
-- OrdersPage
-- Pagination
+- OrdersPage.tsx
+- PosCheckoutApiTest
 - AppHeader.tsx
 - composer.json
 - preload.ts
 - OrderDetailResource
-- Illuminate\Http\Request
-- .update
+- StationItemController.php
+- Controller
 - printing.ts
-- CreditMonitoringController.php
-- EmployeeForm.tsx
-- CustomerManagementPage.tsx
-- ItemController.php
-- User
+- CashierReportController.php
+- StationItem
+- SaleRemittancesPage.tsx
+- bootstrap/app.php
+- UserFactory.php
 - SpoilageController.php
 - StationsPage.tsx
-- CashierReportController.php
+- UserRole
 - financial-concurrency.php
 - StoreCustomerRequest
-- PosCheckoutApiTest
-- UserFactory.php
-- Button
-- StationItemController.php
-- TestCase
-- UserManagementApiTest
+- ItemController.php
 - index.tsx
+- Alert
+- SalesReportController.php
+- Customer
+- UserManagementApiTest
+- navigation.ts
 - ProductionController.php
 - dailyReadingDocument.ts
 - OrderItem
-- Illuminate\Http\Resources\Json\JsonResource
 - printing-ipc.test.mjs
 - AuthContext.tsx
-- TaxStatus
+- financial-concurrency.php
 - Illuminate\Support\Facades\Schema
-- SalesReportController.php
+- CreditMonitoringPage.tsx
 - Illuminate\Database\Migrations\Migration
 - package.json
 - compilerOptions
-- bootstrap/app.php
+- Illuminate\Database\Seeder
 - AuthApiTest
-- ItemManagementApiTest
-- OrderVoidActions.tsx
-- SpoilageApiTest
+- EmployeeForm.tsx
+- AccountingStationScopeApiTest
+- EmployeesPage.tsx
 - CustomerController.php
-- navigation.ts
+- Illuminate\Http\JsonResponse
 - Illuminate\Validation\Rule
-- CashierReportApiTest
+- CheckoutOrderRequest
 - Illuminate\Database\Schema\Blueprint
-- PosItemApiTest
-- SaleRemittanceController.php
+- apiClient.ts
+- DashboardController.php
 - compilerOptions
 - StoreProductionRequest
-- ProductionApiTest
-- Customer
-- OrderHistoryApiTest
-- PriceController.php
+- Item
+- UpdateTaxSettingRequest
+- PosTransactionControlsApiTest
+- TestCase
 - DailyReadingApiTest
 - ElectronAPI
-- ManagerStationScopeApiTest
+- UpdateItemRequest.php
 - CustomerCreditMonitoringApiTest
-- LoadingState
+- AccountingCreditApiTest
 - ManagerUserManagementApiTest
-- Station
+- User
 - Props
 - AppServiceProvider.php
-- CreditMonitoringPage.tsx
+- dailyReading.ts
 - cashierReportService.ts
-- PosTransactionControlsApiTest
+- CustomerManagementPage.tsx
+- UserController.php
 - SchemaReconciliationTest
-- Illuminate\Database\Seeder
-- SpoilagesPage.tsx
+- Modal
 - ReportExportService
-- App.tsx
+- apiRequest
+- PriceManagementApiTest
 - 0001_01_01_000001_create_cache_table.php
 - ElectronAPI
 - 2026_09_27_060000_create_order_items_table.php
-- UserController.php
-- EmployeeFormProps
-- AccountingCreditApiTest
-- StoreCreditPaymentRequest
+- Illuminate\Http\Request
+- StoreItemRequest
+- StoreSaleRemittanceRequest
+- AuthContextValue
+- StoreStationRequest
 - LoginSlideshow.tsx
-- CheckoutOrderRequest
+- UpdateStationRequest
 - 2026_09_27_020000_create_items_table.php
 - StoreStationItemRequest
 - 2026_09_27_045000_create_customers_table.php
@@ -109,17 +110,16 @@
 - 2026_09_30_000000_create_prices_table.php
 - 2026_09_30_010000_create_inventory_movements_table.php
 - Illuminate\Foundation\Http\FormRequest
-- ConfirmProductionRequest
-- StorePriceRequest
-- StationManagementApiTest
-- UpdateStationItemRequest
+- App.tsx
+- Illuminate\Database\Eloquent\Builder
+- CashierReportApiTest
+- StoreCreditPaymentRequest
 - assets.d.ts
 - Props
 - 2026_09_30_020000_create_item_deliveries_table.php
 - Panel.tsx
 - Props
 - Props
-- StationTableProps
 - 2026_09_30_030000_create_item_delivery_items_table.php
 - 2026_09_30_040000_create_spoilages_table.php
 - cashierReportDocument
@@ -131,34 +131,36 @@
 - 2026_11_24_010000_create_operational_notifications_table.php
 - 2026_12_03_000000_create_station_item_shortcuts_table.php
 - SalesReportApiTest
-- Props
-- SalesReportPage.tsx
-- AuthContextValue
-- apiRequest
-- Illuminate\Database\Eloquent\Builder
+- electron.vite.config.ts
+- StationTableProps
+- SpoilagesPage.tsx
+- UpdateStationItemRequest
 - SidebarProfileMenuProps
-- TaxStatus
+- ManagerStationScopeApiTest
 - StationItemApiTest
-- SaleRemittanceApiTest.php
-- PriceManagementApiTest
-- AccountingStationScopeApiTest
+- SaleRemittanceApiTest
 - ReportExcelExportApiTest
+- priceService.ts
+- EnsureUserIsAdmin.php
 - tsconfig.json
-- Props
-- ToastContextValue
+- spoilageService.ts
+- dependencies
+- TaxSettingController.php
 - EmployeeTableProps
+- scripts
+- TaxStatus
 
 ## God Nodes (most connected - your core abstractions)
 1. `getUserFacingApiMessage()` - 90 edges
 2. `Button` - 75 edges
-3. `User` - 74 edges
-4. `Order` - 74 edges
-5. `apiRequest()` - 65 edges
-6. `Station` - 64 edges
-7. `Alert()` - 61 edges
-8. `TestCase` - 58 edges
-9. `Modal()` - 57 edges
-10. `Item` - 55 edges
+3. `Order` - 66 edges
+4. `apiRequest()` - 65 edges
+5. `Alert()` - 63 edges
+6. `User` - 59 edges
+7. `Modal()` - 57 edges
+8. `OrdersPage()` - 53 edges
+9. `react` - 52 edges
+10. `Item` - 51 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `{closure#3}()` --references_constant--> `Item`  [EXTRACTED]
@@ -169,37 +171,33 @@
   backend/app/Http/Controllers/Api/ProductionController.php → backend/app/Models/Item.php
 - `saveProfile()` --calls--> `getUserFacingApiMessage()`  [EXTRACTED]
   frontend/src/components/layout/SidebarProfileMenu.tsx → frontend/src/services/apiClient.ts
-- `registerPrintingIpc()` --indirect_call--> `cashierReportDocument()`  [INFERRED]
-  frontend/electron/ipc/printing.ts → frontend/electron/ipc/cashierReportDocument.ts
+- `run()` --calls--> `getUserFacingApiMessage()`  [EXTRACTED]
+  frontend/src/features/production/ProductionReviewAction.tsx → frontend/src/services/apiClient.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (142 total, 86 thin omitted)
+## Communities (145 total, 83 thin omitted)
 
-### Community 0 - "Button"
-Cohesion: 0.10
-Nodes (29): Alert(), Modal(), SidebarProfileMenu(), saveProfile(), Button, Input, InputProps, Label() (+21 more)
+### Community 0 - "getUserFacingApiMessage"
+Cohesion: 0.13
+Nodes (24): LoadingState(), ProtectedRoute(), PosTransactionsDialog(), back(), close(), view(), AccountingDashboardPage(), DailyReadingPage() (+16 more)
 
 ### Community 2 - "Illuminate\Database\Eloquent\Relations\BelongsTo"
-Cohesion: 0.07
-Nodes (8): {closure#3}(), CreditPayment, InventoryMovement, OperationalNotification, OrderItemVoid, ProductionItem, Spoilage, SpoilageItem
+Cohesion: 0.06
+Nodes (9): {closure#3}(), CreditPayment, OperationalNotification, {closure#1}(), OrderItemVoid, ProductionItem, Spoilage, SpoilageItem (+1 more)
 
 ### Community 3 - "getUserFacingApiMessage"
 Cohesion: 0.07
-Nodes (55): LabelProps, ItemFieldErrors, ItemForm(), Props, view(), ProductionReviewAction(), run(), EMPTY_LIST (+47 more)
+Nodes (51): ItemFieldErrors, ItemForm(), Props, ProductionReviewAction(), run(), fieldErrorsFrom(), ItemsPage(), approve() (+43 more)
 
-### Community 4 - "OrdersPage"
-Cohesion: 0.11
-Nodes (35): CurrentOrderTable(), PosItemSearch(), add(), addFromSearch(), onSearchKeyDown(), addOneToQuantity(), cartTotalCents(), formatPosQuantity() (+27 more)
-
-### Community 5 - "Pagination"
-Cohesion: 0.14
-Nodes (17): AdminPageSize, Pagination(), EMPTY_LIST, EMPTY_OPTIONS, StationInventoryPage(), EMPTY, assignItemToStation(), loadStationInventory() (+9 more)
+### Community 4 - "OrdersPage.tsx"
+Cohesion: 0.06
+Nodes (66): Props, StockQuantity(), CashReceivedDialog(), confirm(), CurrentOrderTable(), PaymentPanel(), Props, PaymentReceipt() (+58 more)
 
 ### Community 6 - "AppHeader.tsx"
-Cohesion: 0.24
-Nodes (13): AppHeader(), openProduction(), EMPTY_NOTIFICATIONS, productionStatusLabel(), EMPTY, NotificationsPage(), updateReadState(), productionStatusLabel() (+5 more)
+Cohesion: 0.12
+Nodes (25): AppHeader(), openProduction(), EMPTY_NOTIFICATIONS, productionStatusLabel(), SidebarProfileMenu(), saveProfile(), Badge(), BadgeProps (+17 more)
 
 ### Community 7 - "composer.json"
 Cohesion: 0.04
@@ -210,128 +208,132 @@ Cohesion: 0.14
 Nodes (16): AppInfo, registerAppIpc(), CashDrawerResult, openCashDrawer(), registerCashDrawerIpc(), APP_GET_INFO, AppIpcChannel, CASH_DRAWER_OPEN (+8 more)
 
 ### Community 9 - "OrderDetailResource"
-Cohesion: 0.13
-Nodes (5): OrderVoidController, VoidOrderItemRequest, VoidOrderItemsRequest, VoidOrderRequest, OrderDetailResource
+Cohesion: 0.08
+Nodes (9): OrderVoidController, {closure#11}(), {closure#12}(), {closure#13}(), VoidOrderItemRequest, VoidOrderItemsRequest, VoidOrderRequest, OrderDetailResource (+1 more)
 
-### Community 10 - "Illuminate\Http\Request"
-Cohesion: 0.11
-Nodes (6): AuthController, OperationalNotificationController, OrderController, PosItemController, StationController, StationResource
+### Community 10 - "StationItemController.php"
+Cohesion: 0.15
+Nodes (3): {closure#6}(), StationItemController, StationItemResource
+
+### Community 11 - "Controller"
+Cohesion: 0.08
+Nodes (7): DailyReadingController, HealthController, OperationalNotificationController, PosItemController, StationController, Controller, StationResource
 
 ### Community 12 - "printing.ts"
 Cohesion: 0.19
 Nodes (18): center(), decimal(), escapeHtml(), formatPrintReceipt(), line(), money(), parseReceipt(), party() (+10 more)
 
-### Community 13 - "CreditMonitoringController.php"
-Cohesion: 0.10
-Nodes (10): AccountingDashboardController, CreditMonitoringController, {closure#1}(), CreditPaymentController, {closure#4}(), DashboardController, SpoilageController, CreditMonitoringResource (+2 more)
+### Community 13 - "CashierReportController.php"
+Cohesion: 0.18
+Nodes (3): CashierReportController, {closure#6}(), {closure#7}()
 
-### Community 14 - "EmployeeForm.tsx"
-Cohesion: 0.11
-Nodes (26): Select, SelectOption, SelectProps, EmployeeFieldErrors, EmployeeForm(), ROLES, EmployeesPage(), handleSave() (+18 more)
+### Community 14 - "StationItem"
+Cohesion: 0.08
+Nodes (3): InventoryMovement, Price, StationItem
 
-### Community 15 - "CustomerManagementPage.tsx"
-Cohesion: 0.19
-Nodes (15): EMPTY, blank(), CustomerManagementPage(), open(), save(), toggle(), EMPTY, money (+7 more)
-
-### Community 16 - "ItemController.php"
+### Community 15 - "SaleRemittancesPage.tsx"
 Cohesion: 0.13
-Nodes (7): {closure#10}(), {closure#11}(), {closure#12}(), {closure#3}(), {closure#9}(), ItemController, ItemResource
+Nodes (19): StatusSort, StatusSortHeader(), EMPTY, EMPTY_OPTIONS, money, PricesPage(), activate(), save() (+11 more)
 
-### Community 17 - "User"
-Cohesion: 0.11
-Nodes (9): UserRole, Accounting, Admin, Costing, EndUser, Manager, Production, User (+1 more)
+### Community 16 - "bootstrap/app.php"
+Cohesion: 0.24
+Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#1}()
 
 ### Community 18 - "SpoilageController.php"
-Cohesion: 0.11
-Nodes (4): {closure#1}(), PosCheckoutController, {closure#9}(), OfficialReceiptNumberService
+Cohesion: 0.07
+Nodes (6): {closure#1}(), PosCheckoutController, SpoilageController, OrderResource, SpoilageResource, OfficialReceiptNumberService
 
 ### Community 19 - "StationsPage.tsx"
 Cohesion: 0.14
 Nodes (20): StationFieldErrors, StationForm(), StationFormProps, StationTable(), EMPTY_LIST, fieldErrorsFrom(), FormDialog, StationsPage() (+12 more)
 
-### Community 20 - "CashierReportController.php"
-Cohesion: 0.10
-Nodes (3): CashierReportController, {closure#6}(), {closure#7}()
+### Community 20 - "UserRole"
+Cohesion: 0.16
+Nodes (8): UserRole, Accounting, Admin, Costing, EndUser, Manager, Production, RoleStationArchitectureApiTest
 
 ### Community 21 - "financial-concurrency.php"
-Cohesion: 0.10
-Nodes (7): ManagementStatusSortApiTest, {closure#5}(), {closure#6}(), fixture(), job(), race(), verify()
+Cohesion: 0.12
+Nodes (3): DashboardApiTest, ManagementStatusSortApiTest, TaxSettingApiTest
 
-### Community 25 - "Button"
+### Community 23 - "ItemController.php"
 Cohesion: 0.08
-Nodes (57): AlertProps, toneIcons, LoadingStateProps, ModalProps, Badge(), BadgeProps, BadgeTone, ButtonProps (+49 more)
+Nodes (7): {closure#11}(), {closure#12}(), {closure#3}(), {closure#9}(), ItemController, {closure#8}(), ItemResource
 
-### Community 26 - "StationItemController.php"
-Cohesion: 0.15
-Nodes (3): {closure#6}(), StationItemController, StationItemResource
+### Community 24 - "index.tsx"
+Cohesion: 0.16
+Nodes (15): AlertTone, AppSidebar(), AuthContext, AuthNotice, useAuth(), RoleRoute(), AppShell(), iconSizeNav (+7 more)
 
-### Community 27 - "TestCase"
-Cohesion: 0.06
-Nodes (7): Item, Price, StationItem, TaxSetting, HealthEndpointTest, TaxSettingApiTest, TestCase
+### Community 25 - "Alert"
+Cohesion: 0.08
+Nodes (38): Alert(), AlertProps, toneIcons, CustomerSort, Input, InputProps, Label(), LabelProps (+30 more)
 
-### Community 29 - "index.tsx"
-Cohesion: 0.23
-Nodes (11): AppSidebar(), useAuth(), PosRoute(), ProtectedRoute(), RoleRoute(), AppShell(), CashierHomePage(), CashierReportPage() (+3 more)
+### Community 29 - "navigation.ts"
+Cohesion: 0.29
+Nodes (6): NavGroupKey, navGroupLabels, navGroupOrder, NavItem, navItems, otherPages
 
 ### Community 30 - "ProductionController.php"
-Cohesion: 0.07
-Nodes (8): {closure#1}(), {closure#15}(), {closure#16}(), {closure#18}(), {closure#19}(), {closure#21}(), ProductionController, Production
+Cohesion: 0.06
+Nodes (10): {closure#1}(), {closure#15}(), {closure#16}(), {closure#18}(), {closure#19}(), {closure#21}(), ProductionController, ProductionResource (+2 more)
 
 ### Community 31 - "dailyReadingDocument.ts"
-Cohesion: 0.25
-Nodes (12): asRecord(), categories, cents(), dailyReadingDocument(), rowHtml(), displayAmount(), escapeHtml(), isDate() (+4 more)
+Cohesion: 0.28
+Nodes (11): asRecord(), categories, cents(), dailyReadingDocument(), rowHtml(), displayAmount(), escapeHtml(), isDate() (+3 more)
 
 ### Community 32 - "OrderItem"
-Cohesion: 0.12
-Nodes (10): {closure#13}(), {closure#1}(), Order, OrderItem, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}() (+2 more)
-
-### Community 33 - "Illuminate\Http\Resources\Json\JsonResource"
-Cohesion: 0.05
-Nodes (6): OrderHistoryResource, OrderResource, PosItemResource, PosStationInventoryResource, ProductionResource, SaleRemittanceResource
+Cohesion: 0.20
+Nodes (7): OrderItem, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), OrderVoidService
 
 ### Community 35 - "AuthContext.tsx"
-Cohesion: 0.14
-Nodes (28): AlertTone, AuthContext, AuthNotice, AuthProvider(), bootstrap(), ApiError, downloadApiFile(), getApiBaseUrl() (+20 more)
+Cohesion: 0.22
+Nodes (16): AuthProvider(), bootstrap(), extractLoginErrorMessage(), fetchCurrentUser(), isCurrentUser(), login(), logout(), updateProfile() (+8 more)
 
-### Community 36 - "TaxStatus"
-Cohesion: 0.29
-Nodes (3): {closure#1}(), TaxSettingController, UpdateTaxSettingRequest
+### Community 36 - "financial-concurrency.php"
+Cohesion: 0.17
+Nodes (8): {closure#5}(), {closure#6}(), {closure#8}(), fixture(), job(), pendingProduction(), race(), verify()
 
-### Community 38 - "SalesReportController.php"
-Cohesion: 0.12
-Nodes (4): DailyReadingController, HealthController, SalesReportController, Controller
+### Community 38 - "CreditMonitoringPage.tsx"
+Cohesion: 0.26
+Nodes (12): CustomerSortHeader(), currentManilaDateTimeLocal(), CreditMonitoringPage(), openPayment(), submitPayment(), EMPTY, money, loadCreditMonitoring() (+4 more)
 
 ### Community 40 - "package.json"
-Cohesion: 0.07
-Nodes (34): dependencies, lucide-react@^1.48.0, react@^19.1.0, react-dom@^19.1.0, react-router-dom@^7.18.4, description, devDependencies, electron@^44.4.5 (+26 more)
+Cohesion: 0.16
+Nodes (15): description, devDependencies, electron@^44.4.5, @types/node@^22.15.0, @types/react@^19.1.0, @types/react-dom@^19.1.0, typescript@~5.8.3, main (+7 more)
 
 ### Community 41 - "compilerOptions"
 Cohesion: 0.11
 Nodes (17): compilerOptions, allowSyntheticDefaultImports, composite, esModuleInterop, isolatedModules, jsx, lib, module (+9 more)
 
-### Community 42 - "bootstrap/app.php"
+### Community 43 - "AuthApiTest"
+Cohesion: 0.06
+Nodes (4): AuthApiTest, ItemManagementApiTest, OrderHistoryApiTest, PosItemApiTest
+
+### Community 44 - "EmployeeForm.tsx"
+Cohesion: 0.20
+Nodes (12): EmployeeFieldErrors, EmployeeFormProps, ROLES, loadEmployeeOptions(), PaginatedUsersResponse, UserResponse, UserRole, UserSex (+4 more)
+
+### Community 46 - "EmployeesPage.tsx"
+Cohesion: 0.09
+Nodes (23): ToastContext, ToastContextValue, ToastItem, ToastTone, toneIcons, useToast(), OrderVoidActions(), submit() (+15 more)
+
+### Community 48 - "Illuminate\Http\JsonResponse"
 Cohesion: 0.16
-Nodes (6): EnsureUserHasRole, EnsureUserIsAdmin, {closure#1}(), {closure#2}(), {closure#3}(), {closure#1}()
-
-### Community 45 - "OrderVoidActions.tsx"
-Cohesion: 0.13
-Nodes (19): ToastContext, ToastItem, ToastTone, toneIcons, useToast(), OrderVoidActions(), submit(), Selection (+11 more)
-
-### Community 46 - "SpoilageApiTest"
-Cohesion: 0.25
-Nodes (3): {closure#10}(), {closure#9}(), SpoilageApiTest
-
-### Community 48 - "navigation.ts"
-Cohesion: 0.18
-Nodes (8): iconSizeNav, getNavGroupsForRole(), NavGroupKey, navGroupLabels, navGroupOrder, NavItem, navItems, otherPages
+Nodes (5): {closure#1}(), CreditPaymentController, OrderController, CreditMonitoringResource, StationAccessService
 
 ### Community 49 - "Illuminate\Validation\Rule"
-Cohesion: 0.12
-Nodes (4): UpdateProfileRequest, StoreUserRequest, UpdateItemRequest, UpdateUserRequest
+Cohesion: 0.16
+Nodes (3): UpdateProfileRequest, StoreUserRequest, UpdateUserRequest
 
 ### Community 51 - "Illuminate\Database\Schema\Blueprint"
 Cohesion: 0.23
 Nodes (6): {closure#1}(), {closure#2}(), {closure#3}(), {closure#1}(), {closure#2}(), {closure#3}()
+
+### Community 52 - "apiClient.ts"
+Cohesion: 0.24
+Nodes (11): ApiError, ApiErrorKind, ApiRequestOptions, downloadApiFile(), getApiBaseUrl(), messageForHttpStatus(), validationErrorsFrom(), AUTH_SESSION_INVALIDATED_EVENT (+3 more)
+
+### Community 53 - "DashboardController.php"
+Cohesion: 0.06
+Nodes (5): AccountingDashboardController, CreditMonitoringController, {closure#4}(), DashboardController, SaleRemittanceController
 
 ### Community 54 - "compilerOptions"
 Cohesion: 0.15
@@ -341,45 +343,53 @@ Nodes (12): compilerOptions, allowSyntheticDefaultImports, composite, esModuleIn
 Cohesion: 0.14
 Nodes (3): StoreProductionRequest, StoreSpoilageRequest, BatchLimitValidationTest
 
-### Community 57 - "Customer"
-Cohesion: 0.14
-Nodes (3): Customer, DashboardApiTest, OrTransactionApiTest
+### Community 56 - "Item"
+Cohesion: 0.16
+Nodes (5): {closure#10}(), {closure#10}(), {closure#9}(), Item, SpoilageApiTest
+
+### Community 59 - "TestCase"
+Cohesion: 0.12
+Nodes (3): HealthEndpointTest, StationManagementApiTest, TestCase
 
 ### Community 61 - "ElectronAPI"
 Cohesion: 0.18
 Nodes (5): AppInfo, ElectronAPI, ImportMeta, ImportMetaEnv, Window
 
-### Community 64 - "LoadingState"
-Cohesion: 0.17
-Nodes (21): LoadingState(), SearchField(), Props, StockQuantity(), PosShortcutDirectory(), EMPTY, PosStationInventoryDialog(), StationInventoryTable() (+13 more)
+### Community 66 - "User"
+Cohesion: 0.11
+Nodes (3): {closure#9}(), Station, User
 
-### Community 69 - "CreditMonitoringPage.tsx"
-Cohesion: 0.14
-Nodes (17): currentManilaDateTimeLocal(), CreditMonitoringPage(), openPayment(), submitPayment(), columns, mondayOf(), Period, pesos (+9 more)
+### Community 69 - "dailyReading.ts"
+Cohesion: 0.33
+Nodes (5): DailyReading, DailyReadingPrintData, ReadingRow, ReadingStation, ReadingTotal
 
 ### Community 70 - "cashierReportService.ts"
 Cohesion: 0.31
 Nodes (7): CashierReportFilters, loadCashierReport(), parameters(), CashierReportData, CashierReportGroup, CashierReportItem, CashierReportPeriod
 
-### Community 75 - "SpoilagesPage.tsx"
+### Community 71 - "CustomerManagementPage.tsx"
 Cohesion: 0.17
-Nodes (19): CartLine, EMPTY, NO_OPTIONS, SpoilagesPage(), confirm(), openForm(), submitForm(), view() (+11 more)
+Nodes (19): AdminPageSize, Pagination(), SearchField(), CustomerSelector(), EMPTY, blank(), CustomerManagementPage(), open() (+11 more)
 
-### Community 77 - "App.tsx"
-Cohesion: 0.38
-Nodes (4): App(), router, ToastProvider(), appRoutes
+### Community 75 - "Modal"
+Cohesion: 0.12
+Nodes (18): Modal(), CashierReportDialog(), CashierReportView(), CashierTables(), EMPTY_FILTERS, itemColumns, formatManilaDate(), CashierReportPage() (+10 more)
 
-### Community 82 - "UserController.php"
-Cohesion: 0.08
-Nodes (7): PriceController, SaleRemittanceController, {closure#6}(), {closure#7}(), UserController, PriceResource, UserResource
+### Community 77 - "apiRequest"
+Cohesion: 0.13
+Nodes (16): AccountingSummary, loadAccountingDashboard(), apiRequest(), currentPricesFrom(), currentStockFrom(), DashboardData, loadDashboard(), deleteItem() (+8 more)
 
-### Community 87 - "LoginSlideshow.tsx"
-Cohesion: 0.16
-Nodes (4): LoginPage(), LoginSlide, LoginSlideshow(), SLIDES
+### Community 82 - "Illuminate\Http\Request"
+Cohesion: 0.06
+Nodes (9): AuthController, PriceController, UserController, OrderHistoryResource, PosItemResource, PosStationInventoryResource, PriceResource, SaleRemittanceResource (+1 more)
 
 ### Community 95 - "Illuminate\Foundation\Http\FormRequest"
-Cohesion: 0.15
-Nodes (4): LoginRequest, StoreItemRequest, StoreSaleRemittanceRequest, StoreStationRequest
+Cohesion: 0.18
+Nodes (3): LoginRequest, ConfirmProductionRequest, StorePriceRequest
+
+### Community 96 - "App.tsx"
+Cohesion: 0.38
+Nodes (4): App(), router, ToastProvider(), appRoutes
 
 ### Community 101 - "assets.d.ts"
 Cohesion: 0.40
@@ -389,37 +399,53 @@ Nodes (4): *.css, *.jpg, *.png, *.webp
 Cohesion: 0.52
 Nodes (6): cashierReportDocument(), escape(), isDate(), isDecimal(), isText(), record()
 
-### Community 120 - "SalesReportPage.tsx"
+### Community 119 - "electron.vite.config.ts"
+Cohesion: 0.18
+Nodes (7): apiConnectionPolicy(), electron-vite@^3.1.0, vite@^6.3.0, @vitejs/plugin-react@^4.5.0, electron-vite, vite, @vitejs/plugin-react
+
+### Community 122 - "SpoilagesPage.tsx"
+Cohesion: 0.10
+Nodes (33): LoadingStateProps, ModalProps, ButtonProps, ButtonVariant, Table(), TableColumn, OrderDetailView(), formatManilaLongDateTime() (+25 more)
+
+### Community 130 - "priceService.ts"
+Cohesion: 0.31
+Nodes (7): loadPriceItemOptions(), PaginatedPrices, PriceItemOption, PriceList, PriceOptions, PriceRecord, PriceStationOption
+
+### Community 139 - "spoilageService.ts"
+Cohesion: 0.36
+Nodes (6): loadSpoilageOptions(), Spoilage, SpoilageItem, SpoilageList, SpoilageOption, SpoilageOptions
+
+### Community 140 - "dependencies"
 Cohesion: 0.29
-Nodes (10): SalesReportPage(), exportExcel(), view(), exportSalesReport(), loadSalesReport(), loadSalesReportDetail(), SalesReportFilters, OrderParty (+2 more)
+Nodes (7): dependencies, lucide-react@^1.48.0, react@^19.1.0, react-dom@^19.1.0, react-router-dom@^7.18.4, lucide-react, react-dom
 
-### Community 122 - "apiRequest"
-Cohesion: 0.08
-Nodes (36): StatusSort, AccountingDashboardPage(), money, EMPTY, EMPTY_OPTIONS, money, PricesPage(), activate() (+28 more)
+### Community 143 - "scripts"
+Cohesion: 0.33
+Nodes (6): scripts, build, dev, postinstall, preview, typecheck
 
-### Community 126 - "TaxStatus"
-Cohesion: 0.40
+### Community 144 - "TaxStatus"
+Cohesion: 0.50
 Nodes (3): TaxStatus, NonVat, VatRegistered
 
 ## Knowledge Gaps
 - **8 isolated node(s):** `NonVat`, `VatRegistered`, `Accounting`, `Admin`, `Costing` (+3 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 737 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **86 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 739 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **83 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Order` connect `OrderItem` to `SaleRemittanceApiTest.php`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `AccountingStationScopeApiTest`, `ReportExcelExportApiTest`, `OrderDetailResource`, `Illuminate\Http\Request`, `CreditMonitoringController.php`, `User`, `SpoilageController.php`, `CashierReportController.php`, `TestCase`, `SalesReportController.php`, `CustomerController.php`, `CashierReportApiTest`, `Customer`, `OrderHistoryApiTest`, `DailyReadingApiTest`, `ManagerStationScopeApiTest`, `CustomerCreditMonitoringApiTest`, `Station`, `DashboardController.php`, `CreditMonitoringController.php`, `OrderController.php`, `SalesReportApiTest`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+- **Why does `Order` connect `OrderDetailResource` to `SaleRemittanceApiTest`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `Controller`, `CashierReportController.php`, `StationItem`, `SpoilageController.php`, `UserRole`, `financial-concurrency.php`, `Customer`, `OrderItem`, `AuthApiTest`, `AccountingStationScopeApiTest`, `CustomerController.php`, `Illuminate\Http\JsonResponse`, `DashboardController.php`, `TestCase`, `DailyReadingApiTest`, `AccountingCreditApiTest`, `User`, `UserRole`, `Illuminate\Database\Eloquent\Builder`, `CashierReportApiTest`?**
+  _High betweenness centrality (0.035) - this node is a cross-community bridge._
 - **What connects `NonVat`, `VatRegistered`, `Accounting` to the rest of the system?**
   _8 weakly-connected nodes found - possible missing edges._
-- **Should `Button` be split into smaller, more focused modules?**
-  _Cohesion score 0.09941944847605225 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `Button` to `Button`, `LoadingState`, `getUserFacingApiMessage`, `AuthContext.tsx`, `CreditMonitoringPage.tsx`, `AppHeader.tsx`, `Pagination`, `package.json`, `Panel.tsx`, `SpoilagesPage.tsx`, `OrderVoidActions.tsx`, `EmployeeForm.tsx`, `CustomerManagementPage.tsx`, `App.tsx`, `StationsPage.tsx`, `LoginSlideshow.tsx`, `SalesReportPage.tsx`, `apiRequest`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
-- **Should `Illuminate\Database\Eloquent\Relations\BelongsTo` be split into smaller, more focused modules?**
-  _Cohesion score 0.06938020351526364 - nodes in this community are weakly interconnected._
-- **Why does `User` connect `User` to `SaleRemittanceApiTest.php`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `AccountingStationScopeApiTest`, `ReportExcelExportApiTest`, `Illuminate\Http\Request`, `CreditMonitoringController.php`, `SpoilageController.php`, `CashierReportController.php`, `UserFactory.php`, `TestCase`, `ProductionController.php`, `OrderItem`, `CashierReportApiTest`, `ProductionApiTest`, `Customer`, `OrderHistoryApiTest`, `DailyReadingApiTest`, `ManagerStationScopeApiTest`, `CustomerCreditMonitoringApiTest`, `Station`, `DashboardController.php`, `UserController.php`, `SalesReportApiTest`, `Illuminate\Database\Eloquent\Builder`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
 - **Should `getUserFacingApiMessage` be split into smaller, more focused modules?**
-  _Cohesion score 0.0715962441314554 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.12962962962962962 - nodes in this community are weakly interconnected._
+- **Why does `Station` connect `User` to `ProductApprovalApiTest`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `StationItemController.php`, `Controller`, `CashierReportController.php`, `StationItem`, `SpoilageController.php`, `UserRole`, `financial-concurrency.php`, `Customer`, `ProductionController.php`, `OrderItem`, `Illuminate\Database\Seeder`, `AuthApiTest`, `Item`, `TestCase`, `DailyReadingApiTest`, `AccountingCreditApiTest`, `PriceManagementApiTest`, `CashierReportApiTest`, `StationItemApiTest`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Should `Illuminate\Database\Eloquent\Relations\BelongsTo` be split into smaller, more focused modules?**
+  _Cohesion score 0.06285714285714286 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `Alert` to `App.tsx`, `getUserFacingApiMessage`, `getUserFacingApiMessage`, `OrdersPage.tsx`, `AppHeader.tsx`, `CustomerManagementPage.tsx`, `package.json`, `Panel.tsx`, `CreditMonitoringPage.tsx`, `Modal`, `dependencies`, `EmployeeForm.tsx`, `EmployeesPage.tsx`, `SaleRemittancesPage.tsx`, `StationsPage.tsx`, `LoginSlideshow.tsx`, `index.tsx`, `SpoilagesPage.tsx`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Should `getUserFacingApiMessage` be split into smaller, more focused modules?**
+  _Cohesion score 0.06971153846153846 - nodes in this community are weakly interconnected._

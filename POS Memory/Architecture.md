@@ -1,5 +1,9 @@
 # University HomeStay POS
 
+Phase 10.29O verified the final six-role release in the supported Laravel and Electron stack. The Electron backend address is build-time configuration: the renderer content security policy adds the HTTP(S) origin from `VITE_API_BASE_URL`; Laravel CORS allows the application's secure `pos://app` origin. Context isolation, sandboxing, and the typed preload bridge remain active. See [[phases/10.29O-end-to-end-verification/CONTEXT]] for actual readiness.
+
+Phase 10.29N uses shared renderer workspace metadata for sidebar visibility and direct route guards. Laravel remains authoritative for role, Station and action access. The protected shell scopes component state to the authenticated user, role and Station, and the API client uses the originating token when handling a late 401.
+
 Phase 10.29L reuses the Cashier Report API and view for Costing. Station scope is enforced before grouping historical Order Items or resolving Cashier options.
 
 Phase 10.29K derives Accounting financial scope from the authenticated Station. Order-based history and payments use the persisted Order Station. Dashboard, report metadata and export rows, and Customer balance queries follow that boundary.

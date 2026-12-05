@@ -43,7 +43,7 @@ class ManagerStationScopeApiTest extends TestCase
         $accounting = User::factory()->accounting()->create();
         Sanctum::actingAs($admin);
 
-        $input = ['name' => 'Manager', 'email' => 'manager@example.com', 'password' => 'secure-password', 'role' => 'manager', 'sex' => 'male'];
+        $input = ['name' => 'Manager', 'email' => 'manager@example.com', 'password' => 'secure-password', 'password_confirmation' => 'secure-password', 'role' => 'manager', 'sex' => 'male'];
         $this->postJson('/api/users', $input)->assertUnprocessable()->assertJsonValidationErrors('station_id');
         $this->postJson('/api/users', $input + ['station_id' => 999999])->assertUnprocessable()->assertJsonValidationErrors('station_id');
         $this->postJson('/api/users', $input + ['station_id' => $station->id])->assertCreated()->assertJsonPath('user.station.id', $station->id);

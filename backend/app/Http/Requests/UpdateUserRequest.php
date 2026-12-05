@@ -27,7 +27,7 @@ class UpdateUserRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'email')->ignore($this->route('user')),
             ],
-            'password' => ['nullable', 'string', Password::min(8)],
+            'password' => ['required_with:password_confirmation', 'nullable', 'string', Password::min(8), 'confirmed'],
             'role' => ['required', Rule::enum(UserRole::class)],
             'sex' => ['required', Rule::in(['male', 'female'])],
             'station_id' => ['nullable', 'required_unless:role,admin', 'integer', 'exists:stations,id'],

@@ -130,7 +130,8 @@ Production users can create Products that are immediately eligible for drafts. C
 
 ### Phase 10.22A — Sales Report rules
 
-- Sales Reports are Admin-only and read-only. Business Privileges never grant access around the Admin system role.
+- Sales Report is read-only for Admin, Manager, and Accounting. Manager and Accounting use the authenticated Station; Admin may select a Station or All Stations.
+- The five Sales Report cards show Total Sales with the recorded Order count, regular Cash Product Sales, regular Credit Product Sales, MISC, and separate Senior Discount and Void values within Sales Adjustments. Fully voided Orders remain in the historical count and contribute zero to monetary sales categories. Summary, rows, and Excel use the same effective filters.
 - Use persisted `orders` and `order_items` as the financial and detail sources. Sum `orders.total_amount`, count Orders, and sum persisted `discount_amount`; never reconstruct history from current Prices or inventory.
 - Apply Period, inclusive Custom Range, Station, Payment Method, and Search to both summary and rows. Use Manila calendar boundaries; This Week begins Monday and This Month ends on the current date.
 - Paginate rows server-side at 10/20/50/100, newest first. Summary values always cover the full filtered dataset.
@@ -159,10 +160,12 @@ Production users can create Products that are immediately eligible for drafts. C
 - Admin lands on Dashboard and may open POS manually. Cashier with Cashier privilege and an assigned Station lands on POS; without both, show the minimal Cashier Home fallback. Cashier never sees the Admin Dashboard or sidebar.
 - Admin POS exit returns to Dashboard. Cashier POS exit returns to Cashier Home. A nonempty cart must show an Exit POS confirmation with Stay in POS and Exit POS actions before it is discarded.
 - Keep profile details in the shared navbar dropdown; the sidebar is reserved for navigation. The Dashboard has no Quick Access or Current User cards.
-- Dashboard monitoring and its API are Admin-only. Apply the selected Station scope consistently to today-only persisted Order KPIs, Today’s Sales, all-time Unremitted Cash, and stock counts. Use Asia/Manila day boundaries and the existing positive-balance low-stock threshold; do not recalculate Order totals or discounts.
+- Admin and Manager share the Dashboard. Admin may view All Stations or select a Station. Manager uses the authenticated Station. Apply this scope consistently to sales, remittance, inventory and the role-specific operational metric.
+- Dashboard Sales Overview uses Manila-day net Order amounts and the Daily Reading classification. MISC takes precedence over Cash or Credit. Fully voided Orders are excluded from active totals and counts, while the persisted discount and partial voids determine the remaining amount.
+- Operational Attention shows all-date eligible Unremitted Cash, separate Low Stock and Out of Stock counts in one card, and Pending Production for Admin or enabled Station Cashier accounts for Manager.
 - Today’s Sales uses Admin pagination (10/20/50/100), read-only historical detail snapshots, and compact table styling. Cashier Home is not a KPI dashboard.
 - Keep the navigation-only sidebar at the compact 232px desktop width. Today’s Sales owns a dedicated 1100px table treatment and scrolls inside its panel; do not increase the shared Table minimum width.
-- Retain valid KPI and row data while dashboard filters refresh. Search, payment, and pagination refresh the sales presentation without replacing valid KPI values with temporary zeroes.
+- Payment and pagination refresh only the historical regular-sale table presentation. Clear previous results when the Station changes, and display an error when a request fails. Use the distinction between historical rows including voids and the active KPI count.
 - Cashier Home remains centered in the workspace, compact, and limited to Open POS and Logout. Its card content is consistently left-aligned, uses text-only branding and actions, and presents only Full Name, Privilege, and Assigned Station under a subtle Cashier Information label.
 - Dashboard KPI cards remain text-only: label, value, and supporting context. Do not add decorative icons or badges to these cards.
 - Dashboard filters are limited to the page-level Station selector and Today’s Sales Payment Method selector. Searching belongs in O.R Transactions.
@@ -1189,6 +1192,7 @@ The goal is to create a reliable system that matches the actual business workflo
 # Phase 10.23A Rules
 
 - Admin is administrative, Cashier is POS-focused, and Accounting may access only Accounting Dashboard, Customers, Credit Monitoring/payments, O.R Transactions, Sale Remittance, and Sales Report/export.
+- Accounting Dashboard shows four KPIs: remaining receivables, today's Credit Payments with Manila month-to-date collections, distinct Customers with a positive balance, and all eligible unremitted Cash sales at net value. Scope every financial aggregate to Accounting's assigned Station. Admin retains global access.
 - New Customers default to a ₱500.00 Credit Limit. Admin and Accounting may edit it, including below existing debt; available credit never becomes negative.
 - Inactive Customers cannot create new Credit Orders, but their history remains and payments against existing debt remain allowed.
 - Credit checkout requires `existing outstanding + new Order total <= credit_limit` and locks the Customer before calculating it.

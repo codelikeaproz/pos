@@ -20,6 +20,38 @@ class SalesReportApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_regular_sales_and_misc_reconcile_through_each_payment_filter(): void
+    {
+        $this->travelTo(Date::parse('2026-10-21 04:00:00 UTC'));
+        [$station, $cashier] = $this->context();
+        $customer = Customer::query()->create(['name' => 'Report Customer', 'address' => 'CMU']);
+        $time = '2026-10-21 01:00:00';
+        $this->order($station, $cashier, 'REGULAR-CASH', $time, 'cash', '100.01');
+        $this->order($station, $cashier, 'REGULAR-CREDIT', $time, 'credit', '200.02', customer: $customer);
+        $this->order($station, $cashier, 'MISC-CASH', $time, 'cash', '300.03')->update(['transaction_type' => 'MISC']);
+        $this->order($station, $cashier, 'MISC-CREDIT', $time, 'credit', '400.04', customer: $customer)->update(['transaction_type' => 'MISC']);
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->getJson('/api/reports/sales?period=today')->assertOk()
+            ->assertJsonPath('summary.totalSales', '1000.10')->assertJsonPath('summary.transactions', 4)
+            ->assertJsonPath('summary.productSales', '300.03')
+            ->assertJsonPath('summary.cashProductSales', '100.01')
+            ->assertJsonPath('summary.customerReceivableSales', '200.02')
+            ->assertJsonPath('summary.miscSales', '700.07')
+            ->assertJsonPath('summary.cashSales', '400.04')->assertJsonPath('summary.creditSales', '600.06');
+        $this->getJson('/api/reports/sales?period=today&payment_method=cash')->assertOk()
+            ->assertJsonPath('summary.totalSales', '400.04')->assertJsonPath('orders.meta.total', 2)
+            ->assertJsonPath('summary.cashProductSales', '100.01')
+            ->assertJsonPath('summary.customerReceivableSales', '0.00')->assertJsonPath('summary.miscSales', '300.03');
+        $this->getJson('/api/reports/sales?period=today&payment_method=credit')->assertOk()
+            ->assertJsonPath('summary.totalSales', '600.06')->assertJsonPath('orders.meta.total', 2)
+            ->assertJsonPath('summary.cashProductSales', '0.00')
+            ->assertJsonPath('summary.customerReceivableSales', '200.02')->assertJsonPath('summary.miscSales', '400.04');
+        $this->getJson('/api/reports/sales?period=today&search=MISC')->assertOk()
+            ->assertJsonPath('summary.transactions', 2)->assertJsonPath('summary.miscSales', '700.07')
+            ->assertJsonPath('summary.cashProductSales', '0.00')->assertJsonPath('summary.customerReceivableSales', '0.00');
+    }
+
     public function test_report_and_detail_reject_cashiers(): void
     {
         $this->getJson('/api/reports/sales')->assertUnauthorized();

@@ -15,7 +15,7 @@ export function AppSidebar() {
         {group.items.map((item) => {
           const Icon = item.icon
           const content = <><Icon size={iconSizeNav} strokeWidth={iconStroke} aria-hidden="true" /><span className="app-sidebar__label">{item.label}</span></>
-          return <NavLink key={item.path} to={item.path} end className={({ isActive }) => `app-sidebar__link${isActive ? ' is-active' : ''}`}>{content}</NavLink>
+          return <NavLink key={item.path} to={item.path} className={({ isActive }) => `app-sidebar__link${isActive ? ' is-active' : ''}`}>{content}</NavLink>
         })}
       </section>)}
     </nav>

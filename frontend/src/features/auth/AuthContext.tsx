@@ -169,12 +169,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refreshCurrentUser = useCallback(async () => {
+    const token = getAuthToken()
     const user = await fetchCurrentUser()
-    setCurrentUser(user)
+    if (token && getAuthToken() === token) setCurrentUser(user)
   }, [])
 
   const updateProfile = useCallback(async (input: ProfileInput) => {
+    const token = getAuthToken()
     const user = await updateProfileRequest(input)
+    if (!token || getAuthToken() !== token) return
     if (input.password) {
       clearAuthToken()
       setCurrentUser(null)

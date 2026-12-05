@@ -104,7 +104,7 @@ export function ItemsPage() {
     <section className="page item-page">
       <header className="page__header item-page__header">
         <div><h1 className="page__title">{role === 'production' ? 'Product Requests' : 'Product Management'}</h1><p className="page__description">{role === 'production' ? 'Add Products for Production. Costing confirms quantities after you submit a Production draft.' : 'Manage Product definitions. Selling prices are managed separately by Station.'}</p></div>
-        <Button onClick={() => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'create' }) }} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}>Add Item</Button>
+        <Button onClick={() => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'create' }) }} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}>Add Product</Button>
       </header>
 
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search by item code, item name, or unit name..." label="Search items" />

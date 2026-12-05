@@ -1,5 +1,7 @@
 # Accounting Context
 
+Accounting Dashboard displays four cards. Outstanding Receivables sums positive net Credit balances after payments, including Credit MISC. Customers With Balance counts distinct Customers represented by those balances. Collections Today sums actual Credit Payments by Manila business date and displays the current month-to-date total beneath it. Unremitted Cash Sales includes all eligible Cash Product and MISC Orders at net value, across all dates.
+
 ## Current Station authority
 
 - Accounting may use its Station's Accounting Dashboard financial metrics, Credit Monitoring and payments, O.R Transactions, MISC Orders, Sales Report and Excel export, Cashier Report, and Sale Remittance. Admin retains global authority. Existing Manager and Cashier access is preserved.
@@ -14,4 +16,4 @@ Phase 10.26 retires Privilege/Privilege Assignment as active application concept
 
 Accounting is a system role, not a business Privilege. It owns a separate credit/collection Dashboard and may use Customer Management, Credit Monitoring/payments, O.R Transactions, Sale Remittance, and Sales Report/export. It cannot use Admin configuration, inventory, Product, User, Station, Tax, or POS APIs. Admin retains all existing capability plus the shared Accounting modules.
 
-Phase 10.24 removes active Tax Configuration. Phase 10.25 stores item-based MISC as Orders created only through POS F8 checkout. Accounting may list/review MISC Orders and sees separate MISC KPIs, but cannot create a second amount-only receipt. Cash MISC is remittable; Credit MISC contributes to Customer debt and Credit payments. Regular Sales and Cashier reports exclude MISC. Accounting also receives the Station-selectable Cashier Report.
+Phase 10.24 removes active Tax Configuration. Phase 10.25 stores item-based MISC as Orders created only through POS F8 checkout. Accounting may list and review MISC Orders. Cash MISC is remittable and Credit MISC contributes to Customer debt and Credit payments. Reports follow their existing MISC classification. Accounting receives the assigned-Station Cashier Report.

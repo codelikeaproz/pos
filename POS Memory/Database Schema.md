@@ -1,5 +1,7 @@
 # Database Schema — legacy field notes
 
+Phase 10.29O matched the development migration ledger to the checked-in migrations and inspected physical keys, prices, stock precision, Product approval and Production Date. A disposable MySQL install migrated and seeded successfully. The development schema uses the consolidated creation migrations; a separately verified in-place upgrade is required for any older data-bearing schema with drift.
+
 The `station_item_shortcuts` table owns POS shortcuts. Each Station and Product can have one assignment. Shortcut numbers are unique within the Station. The migration copies legacy shortcuts for Products with existing Station Inventory rows. The old Item column is retained as a migration source.
 
 Phase 10.29G verified two-decimal stock and movement storage and the unique Station/Product balance in MariaDB. It uses the existing schema and rejects balances beyond DECIMAL(12,2).

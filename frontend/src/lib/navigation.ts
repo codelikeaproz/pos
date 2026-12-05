@@ -9,6 +9,7 @@ export type NavItem = {
   title: string
   description: string
   allowedRoles: UserRole[]
+  sidebarRoles?: UserRole[]
   group: NavGroupKey
 }
 
@@ -27,7 +28,7 @@ const navGroupOrder: NavGroupKey[] = ['main', 'inventory', 'sales', 'reports', '
 
 export const navItems: NavItem[] = [
   { path: '/dashboard', label: 'Dashboard', icon: AppIcons.dashboard, title: 'Dashboard', description: 'Operational monitoring.', allowedRoles: ['admin', 'manager'], group: 'main' },
-  { path: '/accounting-dashboard', label: 'Dashboard', icon: AppIcons.dashboard, title: 'Accounting Dashboard', description: 'Monitor credit and collection activity.', allowedRoles: ['accounting'], group: 'main' },
+  { path: '/accounting-dashboard', label: 'Dashboard', icon: AppIcons.dashboard, title: 'Accounting Dashboard', description: 'Monitor credit and collection activity.', allowedRoles: ['admin', 'accounting'], sidebarRoles: ['accounting'], group: 'main' },
   { path: '/orders', label: 'POS', icon: AppIcons.orders, title: 'POS', description: 'Build sales using inventory from the assigned Station.', allowedRoles: ['admin', 'manager', 'cashier'], group: 'main' },
   { path: '/items', label: 'Product Management', icon: AppIcons.items, title: 'Product Management', description: 'Manage product and food definitions.', allowedRoles: ['admin', 'costing', 'production'], group: 'inventory' },
   { path: '/station-inventory', label: 'Station Inventory', icon: AppIcons.stationInventory, title: 'Station Inventory', description: 'Review Station item quantities.', allowedRoles: ['admin', 'manager'], group: 'inventory' },
@@ -57,10 +58,10 @@ export function getNavGroupsForRole(role: UserRole): { key: NavGroupKey; label: 
   return navGroupOrder.map((key) => ({
     key,
     label: role === 'production' && key === 'inventory' ? 'Operations' : role === 'manager' && key === 'inventory' ? 'Inventory & Operations' : role === 'manager' && key === 'administration' ? 'Staff' : navGroupLabels[key],
-    items: navItems.filter((item) => item.group === key && item.allowedRoles.includes(role)).map((item) => role === 'manager' && item.path === '/employees' ? { ...item, label: 'Cashier Management', title: 'Cashier Management', description: 'Manage Cashiers assigned to your Station.' } : role === 'production' && item.path === '/items' ? { ...item, label: 'Product Requests', title: 'Product Requests', description: 'Create Products for Costing approval.' } : item)
+    items: navItems.filter((item) => item.group === key && (item.sidebarRoles ?? item.allowedRoles).includes(role)).map((item) => role === 'manager' && item.path === '/employees' ? { ...item, label: 'Cashier Management', title: 'Cashier Management', description: 'Manage Cashiers assigned to your Station.' } : role === 'production' && item.path === '/items' ? { ...item, label: 'Product Requests', title: 'Product Requests', description: 'Add Products for Production.' } : item)
   })).filter((group) => group.items.length > 0)
 }
 
-export function getNavItemByPath(pathname: string): NavItem {
-  return [...navItems, ...otherPages].find((item) => item.path === pathname) ?? navItems[0]
+export function canAccessWorkspaceRoute(path: string, role: UserRole): boolean {
+  return [...navItems, ...otherPages].some((item) => item.path === path && item.allowedRoles.includes(role))
 }

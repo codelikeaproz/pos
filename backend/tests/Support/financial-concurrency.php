@@ -5,6 +5,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\Price;
+use App\Models\Production;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
@@ -172,4 +173,47 @@ $remittance->refresh();
 $wasVoided = $remittance->status === 'VOIDED';
 verify($wasVoided === ($remittance->remitted_at === null)
     && (float) $receiptBalance->fresh()->quantity === $before + ($wasVoided ? 1.0 : 0.0), 'Void and remittance both took effect.');
-echo 'Financial concurrency checks passed.'.PHP_EOL;
+
+$productionStation = Station::query()->create(['name' => 'Production Probe', 'location' => 'Probe']);
+$recorder = User::factory()->production()->create(['station_id' => $productionStation->id]);
+$costing = User::factory()->costing()->create(['station_id' => $productionStation->id]);
+$producedItem = Item::query()->create(['item_code' => 'PROBE-PRODUCTION', 'name' => 'Produced item', 'units_backup' => 'pc', 'unit' => 'pc']);
+Price::query()->create(['station_id' => $productionStation->id, 'item_id' => $producedItem->id, 'amount' => '20.00', 'is_active' => true]);
+
+function pendingProduction(Station $station, User $recorder, Item $item, string $number, string $quantity): Production
+{
+    $production = Production::query()->create([
+        'station_id' => $station->id, 'delivery_number' => $number, 'status' => Production::STATUS_PENDING_CONFIRMATION,
+        'delivered_by_id' => $recorder->id, 'delivered_at' => now(), 'submitted_at' => now(),
+        'production_date' => now('Asia/Manila')->toDateString(),
+    ]);
+    $production->items()->create([
+        'item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup,
+        'quantity_sent' => $quantity,
+    ]);
+
+    return $production;
+}
+
+$confirm = fn (Production $production, string $quantity) => job($costing, "/api/productions/{$production->id}/confirm", [
+    'items' => [['id' => $production->items()->sole()->id, 'quantityConfirmed' => $quantity]],
+]);
+$firstProduction = pendingProduction($productionStation, $recorder, $producedItem, 'PRD-PROBE-1', '5.00');
+race('Duplicate Production confirmation', 'item_deliveries', $firstProduction->id, [
+    $confirm($firstProduction, '5.00'), $confirm($firstProduction, '5.00'),
+], [[200, 409]]);
+$producedBalance = StationItem::query()->where('station_id', $productionStation->id)->where('item_id', $producedItem->id)->sole();
+verify($producedBalance->quantity === '5.00' && InventoryMovement::query()->where('station_item_id', $producedBalance->id)->where('type', 'PRODUCTION')->count() === 1,
+    'Duplicate Production confirmation changed stock twice.');
+
+$newItem = Item::query()->create(['item_code' => 'PROBE-FIRST-STOCK', 'name' => 'New stock item', 'units_backup' => 'pc', 'unit' => 'pc']);
+Price::query()->create(['station_id' => $productionStation->id, 'item_id' => $newItem->id, 'amount' => '20.00', 'is_active' => true]);
+$secondProduction = pendingProduction($productionStation, $recorder, $newItem, 'PRD-PROBE-2', '3.00');
+$thirdProduction = pendingProduction($productionStation, $recorder, $newItem, 'PRD-PROBE-3', '4.00');
+race('Concurrent Production first stock posting', 'stations', $productionStation->id, [
+    $confirm($secondProduction, '3.00'), $confirm($thirdProduction, '4.00'),
+], [[200, 200]]);
+$newBalance = StationItem::query()->where('station_id', $productionStation->id)->where('item_id', $newItem->id)->sole();
+verify($newBalance->quantity === '7.00' && InventoryMovement::query()->where('station_item_id', $newBalance->id)->where('type', 'PRODUCTION')->count() === 2,
+    'Concurrent Production posting did not create one correct balance.');
+echo 'Financial and Production concurrency checks passed.'.PHP_EOL;

@@ -1,5 +1,15 @@
 # University HomeStay POS Context Router
 
+For release evidence, the acceptance matrix, and deployment prerequisites, start with `POS Memory/phases/10.29O-end-to-end-verification/CONTEXT.md`. Phase 10.29 is feature-frozen. Deployment sign-off is conditional.
+
+For the five-card shared Sales Report, net sales categories, historical counts, and Excel compatibility, start with `POS Memory/phases/10.29N.3-shared-sales-report-refinement/CONTEXT.md`.
+
+For the seven-card Admin and Manager Dashboard, Manila sales classification, and role-specific operations metrics, start with `POS Memory/phases/10.29N.2-admin-manager-dashboard/CONTEXT.md`.
+
+For the four Accounting Dashboard KPIs, their reporting periods, and Station scoping, start with `POS Memory/phases/10.29N.1-accounting-dashboard-refinement/CONTEXT.md` and the Accounting reference.
+
+For role landings, sidebar and direct-route access, Station UX, and session isolation, start with `POS Memory/references/role-workspaces.md` and Phase 10.29N.
+
 For financial regression coverage, cross-report reconciliation, and MySQL race verification, start with `POS Memory/phases/10.29M-sales-credit-discount-regression/CONTEXT.md`.
 
 For Cashier Report authorization, historical items, and Costing Cashier selection, start with `POS Memory/references/cashier-report.md` and Phase 10.29L.

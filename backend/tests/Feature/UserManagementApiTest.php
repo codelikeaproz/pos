@@ -17,6 +17,28 @@ class UserManagementApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_create_and_password_changes_require_matching_confirmation(): void
+    {
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
+
+        $profile = ['name' => 'New Admin', 'email' => 'new-admin@example.com', 'role' => 'admin', 'sex' => 'male'];
+        $password = ['password' => 'replacement-password'];
+        $mismatch = ['password_confirmation' => 'different-password'];
+
+        $this->postJson('/api/users', $profile + $password)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->postJson('/api/users', $profile + $password + $mismatch)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->assertDatabaseMissing('users', ['email' => $profile['email']]);
+
+        $created = $this->postJson('/api/users', $profile + $password + ['password_confirmation' => $password['password']])
+            ->assertCreated()->json('user.id');
+        $newPassword = ['password' => 'later-password'];
+        $this->putJson("/api/users/{$created}", $profile + $newPassword)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->putJson("/api/users/{$created}", $profile + $newPassword + $mismatch)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->putJson("/api/users/{$created}", $profile + $mismatch)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->assertTrue(Hash::check($password['password'], User::query()->findOrFail($created)->password));
+    }
+
     public function test_user_management_requires_authentication(): void
     {
         $this->getJson('/api/users')->assertUnauthorized();
@@ -68,7 +90,7 @@ class UserManagementApiTest extends TestCase
         $this->getJson('/api/users')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $ownCashier->id);
         $this->getJson("/api/users/{$otherCashier->id}")->assertNotFound();
         $created = $this->postJson('/api/users', [
-            'name' => 'Station Cashier', 'email' => 'station-cashier@example.com', 'password' => 'secure-password',
+            'name' => 'Station Cashier', 'email' => 'station-cashier@example.com', 'password' => 'secure-password', 'password_confirmation' => 'secure-password',
             'role' => UserRole::Admin->value, 'sex' => 'male', 'station_id' => $otherStation->id,
         ])->assertCreated()->assertJsonPath('user.role', UserRole::EndUser->value)->assertJsonPath('user.station.id', $station->id);
         $this->putJson('/api/users/'.$created->json('user.id'), [
@@ -86,6 +108,7 @@ class UserManagementApiTest extends TestCase
             'name' => 'POS Operator',
             'email' => 'new.operator@example.com',
             'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
             'role' => UserRole::EndUser->value,
             'sex' => 'female',
             'station_id' => $station->id,
@@ -112,6 +135,7 @@ class UserManagementApiTest extends TestCase
             'name' => 'Second Administrator',
             'email' => 'second.admin@example.com',
             'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
             'role' => UserRole::Admin->value,
             'sex' => 'male',
         ])
@@ -127,7 +151,7 @@ class UserManagementApiTest extends TestCase
 
         $response = $this->postJson('/api/users', [
             'name' => 'Station Employee', 'email' => 'station@example.com',
-            'password' => 'secure-password', 'role' => UserRole::EndUser->value,
+            'password' => 'secure-password', 'password_confirmation' => 'secure-password', 'role' => UserRole::EndUser->value,
             'sex' => 'female',
             'station_id' => $firstStation->id,
         ])->assertCreated()->assertJsonPath('user.station.name', 'Main Station');
@@ -146,7 +170,7 @@ class UserManagementApiTest extends TestCase
         $this->getJson('/api/employee-options')->assertOk()->assertJsonCount(2, 'stations');
         $this->postJson('/api/users', [
             'name' => 'Invalid Station', 'email' => 'invalid-station@example.com',
-            'password' => 'secure-password', 'role' => UserRole::EndUser->value,
+            'password' => 'secure-password', 'password_confirmation' => 'secure-password', 'role' => UserRole::EndUser->value,
             'sex' => 'male',
             'station_id' => 999999,
         ])->assertUnprocessable()->assertJsonValidationErrors('station_id');
@@ -160,12 +184,12 @@ class UserManagementApiTest extends TestCase
         foreach ([UserRole::Manager, UserRole::EndUser, UserRole::Accounting, UserRole::Production, UserRole::Costing] as $role) {
             $email = $role->value.'@example.com';
             $this->postJson('/api/users', [
-                'name' => $role->label(), 'email' => $email, 'password' => 'secure-password',
+                'name' => $role->label(), 'email' => $email, 'password' => 'secure-password', 'password_confirmation' => 'secure-password',
                 'role' => $role->value, 'sex' => 'male', 'station_id' => null,
             ])->assertUnprocessable()->assertJsonValidationErrors('station_id');
 
             $this->postJson('/api/users', [
-                'name' => $role->label(), 'email' => $email, 'password' => 'secure-password',
+                'name' => $role->label(), 'email' => $email, 'password' => 'secure-password', 'password_confirmation' => 'secure-password',
                 'role' => $role->value, 'sex' => 'male', 'station_id' => $station->id,
             ])->assertCreated()->assertJsonPath('user.station.id', $station->id);
         }
@@ -200,6 +224,7 @@ class UserManagementApiTest extends TestCase
             'name' => 'New User',
             'email' => 'new@example.com',
             'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
             'role' => UserRole::EndUser->value,
             'sex' => 'male',
         ], $overrides))
@@ -265,6 +290,7 @@ class UserManagementApiTest extends TestCase
             'name' => $user->name,
             'email' => $user->email,
             'password' => 'replacement-password',
+            'password_confirmation' => 'replacement-password',
             'role' => UserRole::EndUser->value,
             'sex' => $user->sex,
             'station_id' => $station->id,

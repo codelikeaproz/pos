@@ -1,15 +1,10 @@
 import { apiRequest } from './apiClient'
 
 export type AccountingSummary = {
-  totalCreditSales: string
-  unpaidCredit: string
-  partiallyPaidCredit: string
-  paidCredit: number
+  outstandingReceivables: string
+  unremittedCashSales: string
   collectionsToday: string
   collectionsThisMonth: string
-  miscCollectionsToday: string
-  miscCollectionsThisMonth: string
-  totalCustomers: number
   customersWithOutstandingBalance: number
 }
 

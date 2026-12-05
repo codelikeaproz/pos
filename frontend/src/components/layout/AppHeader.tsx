@@ -24,7 +24,7 @@ export function AppHeader() {
   const [notificationError, setNotificationError] = useState(false)
   const activeRequest = useRef<AbortController | null>(null)
   const mounted = useRef(false)
-  const hasNotifications = currentUser?.role === 'costing' || currentUser?.role === 'production'
+  const hasNotifications = Boolean(currentUser?.station && (currentUser.role === 'costing' || currentUser.role === 'production'))
   const refreshNotifications = useCallback(async () => {
     if (!hasNotifications) return
     activeRequest.current?.abort()

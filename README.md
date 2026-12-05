@@ -32,21 +32,24 @@ Copy `frontend/.env.example` to `frontend/.env` if needed. API base URL:
 VITE_API_BASE_URL=http://127.0.0.1:8000
 ```
 
-The Dashboard **Backend Status** panel calls `GET /api/health` over HTTP.
-
-During development the renderer uses the Vite HTTP origin. Packaged builds use the registered secure `pos://app` origin so Laravel API requests work without allowing broad `file://` / `null` origins.
+The API exposes a public health check at `GET /api/health`. Set `VITE_API_BASE_URL` before building Electron. The renderer allows connections to that HTTP(S) origin. During development it uses the Vite HTTP origin. Production bundles use the registered secure `pos://app` renderer origin, which Laravel allows in its CORS configuration.
 
 ## Backend
 
 ```powershell
 cd backend
 composer install
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+    php artisan key:generate
+}
+php artisan migrate
 php artisan serve
 ```
 
 Health check: [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
 
-Local database: MariaDB/MySQL database `pos_homestay` (credentials in `backend/.env`, not committed).
+Set the local MySQL or MariaDB connection in `backend/.env` before migrating. PHP needs the Composer platform requirements and BCMath for fixed-decimal reporting. Run `php artisan db:seed` only for a disposable development setup. It creates example accounts with known test passwords.
 
 ## Communication
 
@@ -56,5 +59,6 @@ Local database: MariaDB/MySQL database `pos_homestay` (credentials in `backend/.
 ## Stack notes
 
 - Backend is **Laravel 12** (locked). Do not use Laravel 13 for this project.
-- Authentication and POS domain APIs beyond login are not fully implemented yet (later phases).
-- Development login users (local only): `admin@example.com` / `password`, `operator@example.com` / `password`.
+- The active workspaces are Admin, Manager, Cashier, Accounting, Production, and Costing. See [role workspaces](POS%20Memory/references/role-workspaces.md).
+- For deployment, verify `APP_ENV=production`, `APP_DEBUG=false`, a persistent private `APP_KEY`, authorized database credentials, and a reachable API from each workstation. Keep development seed credentials out of the deployment. Verify backups and a restore rehearsal before applying migrations to operational data.
+- The current frontend scripts produce an Electron application bundle. Installer packaging, workstation installation, and printer acceptance are separate validation steps.

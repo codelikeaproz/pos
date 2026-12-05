@@ -26,7 +26,7 @@ class SaleRemittanceController extends Controller
         ]);
         $stationId = $this->stationAccess->stationId($request->user());
         $search = trim($validated['search'] ?? '');
-        $orders = Order::query()->where('payment_method', 'cash')->where('status', '!=', 'VOIDED')->withSum('itemVoids', 'amount')
+        $orders = Order::query()->cashRemittanceHistory()->withSum('itemVoids', 'amount')
             ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
             ->with(['customer', 'station', 'cashier', 'remittedBy'])
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches

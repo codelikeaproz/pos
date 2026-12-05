@@ -1,5 +1,5 @@
 .prices-page__station { --filter-width: 15rem; min-width: 0; display: flex; flex-direction: column; }
-.prices-page__assigned-station:disabled { color: var(--color-brand-green); font-weight: 400; opacity: 1; -webkit-text-fill-color: var(--color-brand-green); }
+.prices-page__assigned-station:disabled { color: var(--color-text); font-weight: 400; opacity: 1; -webkit-text-fill-color: currentColor; }
 .price-form { display: grid; gap: 0.75rem; }
 .price-form__note { margin: 0 0 var(--space-1); color: var(--color-brand-green); font-weight: 400; line-height: 1.5; }
 .price-form__current-price { margin: var(--space-2) 0; color: var(--color-brand-green); font-size: 1.125rem; font-weight: 700; text-align: center; }

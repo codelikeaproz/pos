@@ -42,7 +42,7 @@ class CreditMonitoringController extends Controller
                 CarbonImmutable::parse($validated['to_date'], 'Asia/Manila')->addDay()->startOfDay()->utc()->toDateTimeString()))
             ->withSum('creditPayments', 'amount')
             ->withSum('itemVoids', 'amount')
-            ->when(isset($validated['status']), function ($query) use ($validated) {
+            ->when(isset($validated['status']), function ($query) use ($validated, $effective) {
                 $paid = '(SELECT COALESCE(SUM(amount), 0) FROM credit_payments WHERE credit_payments.order_id = orders.id)';
                 $query->whereRaw(match ($validated['status']) {
                     'paid' => "orders.status != 'VOIDED' AND {$paid} >= {$effective}",

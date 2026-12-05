@@ -15,7 +15,7 @@ class ReportExportService
 {
     private const MONEY_FORMAT = '₱#,##0.00';
 
-    public function sales(iterable $orders, object $summary, array $context, int $orderCount): string
+    public function sales(iterable $orders, array $summary, array $context): string
     {
         $path = $this->path('sales-report');
         $options = new Options;
@@ -44,18 +44,20 @@ class ReportExportService
         $writer->addRow(Row::fromValues([]));
         $money = $this->moneyStyle();
         foreach ([
-            ['Total Sales', (float) $summary->total_sales, $money],
-            ['Product Sales', (float) $summary->product_sales, $money],
-            ['MISC', (float) $summary->misc_sales, $money],
-            ['Void Sales', (float) $summary->void_sales, $money],
-            ['Transactions', (int) $summary->transactions, null],
-            ['Credit / Utang', (float) $summary->credit_sales, $money],
-            ['Senior Discounts', (float) $summary->senior_discounts, $money],
+            ['Total Sales', (float) $summary['totalSales'], $money],
+            ['Product Sales', (float) $summary['productSales'], $money],
+            ['MISC', (float) $summary['miscSales'], $money],
+            ['Void Sales', (float) $summary['voidSales'], $money],
+            ['Transactions', $summary['transactions'], null],
+            ['Credit / Utang', (float) $summary['creditSales'], $money],
+            ['Senior Discounts', (float) $summary['seniorDiscounts'], $money],
+            ['Cash / Product Sale', (float) $summary['cashProductSales'], $money],
+            ['Customer Receivable', (float) $summary['customerReceivableSales'], $money],
         ] as [$label, $value, $style]) {
             $writer->addRow(Row::fromValuesWithStyles([$label, $value], null, [0 => $this->labelStyle(), 1 => $style ?? new Style]));
         }
         $writer->addRow(Row::fromValues([]));
-        $headerRow = 18 + ($context['search'] === '' ? 0 : 1);
+        $headerRow = $writer->getWrittenRowCount() + 1;
         $writer->addRow(Row::fromValues(['Date', 'Time', 'Order Number', 'Type', 'Customer', 'Payment Method', 'Station', 'Cashier', 'Status', 'Void Amount', 'Amount'], $this->headerStyle()));
         $hasOrders = false;
         foreach ($orders as $order) {
@@ -71,7 +73,7 @@ class ReportExportService
         if (! $hasOrders) {
             $writer->addRow(Row::fromValues(['No sales transactions found for the selected filters.']));
         }
-        $sheet->setAutoFilter(new AutoFilter(0, $headerRow, 10, max($headerRow, $headerRow + $orderCount)));
+        $sheet->setAutoFilter(new AutoFilter(0, $headerRow, 10, $headerRow + $summary['transactions']));
         $sheet->setSheetView((new SheetView)->setFreezeRow($headerRow + 1));
         $writer->close();
 

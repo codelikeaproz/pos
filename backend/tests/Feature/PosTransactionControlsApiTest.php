@@ -237,6 +237,13 @@ class PosTransactionControlsApiTest extends TestCase
         $this->postJson('/api/orders/'.$full->json('order.id').'/void', ['reason' => 'Sale cancelled'])
             ->assertOk()->assertJsonPath('order.netAmount', '0.00');
 
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->getJson('/api/dashboard?station_id='.$station->id)->assertOk()
+            ->assertJsonPath('summary.sales', '1550.00')->assertJsonPath('summary.transactions', 5)
+            ->assertJsonPath('summary.cash', '1150.00')->assertJsonPath('summary.credit', '200.00')
+            ->assertJsonPath('summary.misc', '200.00')->assertJsonPath('summary.unremittedCash', '1250.00')
+            ->assertJsonPath('orders.meta.total', 4)->assertJsonFragment(['status' => 'VOIDED']);
+
         Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $station->id]));
         $this->postJson('/api/credit-orders/'.$credit->json('order.id').'/payments', [
             'amount' => '60.00', 'paid_at' => $date.'T10:00',
@@ -249,9 +256,11 @@ class PosTransactionControlsApiTest extends TestCase
             ->assertOk()->assertJsonPath('remitTotal', '1150.00');
         $this->getJson('/api/sale-remittances')->assertOk()->assertJsonPath('meta.total', 3);
         $this->getJson('/api/credit-monitoring')->assertOk()->assertJsonPath('totalAmount', '240.00');
+        $this->getJson('/api/accounting-dashboard')->assertOk()->assertJsonPath('summary.unremittedCashSales', '100.00');
         $this->getJson('/api/reports/sales?period=today')->assertOk()
             ->assertJsonPath('summary.transactions', 6)->assertJsonPath('summary.totalSales', '1550.00')
             ->assertJsonPath('summary.productSales', '1350.00')->assertJsonPath('summary.miscSales', '200.00')
+            ->assertJsonPath('summary.cashProductSales', '1150.00')->assertJsonPath('summary.customerReceivableSales', '200.00')
             ->assertJsonPath('summary.seniorDiscounts', '50.00')->assertJsonPath('summary.voidSales', '200.00');
 
         Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
@@ -263,6 +272,12 @@ class PosTransactionControlsApiTest extends TestCase
             ->assertJsonPath('categories.1.transaction_count', 1)->assertJsonPath('categories.1.amount', '200.00')
             ->assertJsonPath('categories.2.transaction_count', 2)->assertJsonPath('categories.2.amount', '200.00')
             ->assertJsonPath('total.transaction_count', 5)->assertJsonPath('total.amount', '1550.00');
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+        $this->getJson('/api/dashboard?payment_method=credit')->assertOk()
+            ->assertJsonPath('summary.sales', '1550.00')->assertJsonPath('summary.transactions', 5)
+            ->assertJsonPath('summary.cash', '1150.00')->assertJsonPath('summary.credit', '200.00')
+            ->assertJsonPath('summary.misc', '200.00')->assertJsonPath('summary.unremittedCash', '100.00')
+            ->assertJsonPath('orders.meta.total', 1);
         $this->assertSame('4.00', $stock->fresh()->quantity);
         $this->assertDatabaseCount('inventory_movements', 8);
     }

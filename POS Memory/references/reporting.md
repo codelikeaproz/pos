@@ -2,6 +2,8 @@
 
 Accounting Sales Report and Excel exports use the authenticated Station for metadata, totals, and rows. Cashier Report uses the recorded Order Station, including Orders from cashiers transferred afterward.
 
+Admin and Manager Dashboard cards reconcile with Daily Reading for the same Station and Manila date. They include eligible Cash and Credit MISC in the MISC card only. The Dashboard table retains regular sale history including fully voided rows, with a separate row count and table-only Payment Method filter. Sales Report and Cashier Report retain their own existing populations.
+
 ## Read
 
 - [[Architecture]], [[Rules]], and [[Database Schema]] for the relevant report sections
@@ -16,7 +18,9 @@ Accounting Sales Report and Excel exports use the authenticated Station for meta
 
 - Sales Report amounts and discounts come from persisted `orders` and `order_items`; Void amounts come from persisted void audit rows. Never infer them from current Prices.
 - The Sales Report separates `Product Sales` and `MISC`, while `Total Sales` is their combined final amount after voids. Transaction rows use Type, Void, and Amount; redundant Gross and Net labels are not shown.
-- Do not display a Cash Sales summary KPI/export row. Retain Credit / Utang, and use the Payment Method filter or transaction MOP for Cash-only review.
+- Sales Report shows regular Cash Product Sales and regular Credit Product Sales as exclusive categories alongside MISC. The workbook retains the existing combined Product Sales and Credit / Utang rows and adds the explicit Cash / Product Sale and Customer Receivable rows.
+- Total Sales includes a historical count of all filtered Orders, including fully voided rows with zero remaining value. Sales Adjustments presents stored Senior Discounts and Void Sales separately. Totals already reflect those adjustments.
+- Date, Station, Payment Method and search filters affect the summary, table and Excel export. Pagination affects the displayed table page. Admin sees the Station column; Manager and Accounting use their authenticated Station without that extra column.
 - Customer-facing and administrative views avoid Gross/Net terminology: normal transactions show `Total` or `Amount`, while a transaction with void activity shows `Original Total`, `Voided`, and `Final Total`.
 - Monthly End Inventory, reconciliation, their Excel export, and their table-creation migration are removed and stakeholder-deferred.
 - Sales Report remains independent, read-only, and active. Its Excel export reuses the screen filters and includes all matches.

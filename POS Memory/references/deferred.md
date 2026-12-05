@@ -9,7 +9,7 @@ Read this before implementing a future-facing feature. A current user request mu
 - Production Phases 10.29D through 10.29H are implemented. Manual Electron verification remains pending.
 - Phase 10.29C.1 consolidated Product approval into the Item creation migration, rebuilt development MySQL, and completed the Station-assignment audit. No schema or assignment blocker remains.
 - Costing Daily Reading and Cashier Report use the authenticated Station. Station-specific approved selling-price authority is complete in Phase 10.29B.
-- Phase 10.29M financial regression verification is recorded in [[phases/10.29M-sales-credit-discount-regression/CONTEXT]]. Phase 10.29N — Navigation & Role UX Reconciliation is next.
+- Phase 10.29M financial regression verification is recorded in [[phases/10.29M-sales-credit-discount-regression/CONTEXT]]. Phase 10.29N workspace reconciliation is recorded in [[phases/10.29N-navigation-role-ux/CONTEXT]]. Phases 10.29N.1–10.29N.3 refine Accounting, the Admin and Manager dashboard, and the shared Sales Report. Phase 10.29O release evidence and pending deployment gates are recorded in [[phases/10.29O-end-to-end-verification/CONTEXT]].
 - Legacy Delivery table/column names remain an intentional physical compatibility layer. Do not mechanically rename them without a separately approved expand/migrate/contract plan.
 
 Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD]], and [[HandOff]].

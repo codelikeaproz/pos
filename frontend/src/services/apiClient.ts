@@ -177,11 +177,9 @@ export async function apiRequest<T>(
     headers['Content-Type'] = 'application/json'
   }
 
-  if (auth) {
-    const token = getAuthToken()
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
+  const token = auth ? getAuthToken() : null
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
   }
 
   const controller = new AbortController()
@@ -225,9 +223,9 @@ export async function apiRequest<T>(
     if (!response.ok) {
       if (
         response.status === 401 &&
-        auth &&
+        token &&
         invalidateSessionOnUnauthorized &&
-        getAuthToken()
+        getAuthToken() === token
       ) {
         invalidateAuthSession()
       }
@@ -268,10 +266,11 @@ export async function downloadApiFile(path: string): Promise<void> {
   const token = getAuthToken()
   if (token) headers.Authorization = `Bearer ${token}`
   const response = await fetch(`${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`, { headers })
+  if (getAuthToken() !== token) return
   if (!response.ok) {
     let data: unknown = null
     try { data = await response.json() } catch { /* Laravel may return an empty error body. */ }
-    if (response.status === 401 && token) invalidateAuthSession()
+    if (response.status === 401 && token && getAuthToken() === token) invalidateAuthSession()
     throw new ApiError('http', messageForHttpStatus(response.status, data), response.status, validationErrorsFrom(data))
   }
   if (!response.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {
@@ -279,7 +278,9 @@ export async function downloadApiFile(path: string): Promise<void> {
   }
   const disposition = response.headers.get('content-disposition') ?? ''
   const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? 'report.xlsx'
-  const url = URL.createObjectURL(await response.blob())
+  const blob = await response.blob()
+  if (getAuthToken() !== token) return
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = filename

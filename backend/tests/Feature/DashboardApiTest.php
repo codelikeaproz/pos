@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\Order;
+use App\Models\Production;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
@@ -17,7 +18,7 @@ class DashboardApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_dashboard_is_admin_only_and_scopes_manila_today_and_stations(): void
+    public function test_dashboard_scopes_manila_today_inventory_and_role_specific_metrics(): void
     {
         Date::setTestNow('2026-10-09 16:30:00 UTC');
         $first = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
@@ -34,6 +35,23 @@ class DashboardApiTest extends TestCase
         StationItem::query()->create(['station_id' => $first->id, 'item_id' => $item->id, 'quantity' => '3.00']);
         StationItem::query()->create(['station_id' => $second->id, 'item_id' => $item->id, 'quantity' => '0.00']);
         StationItem::query()->create(['station_id' => $first->id, 'item_id' => $lowStockItem->id, 'quantity' => '3.00']);
+        StationItem::query()->create(['station_id' => $second->id, 'item_id' => $lowStockItem->id, 'quantity' => '6.00']);
+        $manager = User::factory()->manager()->create(['station_id' => $first->id]);
+        $otherManager = User::factory()->manager()->create(['station_id' => $second->id]);
+        User::factory()->endUser()->count(2)->create(['station_id' => $first->id]);
+        User::factory()->endUser()->create(['station_id' => $first->id, 'is_active' => false]);
+        User::factory()->endUser()->count(2)->create(['station_id' => $second->id]);
+        foreach ([
+            [$first, 'PENDING_CONFIRMATION'], [$first, 'PENDING_RECEIPT'], [$first, 'DRAFT'],
+            [$second, 'PENDING_CONFIRMATION'], [$second, 'PENDING_CONFIRMATION'], [$second, 'PENDING_CONFIRMATION'],
+            [$second, 'CONFIRMED'], [$second, 'CONFIRMED_WITH_VARIANCE'],
+        ] as $index => [$station, $status]) {
+            Production::query()->create([
+                'delivery_number' => 'DASH-'.$index, 'station_id' => $station->id, 'status' => $status,
+                'delivered_by_id' => $cashier->id, 'delivered_at' => '2026-10-01 00:00:00',
+                'submitted_at' => $status === 'DRAFT' ? null : '2026-10-01 00:00:00',
+            ]);
+        }
 
         $this->getJson('/api/dashboard')->assertUnauthorized();
         Sanctum::actingAs($cashier);
@@ -44,11 +62,28 @@ class DashboardApiTest extends TestCase
             ->assertJsonPath('summary.cash', '40.00')->assertJsonPath('summary.credit', '25.00')
             ->assertJsonPath('summary.unremittedCash', '110.00')
             ->assertJsonPath('summary.lowStock', 1)->assertJsonPath('summary.outOfStock', 1)
+            ->assertJsonPath('summary.pendingProduction', 5)->assertJsonMissingPath('summary.activeCashiers')
             ->assertJsonPath('orders.meta.total', 2);
         $this->getJson("/api/dashboard?station_id={$first->id}&payment_method=credit&search=Target")
             ->assertOk()->assertJsonPath('summary.sales', '25.00')->assertJsonPath('summary.unremittedCash', '100.00')
             ->assertJsonPath('summary.lowStock', 1)->assertJsonPath('summary.outOfStock', 0)
+            ->assertJsonPath('summary.pendingProduction', 2)
             ->assertJsonPath('orders.meta.total', 1)->assertJsonPath('orders.data.0.orderNumber', 'CREDIT-1');
+        $this->getJson("/api/dashboard?station_id={$second->id}")->assertOk()
+            ->assertJsonPath('summary.pendingProduction', 3)->assertJsonPath('summary.sales', '40.00')
+            ->assertJsonPath('summary.lowStock', 0)->assertJsonPath('summary.outOfStock', 1);
+        Sanctum::actingAs($manager);
+        $this->getJson("/api/dashboard?station_id={$second->id}")->assertOk()
+            ->assertJsonPath('summary.sales', '25.00')->assertJsonPath('summary.unremittedCash', '100.00')
+            ->assertJsonPath('summary.activeCashiers', 3)->assertJsonMissingPath('summary.pendingProduction')
+            ->assertJsonPath('summary.lowStock', 1)->assertJsonPath('summary.outOfStock', 0)
+            ->assertJsonPath('stations.0.id', $first->id)->assertJsonCount(1, 'stations');
+        Sanctum::actingAs($otherManager);
+        $this->getJson('/api/dashboard')->assertOk()
+            ->assertJsonPath('summary.sales', '40.00')->assertJsonPath('summary.unremittedCash', '10.00')
+            ->assertJsonPath('summary.activeCashiers', 2)->assertJsonMissingPath('summary.pendingProduction');
+        $otherManager->forceFill(['station_id' => null])->save();
+        $this->getJson('/api/dashboard')->assertConflict();
         Date::setTestNow();
     }
 

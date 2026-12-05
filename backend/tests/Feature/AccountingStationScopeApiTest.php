@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Item;
 use App\Models\Order;
 use App\Models\Station;
 use App\Models\User;
@@ -15,6 +16,90 @@ use Tests\TestCase;
 class AccountingStationScopeApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_reconciles_four_kpis_across_two_stations(): void
+    {
+        [$a, $b, $cashier, $accounting] = $this->context();
+        $admin = User::factory()->admin()->create();
+        $shared = Customer::query()->create(['name' => 'Shared', 'address' => 'CMU']);
+        $miscCustomer = Customer::query()->create(['name' => 'Misc', 'address' => 'CMU']);
+        $settled = Customer::query()->create(['name' => 'Settled', 'address' => 'CMU']);
+        $this->travelTo(Date::parse('2026-10-22 04:00:00 UTC'));
+        Sanctum::actingAs($admin);
+
+        $this->order($a, $cashier, 'UNPAID', '500.01', $shared);
+        $partialCredit = $this->order($a, $cashier, 'PARTIAL', '300.00', $shared);
+        $paid = $this->order($a, $cashier, 'PAID', '200.00', $settled);
+        $this->order($a, $cashier, 'MISC-CREDIT', '25.09', $miscCustomer, 'MISC');
+        $this->order($a, $cashier, 'VOID-CREDIT', '800.00', $settled)->update(['status' => 'VOIDED']);
+        $foreign = $this->order($b, $cashier, 'FOREIGN-CREDIT', '90.10', $shared);
+        foreach ([
+            [$partialCredit, '10.04', '2026-09-30 23:59:59'],
+            [$partialCredit, '20.02', '2026-10-01 00:00:00'],
+            [$partialCredit, '30.03', '2026-10-21 23:59:59'],
+            [$partialCredit, '39.91', '2026-10-22 00:00:00'],
+            [$paid, '200.00', '2026-10-03 10:00:00'],
+            [$foreign, '15.05', '2026-10-22 10:00:00'],
+        ] as [$order, $amount, $paidAt]) {
+            $this->postJson("/api/credit-orders/{$order->id}/payments", ['amount' => $amount, 'paid_at' => $paidAt])->assertCreated();
+        }
+
+        $olderCash = $this->order($a, $cashier, 'CASH', '500.00');
+        $olderCash->update(['ordered_at' => '2026-09-14 00:00:00']);
+        $this->order($a, $cashier, 'CASH-MISC', '200.00', type: 'MISC');
+        $this->order($a, $cashier, 'VOID-CASH', '250.00')->update(['status' => 'VOIDED']);
+        $this->order($a, $cashier, 'REMITTED', '600.00')->update(['remitted_at' => now(), 'remitted_by_id' => $admin->id]);
+        $this->order($b, $cashier, 'FOREIGN-CASH', '76.54');
+        $partialCash = $this->order($a, $cashier, 'PARTIAL-CASH', '400.00');
+        $item = Item::query()->create(['item_code' => 'KPI', 'name' => 'Test Item', 'unit' => 'pc', 'units_backup' => 'pc']);
+        $line = $partialCash->orderItems()->create(['item_id' => $item->id, 'item_code' => 'KPI', 'item_name' => 'Test Item', 'unit' => 'pc', 'quantity' => '4.00', 'unit_price' => '100.00', 'subtotal' => '400.00']);
+        $partialCash->itemVoids()->create(['order_item_id' => $line->id, 'quantity' => '1.00', 'amount' => '100.00', 'reason' => 'Returned', 'voided_by_id' => $cashier->id, 'voided_at' => now()]);
+        $partialCash->update(['status' => 'PARTIALLY_VOIDED']);
+
+        Sanctum::actingAs($accounting);
+        $this->getJson('/api/accounting-dashboard?station_id='.$b->id)->assertOk()
+            ->assertJsonPath('summary.outstandingReceivables', '725.10')
+            ->assertJsonPath('summary.collectionsToday', '39.91')
+            ->assertJsonPath('summary.collectionsThisMonth', '289.96')
+            ->assertJsonPath('summary.customersWithOutstandingBalance', 2)
+            ->assertJsonPath('summary.unremittedCashSales', '1000.00');
+
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $b->id]));
+        $this->getJson('/api/accounting-dashboard')->assertOk()
+            ->assertJsonPath('summary.outstandingReceivables', '75.05')
+            ->assertJsonPath('summary.collectionsToday', '15.05')
+            ->assertJsonPath('summary.collectionsThisMonth', '15.05')
+            ->assertJsonPath('summary.customersWithOutstandingBalance', 1)
+            ->assertJsonPath('summary.unremittedCashSales', '76.54');
+
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/accounting-dashboard')->assertOk()
+            ->assertJsonPath('summary.outstandingReceivables', '800.15')
+            ->assertJsonPath('summary.customersWithOutstandingBalance', 2)
+            ->assertJsonPath('summary.unremittedCashSales', '1076.54');
+        $this->assertDatabaseCount('orders', 12);
+        $this->assertDatabaseCount('credit_payments', 6);
+        $this->assertDatabaseCount('order_item_voids', 1);
+        $this->assertNull($partialCash->fresh()->remitted_at);
+    }
+
+    public function test_dashboard_returns_real_zero_totals_and_rejects_other_roles(): void
+    {
+        [$station, , $cashier, $accounting] = $this->context();
+        $this->getJson('/api/accounting-dashboard')->assertUnauthorized();
+        foreach ([$cashier, User::factory()->manager()->create(['station_id' => $station->id]), User::factory()->costing()->create(['station_id' => $station->id]), User::factory()->production()->create(['station_id' => $station->id])] as $user) {
+            Sanctum::actingAs($user);
+            $this->getJson('/api/accounting-dashboard')->assertForbidden();
+        }
+
+        Sanctum::actingAs($accounting);
+        $this->getJson('/api/accounting-dashboard')->assertOk()
+            ->assertJsonPath('summary.outstandingReceivables', '0.00')
+            ->assertJsonPath('summary.collectionsToday', '0.00')
+            ->assertJsonPath('summary.collectionsThisMonth', '0.00')
+            ->assertJsonPath('summary.customersWithOutstandingBalance', 0)
+            ->assertJsonPath('summary.unremittedCashSales', '0.00');
+    }
 
     public function test_dashboard_and_shared_customer_financials_stay_at_the_recorded_station(): void
     {

@@ -1,5 +1,7 @@
 # POS Memory Context Router
 
+Current release verification and outstanding deployment gates: [[phases/10.29O-end-to-end-verification/CONTEXT|Phase 10.29O]].
+
 Current Delivery notification and history authority: [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]].
 
 Current Delivery variance and stock-posting authority: [[phases/10.28F-delivery-variance-inventory/CONTEXT|Phase 10.28F]].

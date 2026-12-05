@@ -1,7 +1,9 @@
 # Authentication and User Integrity Context
 
 Costing may read Cashier Report for its assigned Station. No additional financial routes are granted.
-Costing opens Product Management (`/items`) after sign-in. The retired `/role-home` URL follows the standard role landing redirect.
+Costing opens Product Management (`/items`) after sign-in. The retired `/role-home` URL follows the standard role landing redirect. See [[references/role-workspaces]] for the active workspace matrix.
+
+Non-Admin accounts without an assigned Station see an assignment message before any operational page mounts. Account controls remain available. A late HTTP 401 may invalidate only the Sanctum token sent by that request. Previous-token profile responses and downloads are discarded.
 
 Accounting financial operations require the authenticated Station and return 409 when it is missing. Direct foreign financial records return 404. Global Customer profile permissions follow the existing role rules.
 
@@ -20,6 +22,8 @@ Costing can review and confirm only its assigned Station’s submitted Productio
 - Production owns records at its authenticated Station. Same-Station Costing and global Admin may confirm; Manager, Cashier, and Accounting have no Production authority.
 
 ## Stable invariants
+
+- User Management and Cashier Management require matching password confirmation when creating an account or changing a password. Leave both password fields blank to edit a profile without changing its password.
 
 - Laravel Sanctum protects authenticated API routes; `users.role` (`admin`, `manager`, `cashier`, `accounting`, `production`, `costing`) remains the hard authorization boundary.
 - Accounting has explicit shared access only to Customer, Credit/payment, O.R, remittance, and Sales Report APIs; it does not inherit Admin, inventory, Product, User, Station, Tax, or POS access.

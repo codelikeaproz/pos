@@ -171,7 +171,8 @@ export function ProductionsPage() {
   })
   const blockedProducts = verification.filter(({ line }) => line.approvalStatus !== 'APPROVED' || !line.productActive || line.currentUnit !== line.unit)
   const incompleteVerification = verification.some(({ input, preview }) => !preview || (preview.result !== 'MATCH' && !input?.confirmationNote.trim()))
-  const unpricedProducts = verification.filter(({ line, input }) => Number(input?.quantityConfirmed) > 0 && !line.currentSellingPrice)
+  const hasPriceIssues = verification.some(({ line }) => line.priceConflict || !line.currentSellingPrice)
+  const canFinalize = !submitting && blockedProducts.length === 0 && !incompleteVerification && !hasPriceIssues && verification.length > 0
 
   async function finalizeConfirmation() {
     if (!detail || confirmation.some((line) => !validConfirmed(line.quantityConfirmed))) { setError('Confirmed quantities must be zero or greater and use no more than two decimal places.'); setConfirmingProduction(false); return }
@@ -213,12 +214,13 @@ export function ProductionsPage() {
       onChange={(event) => selectVisibleProducts(event.currentTarget.checked)} />,
     render: (row) => <input type="checkbox" aria-label={`Select ${row.name}`} checked={selectedIds.has(row.id)} onChange={(event) => setCart((current) => event.target.checked ? [...current, { ...row, quantity: '1' }] : current.filter((line) => line.id !== row.id))} /> },
     { key: 'item', header: 'Item', render: (row) => row.approval_status === 'PENDING' ? `${row.name} · Pending Approval` : row.name },
-    { key: 'code', header: 'Item Code', render: (row) => row.item_code },
-    { key: 'unit', header: 'Unit', render: (row) => row.units_backup }
+    { key: 'unit', header: 'Unit', render: (row) => <span className="production-unit" title={row.units_backup}>{row.units_backup}</span> }
   ]
   const selectedColumns: TableColumn<CartLine>[] = [
-    { key: 'item', header: 'Item', render: (row) => row.approval_status === 'PENDING' ? `${row.name} · Pending Approval` : row.name }, { key: 'code', header: 'Item Code', render: (row) => row.item_code }, { key: 'unit', header: 'Unit', render: (row) => row.units_backup },
-    { key: 'qty', header: 'Quantity Produced', render: (row) => <Input className="production-quantity-input" value={row.quantity} aria-label={`Quantity produced for ${row.name}`} onChange={(event) => setCart((current) => current.map((line) => line.id === row.id ? { ...line, quantity: event.target.value } : line))} /> },
+    { key: 'item', header: 'Item', render: (row) => row.approval_status === 'PENDING' ? `${row.name} · Pending Approval` : row.name },
+    { key: 'code', header: 'Item Code', render: (row) => row.item_code },
+    { key: 'unit', header: 'Unit', render: (row) => <span className="production-unit" title={row.units_backup}>{row.units_backup}</span> },
+    { key: 'qty', header: 'Qty Produced', render: (row) => <Input className="production-quantity-input" value={row.quantity} aria-label={`Quantity produced for ${row.name}`} onChange={(event) => setCart((current) => current.map((line) => line.id === row.id ? { ...line, quantity: event.target.value } : line))} /> },
     { key: 'remove', header: 'Action', render: (row) => <Button className="production-remove-action" variant="ghost" onClick={() => setCart((current) => current.filter((line) => line.id !== row.id))}>Remove</Button> }
   ]
   const detailColumns: TableColumn<NonNullable<Production['items']>[number]>[] = [
@@ -286,10 +288,11 @@ export function ProductionsPage() {
       {error ? <Alert tone="error">{error}</Alert> : null}
       {addingProduct ? <ItemForm formId="production-new-product" errors={{}} unitSuggestions={unitSuggestions} disabled={submitting} showStatus={false} showShortcut={false} onSubmit={(input) => void addProduct(input)} /> : null}
     </Modal>
-    <Modal open={detail !== null} size="wide" title={detail?.productionNumber ?? 'Production Details'} onClose={() => !submitting && setDetail(null)} actions={detail?.status === 'DRAFT' && canSend ? <><Button variant="outline" disabled={submitting} onClick={editDraft}>Edit Draft</Button><Button disabled={submitting} onClick={() => setConfirmingSubmit(true)}>Submit Production</Button></> : detail?.status === 'PENDING_CONFIRMATION' && canConfirm ? <Button disabled={submitting || blockedProducts.length > 0 || incompleteVerification || verification.length === 0} onClick={() => setConfirmingProduction(true)}>Confirm Production</Button> : undefined}>
+    <Modal open={detail !== null} size="wide" title={detail?.productionNumber ?? 'Production Details'} onClose={() => !submitting && setDetail(null)} actions={detail?.status === 'DRAFT' && canSend ? <><Button variant="outline" disabled={submitting} onClick={editDraft}>Edit Draft</Button><Button disabled={submitting} onClick={() => setConfirmingSubmit(true)}>Submit Production</Button></> : detail?.status === 'PENDING_CONFIRMATION' && canConfirm ? <Button disabled={!canFinalize} onClick={() => setConfirmingProduction(true)}>Confirm Production</Button> : undefined}>
       {error ? <Alert tone="error">{error}</Alert> : null}
       {detail ? <><div className="production-detail-meta"><p><span>Production Station</span>{detail.station.name}</p><p><span>Production Date</span>{detail.productionDate}</p><p><span>Recorded By</span>{detail.recordedBy.name}</p><p><span>Status</span>{productionStatusLabel(detail.status)}</p><p><span>Submitted</span>{detail.submittedAt ? formatManilaDateTime(detail.submittedAt) : '—'}</p><p><span>Production Note</span>{detail.productionNote || '—'}</p>{detail.confirmedBy ? <p><span>Confirmed By</span>{detail.confirmedBy.name}</p> : null}{detail.confirmedAt ? <p><span>Confirmed</span>{formatManilaDateTime(detail.confirmedAt)}</p> : null}{detail.confirmedAt ? <p><span>Overall Confirmation Note</span>{detail.confirmationNote || '—'}</p> : null}</div>
         {detail.status === 'PENDING_CONFIRMATION' && canConfirm ? <div className="production-confirmation-grid"><section aria-label="Product readiness">
+          {hasPriceIssues ? <Alert tone="warning">Each Product needs one active selling price above zero at this Station before you can confirm.</Alert> : null}
           <Table rows={detail.items ?? []} rowKey={(line) => String(line.id)} emptyMessage="No Products." columns={[
             { key: 'product', header: 'Product', render: (line) => line.itemName },
             { key: 'approval', header: 'Product Status', render: (line) => <>{!line.productActive ? 'Inactive Product' : line.approvalStatus === 'PENDING' ? 'Pending Approval' : 'Approved Product'}{line.currentUnit !== line.unit ? <div>Unit mismatch: reported {line.unit}, current {line.currentUnit ?? 'unavailable'}</div> : null}</> },
@@ -304,9 +307,8 @@ export function ProductionsPage() {
     </Modal>
     <Modal open={confirmingSubmit} title="Submit Production?" onClose={() => !submitting && setConfirmingSubmit(false)} actions={<Button disabled={submitting} onClick={() => void submitDraft()}>{submitting ? 'Submitting…' : 'Submit Production'}</Button>}><p>The Production Station, Products, and reported quantities will be frozen. Costing or an Admin will confirm the report.</p></Modal>
     {detail && review ? <ProductionReviewAction production={detail} {...review} unitSuggestions={unitSuggestions} onClose={() => setReview(null)} onRefresh={async () => setDetail(await loadProduction(detail.id))} /> : null}
-    <Modal open={confirmingProduction} title="Confirm Production?" onClose={() => !submitting && setConfirmingProduction(false)} actions={<Button disabled={submitting} onClick={() => void finalizeConfirmation()}>{submitting ? 'Confirming…' : 'Confirm Production'}</Button>}>
+    <Modal open={confirmingProduction} title="Confirm Production?" onClose={() => !submitting && setConfirmingProduction(false)} actions={<Button disabled={!canFinalize} onClick={() => void finalizeConfirmation()}>{submitting ? 'Confirming…' : 'Confirm Production'}</Button>}>
       <p>Confirmed quantities will be added to Station Inventory. The Production record will become final and read-only.</p>
-      {unpricedProducts.length > 0 ? <Alert tone="warning">{unpricedProducts.map(({ line }) => line.itemName).join(', ')} will enter inventory and remain unavailable for sale until each has a valid Station selling price.</Alert> : null}
     </Modal>
   </section>
 }

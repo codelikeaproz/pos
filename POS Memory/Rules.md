@@ -12,7 +12,7 @@ Phase 10.29H scopes notification reads to the recipient. Submission notifies act
 
 Phase 10.29G adds only positive confirmed quantities to Station stock using exact hundredths. Positive posted stock is sellable only with an approved, active Product and one valid positive active Price at the same Station.
 
-Phase 10.29F requires active, approved Products and matching submitted/current units at confirmation. Positive verified stock can be posted without a Station Price. POS requires a valid Station Price to sell it.
+Production confirmation requires active, approved Products with matching submitted and current units. Every line also requires exactly one active selling Price above zero at the Production Station. A missing, nonpositive, or conflicting Price blocks the entire confirmation. POS shortcuts are optional for ordinary Product search and sale.
 
 Production users can create Products that are immediately eligible for drafts. Costing confirms the quantities after submission. The active Product requirement and the approval gate for legacy Pending Products still apply before stock is posted.
 

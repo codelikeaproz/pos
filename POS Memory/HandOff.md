@@ -4,6 +4,10 @@
 
 # University HomeStay POS
 
+## Production confirmation price requirement
+
+Confirm Production is disabled until each line has exactly one active selling price above zero at the record's Station. Laravel enforces the same rule before posting stock. Already-confirmed records retain their history. Set a valid Station price for existing unpriced stock to make eligible products available in POS. POS shortcut assignment is optional for ordinary search and sale.
+
 ## Production product corrections
 
 Costing Product Management shows the assigned Station's Shortcut Code before Item Code. Production Product Requests begins with Item Code. Production can edit Product details it entered at that Station while the Product is active and has no manual approval. Costing retains Station-scoped shortcut assignment. See [[references/production]].

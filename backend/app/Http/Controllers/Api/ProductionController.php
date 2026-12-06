@@ -211,9 +211,15 @@ class ProductionController extends Controller
             $stock = StationItem::query()->where('station_id', $locked->station_id)->whereIn('item_id', $lines->pluck('item_id'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');
             $products = Item::query()->whereIn('id', $lines->pluck('item_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $this->validateProducts($products, $lines->count(), $request->user(), $station->id);
+            $prices = Price::query()->where('station_id', $station->id)->whereIn('item_id', $products->keys())
+                ->where('is_active', true)->orderBy('item_id')->lockForUpdate()->get()->groupBy('item_id');
             foreach ($lines as $line) {
                 if ($products[$line->item_id]->units_backup !== $line->unit) {
                     throw ValidationException::withMessages(['items' => ["{$line->item_name} was reported in {$line->unit}. Resolve the unit mismatch before confirming."]]);
+                }
+                $activePrices = $prices->get($line->item_id, collect());
+                if ($activePrices->count() !== 1 || $activePrices->first()->amount <= 0) {
+                    throw ValidationException::withMessages(['items' => ["{$line->item_name} needs exactly one active selling price above zero at this Station before confirming."]]);
                 }
             }
             $hasVariance = false;

@@ -1,5 +1,7 @@
 # Phase 10.29O — Final End-to-End Verification
 
+This report records the phase verification baseline. For the later requirement to set a Station selling price before confirming Production, see [[references/production|Production Workflow]].
+
 ## Status and environment
 
 The Phase 10.29A–N.3 implementation is feature-frozen. Automated verification passed, and the live Electron walkthrough passed selected checks for all six roles. Deployment preparation is conditional. Stakeholder acceptance, historical upgrade and recovery testing, installation, and required physical printing remain separate gates.

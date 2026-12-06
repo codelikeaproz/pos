@@ -53,6 +53,7 @@ class ProductApprovalApiTest extends TestCase
         $this->assertDatabaseCount('station_items', 0);
 
         Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->postJson('/api/prices', ['item_id' => $itemId, 'amount' => '10.00'])->assertCreated();
         $this->postJson("$path/confirm", ['items' => [['id' => $draft['items'][0]['id'], 'quantityConfirmed' => '2.00']]])
             ->assertOk()->assertJsonPath('production.status', 'CONFIRMED');
         $this->assertDatabaseHas('station_items', ['item_id' => $itemId, 'station_id' => $station->id, 'quantity' => '2.00']);

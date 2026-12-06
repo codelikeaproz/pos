@@ -37,7 +37,7 @@ class ProductionResource extends JsonResource
                     'approvalStatus' => $line->item?->approval_status,
                     'productActive' => $line->item?->is_active ?? false,
                     'currentUnit' => $line->item?->units_backup,
-                    'currentSellingPrice' => $this->when($this->relationLoaded('reviewPrices'), fn () => $prices->count() === 1 ? $prices->first()->amount : null),
+                    'currentSellingPrice' => $this->when($this->relationLoaded('reviewPrices'), fn () => $prices->count() === 1 && $prices->first()->amount > 0 ? $prices->first()->amount : null),
                     'priceConflict' => $this->when($this->relationLoaded('reviewPrices'), fn () => $prices->count() > 1),
                     'unit' => $line->unit,
                     'quantityReported' => $line->quantity_sent,

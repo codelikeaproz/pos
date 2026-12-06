@@ -4,7 +4,7 @@ Phase 10.29H completes [[references/notifications|Production notifications]] and
 
 Phase 10.29G verifies atomic posting, duplicate confirmation, first inventory creation, and checkout overlap on MariaDB. The submitted and confirmed snapshots retain their original meanings.
 
-Phase 10.29F adds Costing review and explicit quantity verification. A mismatch between the reported unit and current Product unit blocks confirmation until resolved. Product approval and Price changes remain independently saved.
+Phase 10.29F adds Costing review and explicit quantity verification. A mismatch between the reported unit and current Product unit blocks confirmation until resolved. Product approval and Price changes remain independently saved. Confirmation requires exactly one positive active selling Price for every line at the Production Station. Saving a valid Price refreshes readiness in the review dialog.
 
 Production users can create Products that are immediately eligible for drafts. Costing confirms the quantities after submission. The active Product requirement and the approval gate for legacy Pending Products still apply before stock is posted.
 

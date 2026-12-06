@@ -2,7 +2,7 @@
 
 POS requires one positive active Price for the checkout Station. Production posting and changes at another Station leave the current checkout Price independent.
 
-Production review displays the current active Price for the record’s Station. The existing Price endpoint saves changes explicitly and retains history. Confirmation itself creates no Price.
+Production review displays the valid current selling Price for the record’s Station. The existing Price endpoint saves changes explicitly and retains history. Confirm Production requires exactly one active Price above zero for each Product at that Station. The API rechecks the rule before posting stock. POS shortcuts are optional for normal item lookup and sales.
 
 Approved selling price is Station-specific. Product identity remains global, inventory is `station_items`, and Price authority is the active `prices` record matching both `station_id` and `item_id`.
 

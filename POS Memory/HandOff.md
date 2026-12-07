@@ -4,6 +4,12 @@
 
 # University HomeStay POS
 
+## Phase 10.29O.1 — POS Keyboard Navigation & Focus Management
+
+POS starts at Product Search. The primary Tab route goes through Available Items, Current Order, Mode of Payment, and Pay. Arrow keys move through eligible rows, F9 makes the quantity flow keyboard-first and focuses Pay after a valid save, and F3 selects Cash and focuses Pay. F4 follows Customer selection. Cash amount confirmation and checkout require separate actions. Completed receipt and New Order flows return to Product Search.
+
+See [[references/pos-keyboard|POS Keyboard Shortcuts]] for operation and [[phases/10.29O.1-pos-keyboard-navigation/CONTEXT|Phase 10.29O.1]] for verification and open checks.
+
 ## Production confirmation price requirement
 
 Confirm Production is disabled until each line has exactly one active selling price above zero at the record's Station. Laravel enforces the same rule before posting stock. Already-confirmed records retain their history. Set a valid Station price for existing unpriced stock to make eligible products available in POS. POS shortcut assignment is optional for ordinary search and sale.

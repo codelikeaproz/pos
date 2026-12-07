@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { StatusSortHeader, type StatusSort } from '../components/ui/StatusSortHeader'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
@@ -37,14 +37,20 @@ export function PricesPage() {
   const [pageError, setPageError] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [itemSearchInput, setItemSearchInput] = useState('')
-  const [itemSearch, setItemSearch] = useState('')
   const [options, setOptions] = useState<PriceOptions>(EMPTY_OPTIONS)
-  const [itemId, setItemId] = useState('')
+  const [itemResult, setItemResult] = useState<{ query: string; error?: string } | null>(null)
+  const [itemPickerOpen, setItemPickerOpen] = useState(false)
+  const [activeItemId, setActiveItemId] = useState<number>()
+  const [selectedItem, setSelectedItem] = useState<PriceOptions['items'][number] | null>(null)
+  const activeOptionRef = useRef<HTMLLIElement>(null)
   const [amount, setAmount] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [amountError, setAmountError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const selectedItem = options.items.find((item) => String(item.id) === itemId)
+  const itemQuery = addOpen ? itemSearchInput.trim() : ''
+  const visibleItemResult = itemResult?.query === itemQuery ? itemResult : null
+  const matchingItems = visibleItemResult && !visibleItemResult.error ? options.items : []
+  const activeItem = matchingItems.find((item) => item.id === activeItemId) ?? matchingItems[0]
   const currentPrice = selectedItem?.current_price ?? null
   const samePrice = currentPrice !== null && amount.trim() !== '' && Number(amount) === Number(currentPrice)
   const validAmount = /^\d{1,8}(\.\d{1,2})?$/.test(amount.trim()) && Number(amount) > 0
@@ -69,31 +75,68 @@ export function PricesPage() {
   }, [refresh])
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setItemSearch(itemSearchInput.trim()), 350)
-    return () => window.clearTimeout(timeout)
-  }, [itemSearchInput])
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void loadPriceItemOptions(itemQuery, stationId, controller.signal).then((value) => {
+        if (controller.signal.aborted) return
+        setOptions(value)
+        setItemResult({ query: itemQuery })
+      }).catch((error) => {
+        if (!controller.signal.aborted) setItemResult({ query: itemQuery, error: getUserFacingApiMessage(error) })
+      })
+    }, itemQuery ? 250 : 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [itemQuery, stationId, addOpen])
 
   useEffect(() => {
-    const controller = new AbortController()
-    void loadPriceItemOptions(itemSearch, stationId, controller.signal).then((value) => {
-      if (!controller.signal.aborted) setOptions(value)
-    }).catch((error) => {
-      if (!controller.signal.aborted) setFormError(getUserFacingApiMessage(error))
-    })
-    return () => controller.abort()
-  }, [itemSearch, stationId, addOpen])
+    if (itemPickerOpen && activeItemId !== undefined) activeOptionRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [itemPickerOpen, activeItemId])
 
   function openAdd(): void {
-    setOptions((current) => ({ ...current, items: [] }))
-    setItemId(''); setAmount(''); setItemSearchInput(''); setItemSearch(''); setFormError(null); setAmountError(null); setAddOpen(true)
+    setItemResult(null)
+    setSelectedItem(null)
+    setAmount('')
+    setItemSearchInput('')
+    setActiveItemId(undefined)
+    setItemPickerOpen(false)
+    setFormError(null)
+    setAmountError(null)
+    setAddOpen(true)
+  }
+
+  function closeAdd(): void {
+    if (!submitting) setAddOpen(false)
+  }
+
+  function selectItem(item: PriceOptions['items'][number]): void {
+    setSelectedItem(item)
+    setActiveItemId(item.id)
+    setItemPickerOpen(false)
+    setAmountError(null)
+    setFormError(null)
+  }
+
+  function onItemKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+      const index = activeItem ? matchingItems.indexOf(activeItem) : 0
+      const next = itemPickerOpen ? Math.max(0, Math.min(index + direction, matchingItems.length - 1)) : index
+      setItemPickerOpen(true)
+      setActiveItemId(matchingItems[next]?.id)
+    } else if (event.key === 'Enter' && itemPickerOpen) {
+      event.preventDefault()
+      if (activeItem && !event.repeat) selectItem(activeItem)
+    }
   }
 
   async function save(): Promise<void> {
     if (admin && !stationId) { setFormError('Select a Station.'); return }
-    if (!canSavePrice) return
+    if (!canSavePrice || !selectedItem) return
     setSubmitting(true); setFormError(null); setAmountError(null)
     try {
-      const result = await addPrice(admin ? Number(stationId) : null, Number(itemId), amount.trim())
+      const result = await addPrice(admin ? Number(stationId) : null, selectedItem.id, amount.trim())
       setAddOpen(false); showToast(result.message); setPage(1); await refresh()
     } catch (error) {
       setFormError(getUserFacingApiMessage(error))
@@ -125,8 +168,59 @@ export function PricesPage() {
     </div>
     {pageError ? <Alert tone="error" title="Prices could not be loaded">{pageError}<Button variant="outline" onClick={() => void refresh()}>Try Again</Button></Alert> : null}
     {loading ? <LoadingState label="Loading prices…" /> : <><p className="page__description">{list.total} price record{list.total === 1 ? '' : 's'}</p><Table columns={columns} rows={list.prices} rowKey={(row) => String(row.id)} rowClassName={(row) => row.isActive ? undefined : 'ui-table__row--danger'} emptyMessage="No prices found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Price" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
-    <Modal open={addOpen} title="Add Price" onClose={() => !submitting && setAddOpen(false)} actions={<Button disabled={submitting || !canSavePrice} onClick={() => void save()} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>Add Price</Button>}>
-      <div className="price-form"><p className="price-form__note">Adding a new price activates it only for the selected Station and Product.</p><SearchField value={itemSearchInput} onChange={(value) => { setItemSearchInput(value); setItemId('') }} onClear={() => { setItemSearchInput(''); setItemId('') }} placeholder="Search item code or name..." label="Find item" /><Label htmlFor="price-item" required>Item</Label><select id="price-item" className="ui-input" value={itemId} onChange={(event) => { setItemId(event.target.value); setAmountError(null); setFormError(null) }} disabled={submitting}><option value="">Select an item</option>{options.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{selectedItem ? <p className={currentPrice === null ? 'price-form__note' : 'price-form__current-price'} aria-live="polite">{selectedItem.price_conflict ? 'This item has conflicting active prices.' : currentPrice === null ? 'No active selling price.' : `CURRENT ACTIVE PRICE: ${money.format(Number(currentPrice))}`}</p> : null}<Label htmlFor="price-amount" required>Selling Price</Label><Input id="price-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={(event) => { setAmount(event.target.value); setAmountError(null) }} disabled={submitting} error={samePrice || Boolean(amountError) || (amount !== '' && !validAmount)} shakeOnError aria-describedby={samePrice || amountError ? 'price-amount-error' : undefined} placeholder="0.00" />{samePrice ? <span id="price-amount-error" className="price-form__amount-error" role="status">This amount is already active.</span> : null}{amountError && !samePrice ? <span id="price-amount-error" className="page__field-error">{amountError}</span> : null}{formError ? <Alert tone="error">{formError}</Alert> : null}</div>
+    <Modal open={addOpen} title="Add Price" onClose={closeAdd} onEscape={() => itemPickerOpen ? setItemPickerOpen(false) : closeAdd()} actions={<Button disabled={submitting || !canSavePrice} onClick={() => void save()} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>Add Price</Button>}>
+      <div className="price-form">
+        <p className="price-form__note">Adding a new price activates it only for the selected Station and Product.</p>
+        <Label htmlFor="price-item" required>Item</Label>
+        <div>
+          <div className="price-form__item-input">
+            <Input
+              id="price-item"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={itemPickerOpen}
+              aria-controls={itemPickerOpen ? 'price-item-options' : undefined}
+              aria-activedescendant={itemPickerOpen && activeItem ? `price-item-option-${activeItem.id}` : undefined}
+              aria-required="true"
+              autoComplete="off"
+              value={selectedItem?.name ?? itemSearchInput}
+              disabled={submitting}
+              placeholder="Search item code or name…"
+              onClick={() => setItemPickerOpen(true)}
+              onBlur={() => setItemPickerOpen(false)}
+              onKeyDown={onItemKeyDown}
+              onChange={(event) => {
+                setItemSearchInput(event.target.value)
+                setSelectedItem(null)
+                setActiveItemId(undefined)
+                setItemPickerOpen(true)
+                setAmountError(null)
+                setFormError(null)
+              }}
+            />
+            <AppIcons.chevronDown size={iconSize} strokeWidth={iconStroke} aria-hidden="true" />
+          </div>
+          {itemPickerOpen ? <div className="price-form__item-results">
+            <ul id="price-item-options" role="listbox" aria-label="Matching items" onMouseDown={(event) => event.preventDefault()}>
+              {matchingItems.map((item) => <li
+                key={item.id}
+                id={`price-item-option-${item.id}`}
+                role="option"
+                aria-selected={activeItem?.id === item.id}
+                ref={activeItem?.id === item.id ? activeOptionRef : undefined}
+                onClick={() => selectItem(item)}
+              >{item.name}</li>)}
+            </ul>
+            {matchingItems.length === 0 ? <p role="status">{visibleItemResult?.error ?? (visibleItemResult ? 'No matching items.' : 'Searching items…')}</p> : null}
+          </div> : null}
+        </div>
+        {selectedItem ? <p className={currentPrice === null ? 'price-form__note' : 'price-form__current-price'} aria-live="polite">{selectedItem.price_conflict ? 'This item has conflicting active prices.' : currentPrice === null ? 'No active selling price.' : `CURRENT ACTIVE PRICE: ${money.format(Number(currentPrice))}`}</p> : null}
+        <Label htmlFor="price-amount" required>Selling Price</Label>
+        <Input id="price-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={(event) => { setAmount(event.target.value); setAmountError(null) }} disabled={submitting} error={samePrice || Boolean(amountError) || (amount !== '' && !validAmount)} shakeOnError aria-describedby={samePrice || amountError ? 'price-amount-error' : undefined} placeholder="0.00" />
+        {samePrice ? <span id="price-amount-error" className="price-form__amount-error" role="status">This amount is already active.</span> : null}
+        {amountError && !samePrice ? <span id="price-amount-error" className="page__field-error">{amountError}</span> : null}
+        {formError ? <Alert tone="error">{formError}</Alert> : null}
+      </div>
     </Modal>
   </section>
 }

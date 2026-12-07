@@ -19,7 +19,7 @@ API paths below are relative to `/api`. “A” is Admin, “M” Manager, “C�
 | --- | --- | --- | --- |
 | Dashboard `/dashboard` | `/dashboard` A, M | Read net sales, unremitted Cash, stock alerts and history. A selects a Station or All Stations and sees Pending Production. M uses its assigned Station and sees enabled Cashier accounts | A, M |
 | Cashier Home `/cashier-home` | C, links to POS | Assigned Station, profile and entry to POS | Sign-in landing |
-| POS `/orders` | `/pos/items`, `/pos/shortcuts`, `/pos/station-inventory`, `/pos/checkout`, `/orders`, `/pos/or-transactions` A, M, C | Price, stock, checkout, history and eligible F7 void; F6 read-only; print sale receipt; F11 reports | A, M sidebar; C from Home |
+| POS `/orders` | `/pos/items`, `/pos/shortcuts`, `/pos/station-inventory`, `/pos/checkout`, `/orders`, `/pos/or-transactions` A, M, C | Price, stock, checkout, history and eligible F7 void; F6 read-only; print sale receipt; F11 reports; [[references/pos-keyboard]] | A, M sidebar; C from Home |
 | Accounting Dashboard `/accounting-dashboard` | `/accounting-dashboard` A, AC | Read financial metrics; AC scope derives from account | AC sidebar; A direct |
 | Product Management `/items` | `/items`, `/items/{item}/approve` A, CO, P with action checks | A global create/edit/approve/activate; CO assigned-Station catalog and pending review, create/edit/approve with existing field restrictions; P adds products and edits eligible pending requests | A, CO; P as Product Requests |
 | Price `/prices` | `/prices`, `/price-item-options`, `/prices/{price}/activate` A, CO | Read history, create and activate under Station scope | A, CO |

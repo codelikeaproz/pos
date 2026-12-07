@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import { formatPesoCents, moneyToCents } from '../../lib/posCalculations'
+import { blocksPosActivation } from './posKeyboard'
 import './cash-received-dialog.css'
 
 type Props = {
@@ -26,8 +27,6 @@ export function CashReceivedDialog({ open, totalCents, currentAmount, onClose, o
     if (!open) return
     setDraft(currentAmount)
     setError(null)
-    const frame = window.requestAnimationFrame(() => inputRef.current?.focus())
-    return () => window.cancelAnimationFrame(frame)
   }, [open, currentAmount])
 
   const receivedCents = moneyToCents(draft)
@@ -37,19 +36,21 @@ export function CashReceivedDialog({ open, totalCents, currentAmount, onClose, o
     const cents = moneyToCents(draft)
     if (!MAX_CASH_FORMAT.test(draft) || cents === null) {
       setError('Enter a valid Cash amount with no more than two decimal places.')
+      inputRef.current?.focus()
       return
     }
     if (cents < totalCents) {
       setError('Cash received is less than the order total.')
+      inputRef.current?.focus()
       return
     }
     onConfirm(`${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`)
   }
 
-  return <Modal open={open} title="Cash Received" onClose={onClose} actions={<Button onClick={confirm}>Confirm Amount</Button>}>
+  return <Modal open={open} title="Cash Received" onClose={onClose} initialFocusRef={inputRef} actions={<Button onClick={confirm}>Confirm Amount</Button>}>
     <div className="pos-cash-dialog">
       <div className="pos-cash-dialog__row"><span>Order Total</span><strong>{formatPesoCents(totalCents)}</strong></div>
-      <div className="pos-cash-dialog__amount"><Label htmlFor="cash-received-dialog" required>Cash Received</Label><Input ref={inputRef} id="cash-received-dialog" type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" value={draft} onChange={(event) => { setDraft(event.target.value); setError(null) }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); confirm() } }} error={Boolean(error)} aria-describedby="cash-received-hint" /></div>
+      <div className="pos-cash-dialog__amount"><Label htmlFor="cash-received-dialog" required>Cash Received</Label><Input ref={inputRef} id="cash-received-dialog" type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" value={draft} onFocus={(event) => event.currentTarget.select()} onChange={(event) => { setDraft(event.target.value); setError(null) }} onKeyDown={(event) => { if (event.key === 'Enter' && !blocksPosActivation(event.nativeEvent)) { event.preventDefault(); confirm() } }} error={Boolean(error)} aria-describedby="cash-received-hint" /></div>
       <div className="pos-cash-dialog__row"><span>Change</span><strong>{changeCents === null ? '—' : formatPesoCents(changeCents)}</strong></div>
       {error ? <Alert tone="warning">{error}</Alert> : null}
       <p id="cash-received-hint" className="pos-cash-dialog__hint">Enter the cash amount. Press Enter to confirm or Esc to cancel.</p>

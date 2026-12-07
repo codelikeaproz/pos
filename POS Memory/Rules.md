@@ -291,7 +291,7 @@ Item Delivery creates a missing StationItem or increases an existing balance and
 
 ### Current POS interaction rules (2026-10-01)
 
-On the POS screen, keep the sidebar hidden until Exit POS returns to Dashboard. F3 Cash and F4 Credit / Utang are payment-panel controls with matching keyboard shortcuts; do not use payment radio buttons. F3 opens a Cash Received dialog with one text input and no on-screen keypad, while F4 opens Customer selection. Cancelling a dialog keeps the prior method and details. Confirming Cash clears the Credit Customer; selecting Credit clears the confirmed cash amount. Require a valid Cash amount at least equal to the current cart total before Pay; a changed cart may require cash correction. Confirming cash alone never submits the Order.
+On the POS screen, keep the sidebar hidden. F3 selects Cash and focuses Pay when available. Pay opens Cash Received when tender is missing or insufficient. F4 requires a Customer for Credit / Utang and focuses Pay once the Customer is selected. Cancelling a dialog preserves the prior payment details. Selecting Cash clears the Credit Customer. Selecting Credit clears the confirmed cash amount. Cash tender must cover the current cart total, and checkout requires activation of Pay after confirmation. See [[references/pos-keyboard]].
 
 Keep the footer actions F7 current-Station Transactions, F9 Qty, F10 New Order, F12 Station Inventory, and Esc Exit POS. Both keys and visible controls must work; shortcuts must not act through an open dialog. Confirm before discarding an unpaid cart through New Order or Exit POS.
 

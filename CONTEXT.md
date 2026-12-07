@@ -1,6 +1,6 @@
 # University HomeStay POS Context Router
 
-For release evidence, the acceptance matrix, and deployment prerequisites, start with `POS Memory/phases/10.29O-end-to-end-verification/CONTEXT.md`. Phase 10.29 is feature-frozen. Deployment sign-off is conditional.
+For the POS keyboard refinement, start with `POS Memory/phases/10.29O.1-pos-keyboard-navigation/CONTEXT.md`. For release evidence, the acceptance matrix, and deployment prerequisites, see `POS Memory/phases/10.29O-end-to-end-verification/CONTEXT.md`.
 
 For the five-card shared Sales Report, net sales categories, historical counts, and Excel compatibility, start with `POS Memory/phases/10.29N.3-shared-sales-report-refinement/CONTEXT.md`.
 

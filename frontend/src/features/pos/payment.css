@@ -1,5 +1,6 @@
 .pos-payment { display: grid; grid-template-columns: minmax(0, 1fr) minmax(175px, .85fr); align-items: start; gap: var(--space-3) var(--space-6); padding: var(--space-5); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: #fff; }
 .pos-payment__heading { grid-column: 1 / -1; margin: 0; color: var(--color-brand-green); font-size: var(--font-size-modal-title); }
+.pos-payment__methods { display: contents; }
 .pos-payment__method { grid-column: 1; align-self: center; width: fit-content; padding: var(--space-1) 0; border: 0; background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .pos-payment__method--cash { grid-row: 2; }
 .pos-payment__method--credit { grid-row: 3; }
@@ -23,4 +24,5 @@
 .pos-payment > .ui-alert { grid-column: 1 / -1; }
 .pos-payment > .ui-btn { grid-column: 1 / -1; width: 100%; min-height: 52px; margin-top: var(--space-3); background: var(--color-brand-yellow); border-color: #ddad00; color: #352900; font-size: 20px; }
 .pos-payment > .ui-btn:hover:not(:disabled) { background: #edb900; }
+.pos-payment > .ui-btn:focus-visible { outline: 2px solid var(--color-brand-green); outline-offset: 2px; }
 @media (max-width: 650px) { .pos-payment { grid-template-columns: 1fr; } .pos-payment__heading, .pos-payment__method, .pos-payment__subtotal, .pos-payment__discount, .pos-payment__total, .pos-payment__cash, .pos-payment__change, .pos-payment__customer, .pos-payment > .ui-alert, .pos-payment > .ui-btn { grid-column: 1; grid-row: auto; } }

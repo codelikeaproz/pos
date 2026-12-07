@@ -1,5 +1,7 @@
 # POS Memory Context Router
 
+Current POS keyboard and focus behavior: [[references/pos-keyboard|POS Keyboard Shortcuts]] and [[phases/10.29O.1-pos-keyboard-navigation/CONTEXT|Phase 10.29O.1]].
+
 Current release verification and outstanding deployment gates: [[phases/10.29O-end-to-end-verification/CONTEXT|Phase 10.29O]].
 
 Current Delivery notification and history authority: [[phases/10.28G-delivery-notifications-history/CONTEXT|Phase 10.28G]].

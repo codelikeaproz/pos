@@ -1,4 +1,4 @@
-import { ReactNode } from 'react'
+import { ReactNode, type HTMLAttributes } from 'react'
 import './table.css'
 
 export type TableColumn<T> = {
@@ -16,6 +16,7 @@ export type TableProps<T> = {
   onRowClick?: (row: T) => void
   rowClickable?: (row: T) => boolean
   rowAriaLabel?: (row: T) => string
+  rowProps?: (row: T) => HTMLAttributes<HTMLTableRowElement>
   emptyMessage?: string
 }
 
@@ -27,6 +28,7 @@ export function Table<T>({
   onRowClick,
   rowClickable,
   rowAriaLabel,
+  rowProps,
   emptyMessage = 'No records'
 }: TableProps<T>) {
   return (
@@ -55,7 +57,7 @@ export function Table<T>({
             rows.map((row) => {
               const clickable = Boolean(onRowClick && (rowClickable?.(row) ?? true))
               const classes = [rowClassName?.(row), clickable ? 'ui-table__row--clickable' : ''].filter(Boolean).join(' ')
-              return <tr key={rowKey(row)} className={classes || undefined} tabIndex={clickable ? 0 : undefined} role={clickable ? 'button' : undefined} aria-label={clickable ? rowAriaLabel?.(row) : undefined} onClick={clickable ? () => onRowClick?.(row) : undefined} onKeyDown={clickable ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onRowClick?.(row) } } : undefined}>
+              return <tr key={rowKey(row)} className={classes || undefined} tabIndex={clickable ? 0 : undefined} role={clickable ? 'button' : undefined} aria-label={clickable ? rowAriaLabel?.(row) : undefined} onClick={clickable ? () => onRowClick?.(row) : undefined} onKeyDown={clickable ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onRowClick?.(row) } } : undefined} {...rowProps?.(row)}>
                 {columns.map((column) => (
                   <td
                     key={column.key}

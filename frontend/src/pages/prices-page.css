@@ -2,6 +2,26 @@
 .prices-page__assigned-station:disabled { color: var(--color-text); font-weight: 400; opacity: 1; -webkit-text-fill-color: currentColor; }
 .price-form { display: grid; gap: 0.75rem; }
 .price-form__note { margin: 0 0 var(--space-1); color: var(--color-brand-green); font-weight: 400; line-height: 1.5; }
+.price-form__item-input { position: relative; }
+.price-form__item-input .ui-input { padding-right: 2.25rem; }
+.price-form__item-input svg {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.price-form__item-results {
+  max-height: 12rem;
+  overflow-y: auto;
+  margin-top: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.price-form__item-results ul { margin: 0; padding: 0; list-style: none; }
+.price-form__item-results li, .price-form__item-results p { margin: 0; padding: var(--space-2) var(--space-3); }
+.price-form__item-results li { cursor: pointer; }
+.price-form__item-results li:hover, .price-form__item-results li[aria-selected="true"] { background: var(--color-pos-blue); }
 .price-form__current-price { margin: var(--space-2) 0; color: var(--color-brand-green); font-size: 1.125rem; font-weight: 700; text-align: center; }
 .price-form__amount-error {
   color: var(--color-danger);

@@ -2,6 +2,8 @@
 
 Checkout locks the Station before reading its balances and revalidates Product approval, activation, stock, and the current Price. The green Refresh Items icon updates the catalog and preserves the cart.
 
+For keyboard entry, tap F3 to select Cash and focus Pay. Enter on Pay opens Cash Received if the tender needs confirmation. Confirm Amount returns focus to Pay. Activate Pay again to submit. F4 requires Customer selection for Credit / Utang. After a successful checkout, closing Receipt Preview returns focus to Product Search. See [[references/pos-keyboard]].
+
 ## Read
 
 - [[Architecture]] and [[Rules]]: POS checkout, payment, discount, inventory, and transaction rules

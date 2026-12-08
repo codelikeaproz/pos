@@ -59,7 +59,7 @@ Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD
 
 ## Reporting
 
-- Cashier Report Excel/PDF/CSV export and formal printing
+- Cashier Report Excel/PDF/CSV export. The authorized Windows print action is implemented.
 - PDF and CSV export
 - Formal report printing
 - Advanced charts and comparative analytics

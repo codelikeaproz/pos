@@ -10,6 +10,8 @@ export type CashierReportItem = {
 export type CashierReportGroup = {
   cashier: { id: number; name: string }
   items: CashierReportItem[]
+  subtotal: string
+  seniorDiscountTotal: string
   total: string
 }
 export type CashierReportData = {

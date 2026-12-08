@@ -265,8 +265,8 @@ class PosTransactionControlsApiTest extends TestCase
 
         Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
         $this->getJson('/api/reports/cashiers?period=today')->assertOk()
-            ->assertJsonPath('cashiers.0.total', '1350.00')->assertJsonPath('cashiers.0.items.0.quantity', '14.00')
-            ->assertJsonPath('cashiers.0.items.0.amount', '1400.00');
+            ->assertJsonPath('cashiers.0.total', '1550.00')->assertJsonPath('cashiers.0.items.0.quantity', '16.00')
+            ->assertJsonPath('cashiers.0.items.0.amount', '1600.00')->assertJsonCount(1, 'cashiers.0.items');
         $this->getJson('/api/daily-reading?date='.$date)->assertOk()
             ->assertJsonPath('categories.0.transaction_count', 2)->assertJsonPath('categories.0.amount', '1150.00')
             ->assertJsonPath('categories.1.transaction_count', 1)->assertJsonPath('categories.1.amount', '200.00')

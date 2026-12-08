@@ -26,9 +26,9 @@ Admin and Manager Dashboard cards reconcile with Daily Reading for the same Stat
 - Sales Report remains independent, read-only, and active. Its Excel export reuses the screen filters and includes all matches.
 - Sales export iterates matching Orders in bounded chunks instead of materializing the full history in PHP memory.
 - Credit payments are collections against existing sales and never increase Sales Report revenue; Accounting collection KPIs read `credit_payments` separately.
-- MISC Orders are shown through separate read-only history and Accounting KPIs and are included as a separately identified category in Sales Report/export. They remain excluded from Dashboard Product Sales and Cashier Report. Their item quantities still reduce Station inventory through normal sale movements.
-- Phase 10.25 Cashier Report is Station-scoped and Manila-period-aware. It renders one table per historical cashier using persisted regular-Sale Order Item snapshots and void rows. Cash and Credit / Utang regular Sales are included; MISC is excluded.
-- Item rows show net quantity/amount after voids and retain the historical Unit Price. The cashier Total uses actual net Product Sales after Order discounts, which are not allocated across individual Item rows.
+- MISC Orders have separate read-only history and retain their distinct category in Sales Report/export and Daily Reading. Dashboard Product Sales excludes MISC. Cashier Report includes its actual item lines. Inventory quantity continues to reflect the original sale movements.
+- Cashier Report is Station-scoped and Manila-period-aware. It renders one table per historical Cashier using Order Item snapshots and void rows from regular and MISC Cash and Credit / Utang sales.
+- Item rows retain the historical Unit Price and subtract recorded void quantities and amounts from stored line values. Each cashier group shows the sum of displayed amounts as Subtotal, the stored Senior Discounts counted once per eligible Order, and the existing net Total. Order-level discounts remain separate from item rows.
 - PDF, CSV, formal report printing, advanced charts, and comparative analytics remain deferred.
 # Daily Reading reconciliation
 

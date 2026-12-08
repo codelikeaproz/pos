@@ -56,33 +56,38 @@ class CashierReportController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function cashierReports(int $stationId, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $orderVoids = DB::table('order_item_voids')->selectRaw('order_id, SUM(amount) AS voided_amount')->groupBy('order_id');
-        $totals = Order::query()->leftJoinSub($orderVoids, 'order_void_totals', fn ($join) => $join->on('order_void_totals.order_id', '=', 'orders.id'))
-            ->where('orders.transaction_type', 'SALE')
+        $orders = Order::query()
             ->where('orders.station_id', $stationId)
-            ->where('orders.ordered_at', '>=', $from->toDateTimeString())->where('orders.ordered_at', '<', $to->toDateTimeString())
-            ->selectRaw("orders.cashier_id, COALESCE(SUM(CASE WHEN orders.status = 'VOIDED' THEN 0 ELSE orders.total_amount - COALESCE(order_void_totals.voided_amount, 0) END), 0) AS total")
+            ->whereIn('orders.transaction_type', ['SALE', 'MISC'])
+            ->whereIn('orders.status', ['COMPLETED', 'PARTIALLY_VOIDED'])
+            ->where('orders.ordered_at', '>=', $from->toDateTimeString())
+            ->where('orders.ordered_at', '<', $to->toDateTimeString());
+
+        $orderVoids = DB::table('order_item_voids')->selectRaw('order_id, SUM(amount) AS voided_amount')->groupBy('order_id');
+        $totals = (clone $orders)->whereHas('orderItems')
+            ->leftJoinSub($orderVoids, 'order_void_totals', fn ($join) => $join->on('order_void_totals.order_id', '=', 'orders.id'))
+            ->selectRaw('orders.cashier_id, SUM(ROUND(orders.discount_amount * 100)) AS senior_discount_cents, SUM(orders.total_amount - COALESCE(order_void_totals.voided_amount, 0)) AS total')
             ->groupBy('orders.cashier_id')->get()->keyBy('cashier_id');
 
         $voids = DB::table('order_item_voids')->selectRaw('order_item_id, SUM(quantity) AS voided_quantity, SUM(amount) AS voided_amount')->groupBy('order_item_id');
-        $items = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')
+        $remainingQuantity = 'SUM(order_items.quantity) - COALESCE(SUM(void_totals.voided_quantity), 0)';
+        $items = $orders->toBase()->join('order_items', 'orders.id', '=', 'order_items.order_id')
             ->leftJoinSub($voids, 'void_totals', fn ($join) => $join->on('void_totals.order_item_id', '=', 'order_items.id'))
-            ->where('orders.station_id', $stationId)
-            ->where('orders.transaction_type', 'SALE')
-            ->where('orders.ordered_at', '>=', $from->toDateTimeString())->where('orders.ordered_at', '<', $to->toDateTimeString())
             ->groupBy('orders.cashier_id', 'order_items.item_code', 'order_items.item_name', 'order_items.unit', 'order_items.unit_price')
+            ->havingRaw("ROUND({$remainingQuantity}, 2) > 0")
             ->orderBy('order_items.item_name')
-            ->selectRaw('orders.cashier_id, order_items.item_code, order_items.item_name, order_items.unit, order_items.unit_price, SUM(order_items.quantity) - COALESCE(SUM(void_totals.voided_quantity), 0) AS quantity, SUM(order_items.subtotal) - COALESCE(SUM(void_totals.voided_amount), 0) AS amount')
+            ->selectRaw("orders.cashier_id, order_items.item_code, order_items.item_name, order_items.unit, order_items.unit_price, {$remainingQuantity} AS quantity, SUM(order_items.subtotal) - COALESCE(SUM(void_totals.voided_amount), 0) AS amount")
             ->get()->groupBy('cashier_id');
 
-        $users = User::query()->whereIn('id', $totals->keys())->get(['id', 'name'])->keyBy('id');
+        $users = User::query()->whereIn('id', $items->keys())->get(['id', 'name'])->keyBy('id');
 
-        return $totals->map(function ($total, $cashierId) use ($items, $users) {
+        return $items->map(function ($lines, $cashierId) use ($totals, $users) {
             $user = $users->get($cashierId);
+            $summary = $totals->get($cashierId);
 
             return [
                 'cashier' => ['id' => (int) $cashierId, 'name' => $user?->name ?? 'Unknown User'],
-                'items' => $items->get($cashierId, collect())->map(fn ($item) => [
+                'items' => $lines->map(fn ($item) => [
                     'itemCode' => $item->item_code,
                     'itemName' => $item->item_name,
                     'quantity' => number_format((float) $item->quantity, 2, '.', ''),
@@ -90,7 +95,9 @@ class CashierReportController extends Controller
                     'unitPrice' => $this->money($this->cents($item->unit_price)),
                     'amount' => $this->money($this->cents($item->amount)),
                 ])->values()->all(),
-                'total' => $this->money($this->cents($total->total)),
+                'subtotal' => $this->money($lines->sum(fn ($item) => $this->cents($item->amount))),
+                'seniorDiscountTotal' => $this->money((int) ($summary?->senior_discount_cents ?? 0)),
+                'total' => $this->money($this->cents($summary?->total ?? 0)),
             ];
         })->sortBy(fn ($report) => $report['cashier']['name'])->values()->all();
     }
@@ -128,6 +135,6 @@ class CashierReportController extends Controller
 
     private function money(int $cents): string
     {
-        return number_format($cents / 100, 2, '.', '');
+        return sprintf('%s%d.%02d', $cents < 0 ? '-' : '', abs(intdiv($cents, 100)), abs($cents % 100));
     }
 }

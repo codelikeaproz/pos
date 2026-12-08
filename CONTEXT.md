@@ -1,5 +1,9 @@
 # University HomeStay POS Context Router
 
+For Cashier Report subtotal, Senior Discounts, and Total, start with `POS Memory/phases/10.29O.3-cashier-report-summary/CONTEXT.md` and `POS Memory/references/cashier-report.md`.
+
+For Cashier Report coverage across regular and MISC sales, start with `POS Memory/phases/10.29O.2-cashier-report-transaction-coverage/CONTEXT.md` and `POS Memory/references/cashier-report.md`.
+
 For the POS keyboard refinement, start with `POS Memory/phases/10.29O.1-pos-keyboard-navigation/CONTEXT.md`. For release evidence, the acceptance matrix, and deployment prerequisites, see `POS Memory/phases/10.29O-end-to-end-verification/CONTEXT.md`.
 
 For the five-card shared Sales Report, net sales categories, historical counts, and Excel compatibility, start with `POS Memory/phases/10.29N.3-shared-sales-report-refinement/CONTEXT.md`.

@@ -144,6 +144,13 @@ class AccountingStationScopeApiTest extends TestCase
         [$station, $other, $cashier, $accounting] = $this->context();
         $own = $this->order($station, $cashier, 'OWN-ORDER', '80.00');
         $foreign = $this->order($other, $cashier, 'FOREIGN-ORDER', '90.00', type: 'MISC');
+        $product = Item::query()->create(['item_code' => 'REPORT', 'name' => 'Report Product', 'units_backup' => 'pc', 'unit' => 'pc']);
+        foreach ([[$own, '80.00'], [$foreign, '90.00']] as [$order, $amount]) {
+            $order->orderItems()->create([
+                'item_id' => $product->id, 'item_code' => $product->item_code, 'item_name' => $product->name,
+                'unit' => 'pc', 'quantity' => '1.00', 'unit_price' => $amount, 'subtotal' => $amount,
+            ]);
+        }
         $cashier->update(['station_id' => $other->id]);
         $this->travelTo(Date::parse('2026-10-22 04:00:00 UTC'));
         Sanctum::actingAs($accounting);
@@ -153,7 +160,7 @@ class AccountingStationScopeApiTest extends TestCase
             ->assertJsonPath('stations.0.id', $station->id)->assertJsonCount(1, 'stations');
         $this->getJson('/api/reports/cashiers'.$filters)->assertOk()->assertJsonPath('filters.stationId', $station->id)
             ->assertJsonPath('cashiers.0.cashier.id', $cashier->id)->assertJsonPath('cashiers.0.total', '80.00')
-            ->assertJsonCount(1, 'stations');
+            ->assertJsonCount(1, 'cashiers.0.items')->assertJsonPath('cashiers.0.items.0.unitPrice', '80.00')->assertJsonCount(1, 'stations');
         $this->getJson('/api/or-transactions?station_id='.$other->id)->assertOk()->assertJsonPath('meta.total', 1);
         $this->getJson('/api/misc-orders?station_id='.$other->id)->assertOk()->assertJsonPath('meta.total', 0);
         foreach (['or-transactions', 'misc-orders', 'reports/sales'] as $path) {

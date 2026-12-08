@@ -4,6 +4,14 @@
 
 # University HomeStay POS
 
+## Phase 10.29O.3 — Cashier Report Summary
+
+Each Cashier Report group shows Subtotal, Senior Discounts, and the existing net Total on the shared page, in F11, and on authorized print output. Discount amounts come from stored eligible Orders and count once per Order. Daily Reading displays both dates in the Cashier Report format and retains its original categories and totals. See [[phases/10.29O.3-cashier-report-summary/CONTEXT]].
+
+## Phase 10.29O.2 — Cashier Report Transaction Coverage
+
+The shared Cashier Report, F11, and authorized print output include historical item rows from regular Cash, regular Credit / Utang, Cash MISC, and Credit MISC. The five columns and net cashier Total retain their existing semantics. Daily Reading, Sales Report, Dashboards, and financial writes retain their own rules. See [[phases/10.29O.2-cashier-report-transaction-coverage/CONTEXT]] for verification.
+
 ## Phase 10.29O.1 — POS Keyboard Navigation & Focus Management
 
 POS starts at Product Search. The primary Tab route goes through Available Items, Current Order, Mode of Payment, and Pay. Arrow keys move through eligible rows, F9 makes the quantity flow keyboard-first and focuses Pay after a valid save, and F3 selects Cash and focuses Pay. F4 follows Customer selection. Cash amount confirmation and checkout require separate actions. Completed receipt and New Order flows return to Product Search.
@@ -261,7 +269,7 @@ The Void Items confirmation uses an aligned Item/Qty summary and a compact requi
 
 MISC Order history uses the same compact eye-only View action as the other transaction tables, with an accessible label and tooltip.
 
-Authorization remains role-based: Cashiers are always server-scoped to their assigned Station, while Admin/Accounting may select a Station for Cashier Report. Cash and Credit / Utang regular Sales both contribute; voids reduce Item rows and the Total. Senior discounts reduce the actual Total without being allocated across Item rows. MISC is excluded from Dashboard Product Sales and Cashier Report, is separately identified in Sales Report/export, and remains available through read-only MISC Order history. Cash MISC appears in Sale Remittance with a visible MISC type; Credit MISC contributes to Customer debt and Credit Monitoring. Cashier Report export/printing and MISC void/reversal/refund remain deferred.
+This entry records the original Phase 10.25 handoff. Current Cashier Report coverage, assigned-Station access, and Windows printing are documented in [[references/cashier-report]]. Cash MISC appears in Sale Remittance and Credit MISC contributes to Customer debt and Credit Monitoring. MISC void/reversal/refund and Cashier Report export remain deferred.
 
 The clean development migration adds `orders.transaction_type` plus nullable MISC audit fields directly to the existing Orders definition and removes the obsolete `misc_collections` table; no forward alter migration was created. The clean MySQL migration/reseed completed and restored development logins. All **200 Laravel tests / 1,695 assertions** passed, and Pint, frontend TypeScript checking, and the Electron production build passed. Graphify was refreshed. Manual Electron F8/F11 keyboard, Cash/Credit MISC checkout, and receipt-printer validation remains for stakeholder acceptance; full verification status is recorded in [[phases/10.25-misc-cashier-report/CONTEXT]].
 

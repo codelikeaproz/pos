@@ -119,7 +119,11 @@ function CashierTables({ data }: { data: CashierReportData }) {
     {data.cashiers.map((report) => <section className="cashier-report__cashier" key={report.cashier.id}>
       <h3>{report.cashier.name}</h3>
       <Table columns={itemColumns} rows={report.items} rowKey={(row) => `${row.itemCode}-${row.itemName}-${row.unit}-${row.unitPrice}`} emptyMessage="No Product sales." />
-      <div className="cashier-report__total"><strong>Total</strong><strong>{formatPrice(report.total)}</strong></div>
+      <dl className="cashier-report__summary">
+        <div><dt>Subtotal</dt><dd>{formatPrice(report.subtotal)}</dd></div>
+        <div><dt>Senior Discounts</dt><dd>{report.seniorDiscountTotal === '0.00' ? '' : '−'}{formatPrice(report.seniorDiscountTotal)}</dd></div>
+        <div className="cashier-report__total"><dt>Total</dt><dd>{formatPrice(report.total)}</dd></div>
+      </dl>
     </section>)}
   </article>
 }

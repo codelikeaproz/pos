@@ -110,15 +110,30 @@ test('Cashier Report prints the selected Station snapshot and escapes historical
     stations: [{ id: 1, name: 'Foreign Station' }, { id: 2, name: 'Main Gate' }],
     cashiers: [{
       cashier: { id: 8, name: 'Cashier A' },
-      items: [{ itemCode: '01', itemName: '<Bread>', unit: 'pc', quantity: '2.00', unitPrice: '12.50', amount: '25.00' }],
-      total: '23.00'
+      items: [
+        { itemCode: '01', itemName: '<Bread>', unit: 'pc', quantity: '2.00', unitPrice: '12.50', amount: '25.00' },
+        { itemCode: 'N-1', itemName: 'Rice', unit: 'cup', quantity: '15.00', unitPrice: '15.00', amount: '225.00' },
+        { itemCode: 'N-2', itemName: 'Grain', unit: 'kg', quantity: '2.00', unitPrice: '0.01', amount: '0.04' }
+      ],
+      subtotal: '250.04', seniorDiscountTotal: '11.00', total: '239.04'
+    }, {
+      cashier: { id: 9, name: 'Cashier B' },
+      items: [{ itemCode: 'N-3', itemName: 'Tea', unit: 'cup', quantity: '1.00', unitPrice: '15.00', amount: '15.00' }],
+      subtotal: '15.00', seniorDiscountTotal: '0.00', total: '15.00'
     }]
   }
   assert.equal((await print(event, { ...report, stations: [] })).status, 'error')
+  for (const fields of [{ subtotal: undefined }, { subtotal: '250' }, { seniorDiscountTotal: '-0.00' }, { total: 'invalid' }]) {
+    assert.equal((await print(event, { ...report, cashiers: [{ ...report.cashiers[0], ...fields }] })).status, 'error')
+  }
   assert.equal((await print(event, report)).status, 'success')
   assert.match(windows[0].html, /Main Gate/)
   assert.match(windows[0].html, /&lt;Bread&gt;/)
-  assert.match(windows[0].html, /PHP 23\.00/)
+  assert.match(windows[0].html, /<td>N-1<\/td><td>Rice<\/td><td>15\.00 cup<\/td><td>15\.00<\/td><td>225\.00<\/td>/)
+  assert.match(windows[0].html, /<td>N-2<\/td><td>Grain<\/td><td>2\.00 kg<\/td><td>0\.01<\/td><td>0\.04<\/td>/)
+  assert.match(windows[0].html, /<th>Item Code<\/th><th>Item Name<\/th><th>Qty with Unit<\/th><th>Price<\/th><th>Amount<\/th>/)
+  assert.match(windows[0].html, /Cashier A[\s\S]*Subtotal<\/th><td>PHP 250\.04<\/td>[\s\S]*Senior Discounts<\/th><td>−PHP 11\.00<\/td>[\s\S]*Total<\/th><td>PHP 239\.04<\/td>/)
+  assert.match(windows[0].html, /Cashier B[\s\S]*Subtotal<\/th><td>PHP 15\.00<\/td>[\s\S]*Senior Discounts<\/th><td>PHP 0\.00<\/td>[\s\S]*Total<\/th><td>PHP 15\.00<\/td>/)
   assert.doesNotMatch(windows[0].html, /Foreign Station|<Bread>/)
   assert.doesNotMatch(windows[0].html, /Currency: PHP/)
   assert.match(windows[0].html, /<footer><em>Printed on .*\b(?:AM|PM) \(Manila\)<\/em><\/footer>/)

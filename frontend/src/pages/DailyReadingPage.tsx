@@ -6,7 +6,7 @@ import { Input } from '../components/ui/Input'
 import { Label } from '../components/ui/Label'
 import { Table, type TableColumn } from '../components/ui/Table'
 import { useAuth } from '../features/auth/AuthContext'
-import { currentManilaDateTimeLocal } from '../lib/dateTime'
+import { currentManilaDateTimeLocal, formatManilaDate } from '../lib/dateTime'
 import { AppIcons, iconSize } from '../lib/icons'
 import { apiRequest, getUserFacingApiMessage } from '../services/apiClient'
 import type { DailyReading, ReadingRow, ReadingStation } from '../types/dailyReading'
@@ -144,7 +144,7 @@ export function DailyReadingPage() {
       {feedback ? <Alert tone={feedback.status === 'cancelled' ? 'info' : feedback.status}>{feedback.message}</Alert> : null}
       {report ? (
         <div>
-          <p>{report.from === report.to ? report.from : `${report.from} to ${report.to}`} (Manila)</p>
+          <p>{formatManilaDate(report.from)} – {formatManilaDate(report.to)}</p>
           <Table columns={columns} rows={[...report.categories, { key: 'TOTAL', label: 'TOTAL', ...report.total }]} rowKey={(row) => row.key} />
         </div>
       ) : null}

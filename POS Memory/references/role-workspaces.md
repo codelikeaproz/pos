@@ -34,7 +34,7 @@ API paths below are relative to `/api`. “A” is Admin, “M” Manager, “C�
 | Customer Management `/customer-management` | `/customers` and status A, AC, M; POS lookup also C | Shared profiles; AC sees Station financial balances. Manager UI omits credit limit controls and the API ignores Manager limit edits on existing customers | A, AC, M |
 | Sale Remittance `/sale-remittance` | `/sale-remittances` A, AC, M | Review and remit eligible Cash Orders within scope | A, AC, M |
 | Sales Report `/sales-report` | `/reports/sales`, detail and Excel export A, AC, M | Read historical results and export within role scope. The established UI shows Export Excel for A and AC | A, AC, M |
-| Cashier Report `/cashier-report` | `/reports/cashiers` A, AC, M, CO, C | Read-only; Admin selects Station; CO has cashier filter; F11 hides report print for C | A, AC, M, CO; C via F11 |
+| Cashier Report `/cashier-report` | `/reports/cashiers` A, AC, M, CO, C | Read-only item-based regular and MISC sales; Admin selects Station; CO has cashier filter; F11 hides report print for C | A, AC, M, CO; C via F11 |
 | Daily Reading `/daily-reading` | `/daily-reading` A, CO; `/daily-reading/stations` A | Read and print one Station and Manila reporting period | A, CO |
 | Stations `/stations` | `/stations` A | Global Station administration under existing CRUD rules | A |
 | Users `/employees` | `/users`, `/employee-options`, `/users/{user}/status` A, M | A manages allowed accounts; M manages assigned-Station Cashiers only | A as User Management; M as Cashier Management |

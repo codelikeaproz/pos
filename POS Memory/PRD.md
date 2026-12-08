@@ -1,5 +1,7 @@
 
 
+Phase 10.29O.2 gives authorized users one five-column Cashier Report for eligible regular and MISC item sales across Cash and Credit / Utang. It uses recorded Cashier, Station, and historical item values. Daily Reading remains the net transaction report with a separate MISC category. See [[references/cashier-report]].
+
 Phase 10.29O records release verification, stakeholder acceptance, and deployment prerequisites in [[phases/10.29O-end-to-end-verification/CONTEXT]].
 
 Phase 10.29L gives Costing read-only Cashier Report access under Reports, separate from Daily Reading. Item quantities and selling prices come from historical sales.
@@ -42,7 +44,7 @@ Phase 10.29E lets Production users record and submit their own Station’s draft
 
 > Phase 10.26 status (2026-11-24, updated by Phase 10.27): Managers supervise one assigned Station across POS, Station Inventory, operational history/active reports, Customers, receiving, and Cashier accounts without global Admin configuration. Delivery staff use a focused Draft/submit/history workflow. Stock changes only after receipt confirmation using actual received quantity, with SHORT/MATCH/OVER results and recipient-scoped notifications. Monthly End is no longer active.
 
-> Phase 10.25 status (2026-11-17): POS F8 converts the current item cart into an audited MISC Order without disturbing it. MISC reuses normal Cash/Credit checkout, discounts, stock, O.R, and printing while remaining separate from regular Product Sales reporting. POS F11 and the Admin/Accounting Cashier Report show a Manila-aware, Station-scoped regular Product Sale table for every cashier with Item Code, Item Name, net Qty with Unit, historical Price, net Amount, and actual Product Total.
+> Historical Phase 10.25 status (2026-11-17): POS F8 converts the current item cart into an audited MISC Order and reuses checkout, discounts, inventory, O.R, and printing. The original Cashier Report covered regular Product Sales. See [[phases/10.25-misc-cashier-report/CONTEXT]] for the original scope and [[references/cashier-report]] for current coverage.
 
 > Phase 10.24 status (2026-11-16): POS transaction controls include permanent Non-VAT checkout, one identified Senior per discounted sale, reasoned full/partial voids with audited inventory restoration, and optional Item shortcuts with an Alt+Z directory. Phase 10.25 replaces the original standalone MISC receipt path with Order-classified MISC checkout. Refund payout and reversal workflows remain deferred.
 

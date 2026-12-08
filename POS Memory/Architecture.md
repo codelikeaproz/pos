@@ -1,5 +1,7 @@
 # University HomeStay POS
 
+Phase 10.29O.2 uses one eligible Order population for Cashier Report item rows and cashier totals. It includes regular and MISC sales paid by Cash or Credit / Utang. It reads recorded Station and Cashier, immutable item snapshots, and void records. The shared page, F11, and authorized print output reuse the same response. See [[references/cashier-report]].
+
 Phase 10.29O verified the final six-role release in the supported Laravel and Electron stack. The Electron backend address is build-time configuration: the renderer content security policy adds the HTTP(S) origin from `VITE_API_BASE_URL`; Laravel CORS allows the application's secure `pos://app` origin. Context isolation, sandboxing, and the typed preload bridge remain active. See [[phases/10.29O-end-to-end-verification/CONTEXT]] for actual readiness.
 
 Phase 10.29N uses shared renderer workspace metadata for sidebar visibility and direct route guards. Laravel remains authoritative for role, Station and action access. The protected shell scopes component state to the authenticated user, role and Station, and the API client uses the originating token when handling a late 401.
@@ -65,7 +67,7 @@ Operational inventory continues exclusively through Station Inventory and the ex
 
 MISC is an Order classification, not a second transaction aggregate. `orders.transaction_type = MISC` stores the Station/cashier snapshots inherited by every Order plus required `misc_reference_number`, `misc_payer_name`, and `misc_description`. The existing atomic checkout owns Item snapshots, Senior discount, Cash or Credit, stock deduction, inventory movements, daily O.R allocation, and receipt data. Regular Sales reports filter `transaction_type = SALE`; MISC history reads the same immutable Order resources.
 
-`CashierReportController` reads immutable Order, Order Item, and void rows for a Manila period and one Station. Cashiers are always scoped to their assigned Station; Admin/Accounting select a Station. One response groups net Item quantity and amount by historical actor, Item snapshot, Unit, and Unit Price, and returns each cashier's actual net Product total after voids and Order discounts. MISC stays in its separate reporting workflow and is excluded from Cashier Report rows and totals.
+`CashierReportController` reads Order, Order Item, and void rows for a Manila period and one Station. Admin selects a Station. Other authorized roles derive Station from the authenticated account. The response groups Item quantities and line amounts after voids by historical actor, Item snapshot, Unit, and Unit Price. Each cashier Total includes Order-level discounts. Phase 10.29O.2 adds MISC item lines to the regular sales population.
 
 React reuses `CashierReportView` in the Admin/Accounting page and the POS F11 modal. F8 opens an audit-details dialog without clearing the cart; applying it changes the current cart heading and checkout classification to MISC. Admin/Accounting receive a read-only MISC Orders page rather than a second creation path.
 
@@ -75,7 +77,7 @@ Checkout remains the only sale writer. It now uses a fixed Non-VAT policy, store
 
 `OrderVoidService` owns full and partial void transactions. It locks the Order, Order Items, existing void rows, and Station stock; appends `order_item_voids`; restores stock; and emits positive `VOID` Inventory Movements. The original Order, Item snapshots, and O.R are retained. Credit-payment, remittance, repeated/excessive, and partial Senior-discount voids are rejected.
 
-`station_item_shortcuts` supports Station-scoped `shortcut*quantity` POS entry, bare-shortcut quantity-one entry, and the Alt+Z directory. The legacy `items.pos_shortcut` column remains available to the migration backfill. `orders.transaction_type` separates normal Sales from item-based MISC Orders while both reuse checkout and the locked daily O.R sequence. Cash MISC Orders appear in Sale Remittance with a MISC label; Credit MISC Orders participate in Customer debt and Credit Monitoring. MISC remains excluded from Product Sales and Cashier Report totals.
+`station_item_shortcuts` supports Station-scoped `shortcut*quantity` POS entry, bare-shortcut quantity-one entry, and the Alt+Z directory. The legacy `items.pos_shortcut` column remains available to the migration backfill. `orders.transaction_type` distinguishes regular sales from MISC Orders in the shared checkout and O.R sequence. Cash MISC appears in Sale Remittance, and Credit MISC participates in Customer debt and Credit Monitoring. Cashier Report includes MISC item lines, while Daily Reading and Sales Report keep MISC in their own category.
 
 ### Phase 10.23H — Security, Data Integrity, and Code Health (2026-10-26)
 

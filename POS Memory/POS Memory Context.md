@@ -1,5 +1,9 @@
 # POS Memory Context Router
 
+Current Cashier Report summary and discount transparency: [[phases/10.29O.3-cashier-report-summary/CONTEXT|Phase 10.29O.3]].
+
+Current Cashier Report transaction coverage: [[references/cashier-report|Cashier Report]] and [[phases/10.29O.2-cashier-report-transaction-coverage/CONTEXT|Phase 10.29O.2]].
+
 Current POS keyboard and focus behavior: [[references/pos-keyboard|POS Keyboard Shortcuts]] and [[phases/10.29O.1-pos-keyboard-navigation/CONTEXT|Phase 10.29O.1]].
 
 Current release verification and outstanding deployment gates: [[phases/10.29O-end-to-end-verification/CONTEXT|Phase 10.29O]].

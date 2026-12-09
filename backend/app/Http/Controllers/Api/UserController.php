@@ -13,6 +13,7 @@ use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -21,12 +22,19 @@ class UserController extends Controller
     public function index(Request $request): JsonResponse
     {
         $search = $request->string('search')->trim()->toString();
-        $statusSort = $request->validate(['status_sort' => ['nullable', 'in:asc,desc']])['status_sort'] ?? null;
         $managerStationId = $this->managerStationId($request);
+        $filters = $request->validate([
+            'status_sort' => ['nullable', 'in:asc,desc'],
+            'role' => ['nullable', Rule::enum(UserRole::class)->only($this->manageableRoles($request))],
+            'status' => ['nullable', 'in:active,inactive'],
+        ]);
+        $statusSort = $filters['status_sort'] ?? null;
 
         $users = User::query()->with('station')
-            ->when($request->user()->role === UserRole::Manager, fn ($query) => $query
-                ->where('role', UserRole::EndUser->value)->where('station_id', $managerStationId))
+            ->when($managerStationId !== null, fn ($query) => $query
+                ->where('station_id', $managerStationId)->whereIn('role', UserRole::managerSubordinateRoles()))
+            ->when(isset($filters['role']), fn ($query) => $query->where('role', $filters['role']))
+            ->when(isset($filters['status']), fn ($query) => $query->where('is_active', $filters['status'] === 'active'))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($searchQuery) use ($search) {
                     $searchQuery
@@ -55,6 +63,7 @@ class UserController extends Controller
         $managerStationId = $this->managerStationId($request);
 
         return response()->json([
+            'roles' => array_column($this->manageableRoles($request), 'value'),
             'stations' => $request->user()->role === UserRole::Manager
                 ? Station::query()->whereKey($managerStationId)->get(['id', 'name'])
                 : Station::query()->orderBy('name')->get(['id', 'name']),
@@ -66,20 +75,23 @@ class UserController extends Controller
         $data = $request->validated();
         $managerStationId = $this->managerStationId($request);
         if ($request->user()->role === UserRole::Manager) {
-            $data['role'] = UserRole::EndUser->value;
             $data['station_id'] = $managerStationId;
         }
-        $user = User::query()->create($data);
+        $user = DB::transaction(function () use ($request, $data) {
+            $this->stationAccess->recheckManager($request->user());
+
+            return User::query()->create($data);
+        });
 
         return response()->json([
             'message' => 'Employee created successfully.',
-            'user' => (new UserResource($user->load('station')))->resolve(),
+            'user' => (new UserResource($user->refresh()->load('station')))->resolve(),
         ], 201);
     }
 
     public function show(Request $request, User $user): JsonResponse
     {
-        $this->authorizeManagerTarget($request, $user);
+        $this->stationAccess->authorizeManagedUser($request->user(), $user);
 
         return response()->json([
             'user' => (new UserResource($user->load('station')))->resolve(),
@@ -89,9 +101,7 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
         $validatedData = $request->validated();
-        $this->authorizeManagerTarget($request, $user);
         if ($request->user()->role === UserRole::Manager) {
-            $validatedData['role'] = UserRole::EndUser->value;
             $validatedData['station_id'] = $request->user()->station_id;
         }
 
@@ -99,16 +109,19 @@ class UserController extends Controller
             unset($validatedData['password']);
         }
 
-        $user = DB::transaction(function () use ($user, $validatedData) {
+        $user = DB::transaction(function () use ($request, $user, $validatedData) {
             $admins = User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->orderBy('id')->lockForUpdate()->get(['id']);
+            $this->stationAccess->recheckManager($request->user());
             $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $this->stationAccess->authorizeManagedUser($request->user(), $locked);
             if ($locked->is_active && $locked->role === UserRole::Admin && $validatedData['role'] !== UserRole::Admin->value && $admins->count() === 1) {
                 abort(409, 'The system must have at least one administrator.');
             }
 
-            $passwordChanged = filled($validatedData['password'] ?? null);
-            $locked->update($validatedData);
-            if ($passwordChanged) {
+            $locked->fill($validatedData);
+            $revokeTokens = $locked->isDirty(['role', 'station_id']) || filled($validatedData['password'] ?? null);
+            $locked->save();
+            if ($revokeTokens) {
                 $locked->tokens()->delete();
             }
 
@@ -123,7 +136,7 @@ class UserController extends Controller
 
     public function updateStatus(Request $request, User $user): JsonResponse
     {
-        $this->authorizeManagerTarget($request, $user);
+        $this->stationAccess->authorizeManagedUser($request->user(), $user);
         $isActive = $request->validate(['is_active' => ['required', 'boolean']])['is_active'];
 
         if (! $isActive && $request->user()->is($user)) {
@@ -132,9 +145,11 @@ class UserController extends Controller
             ], 409);
         }
 
-        $user = DB::transaction(function () use ($user, $isActive) {
+        $user = DB::transaction(function () use ($request, $user, $isActive) {
             $activeAdmins = User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->orderBy('id')->lockForUpdate()->get(['id']);
+            $this->stationAccess->recheckManager($request->user());
             $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $this->stationAccess->authorizeManagedUser($request->user(), $locked);
             if (! $isActive && $locked->is_active && $locked->role === UserRole::Admin && $activeAdmins->count() === 1) {
                 abort(409, 'The system must have at least one administrator.');
             }
@@ -153,12 +168,10 @@ class UserController extends Controller
         ]);
     }
 
-    private function authorizeManagerTarget(Request $request, User $user): void
+    /** @return list<UserRole> */
+    private function manageableRoles(Request $request): array
     {
-        if ($request->user()->role === UserRole::Manager) {
-            $stationId = $this->stationAccess->stationId($request->user());
-            abort_unless($user->role === UserRole::EndUser && $user->station_id === $stationId, 404);
-        }
+        return $request->user()->role === UserRole::Manager ? UserRole::managerSubordinateRoles() : UserRole::cases();
     }
 
     private function managerStationId(Request $request): ?int

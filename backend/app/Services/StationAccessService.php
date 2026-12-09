@@ -27,7 +27,7 @@ class StationAccessService
     public function authorize(User $user, int $stationId): void
     {
         if ($this->isStationScoped($user)) {
-            abort_unless((int) $user->station_id === $stationId, 404);
+            abort_unless($this->stationId($user) === $stationId, 404);
         }
     }
 
@@ -36,5 +36,26 @@ class StationAccessService
         $stationId = $this->stationId($user, $requested);
 
         return $stationId ? $query->where($column, $stationId) : $query;
+    }
+
+    public function recheckManager(User $actor): void
+    {
+        if ($actor->role !== UserRole::Manager) {
+            return;
+        }
+
+        // Hold the assignment stable while allowing concurrent foreign-key checks on the actor.
+        $current = User::query()->sharedLock()->findOrFail($actor->id);
+        abort_unless($current->role === UserRole::Manager && $current->is_active, 403);
+        abort_unless($this->stationId($current) === $actor->station_id, 409, 'Your Station assignment changed. Reload and try again.');
+    }
+
+    public function authorizeManagedUser(User $actor, User $target): void
+    {
+        if ($actor->role === UserRole::Manager) {
+            $stationId = $this->stationId($actor);
+            abort_unless($target->station_id === $stationId
+                && in_array($target->role, UserRole::managerSubordinateRoles(), true), 404);
+        }
     }
 }

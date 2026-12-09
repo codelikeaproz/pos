@@ -20,7 +20,7 @@ export type EmployeeInput = {
   station_id: number | null
 }
 
-export type EmployeeOptions = { stations: { id: number; name: string }[] }
+export type EmployeeOptions = { stations: { id: number; name: string }[]; roles: UserRole[] }
 
 export type EmployeeList = {
   employees: Employee[]

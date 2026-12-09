@@ -2,7 +2,7 @@ import { FormEvent, useRef, useState } from 'react'
 import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import { Select } from '../../components/ui/Select'
-import type { UserRole, UserSex } from '../../types/auth'
+import { roleLabel, userRoles, type UserRole, type UserSex } from '../../types/auth'
 import type { Employee, EmployeeInput, EmployeeOptions } from '../../types/user'
 
 export type EmployeeFieldErrors = Partial<
@@ -19,15 +19,6 @@ type EmployeeFormProps = {
   roleLocked?: boolean
   onSubmit: (input: EmployeeInput) => void
 }
-
-const ROLES = [
-  { value: 'admin', label: 'Admin' },
-  { value: 'manager', label: 'Manager' },
-  { value: 'cashier', label: 'Cashier' },
-  { value: 'accounting', label: 'Accounting' },
-  { value: 'production', label: 'Production' },
-  { value: 'costing', label: 'Costing' }
-]
 
 export function EmployeeForm({
   formId,
@@ -50,6 +41,8 @@ export function EmployeeForm({
   const [stationId, setStationId] = useState(employee?.station?.id ?? 0)
   const effectiveStationId = managerMode ? (options.stations[0]?.id ?? stationId) : stationId
   const stationRequired = role !== 'admin'
+  const roles = managerMode ? options.roles : userRoles
+  const roleChanged = Boolean(employee && !roleLocked && role !== employee.role)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -65,7 +58,7 @@ export function EmployeeForm({
     const input: EmployeeInput = {
       name: name.trim(),
       email: email.trim(),
-      role: managerMode ? 'cashier' : role,
+      role,
       sex,
       station_id: role === 'admin' ? null : effectiveStationId || null
     }
@@ -203,10 +196,11 @@ export function EmployeeForm({
         {errors.sex ? <span id={`${formId}-sex-error`} className="page__field-error">{errors.sex}</span> : null}
       </div>
 
-      {managerMode ? <div className="employee-form__scope" aria-label="Cashier assignment">
-        <div><span>Role</span><p>Cashier</p></div>
-        <div><span>Station</span><p>{options.stations[0]?.name ?? 'No Station assigned'}</p></div>
-      </div> : <><div className="employee-form__field">
+      {managerMode ? <div className="employee-form__field">
+        <Label htmlFor={`${formId}-station`}>Assigned Station</Label>
+        <Input id={`${formId}-station`} readOnly value={options.stations[0]?.name ?? employee?.station?.name ?? ''} />
+        {!employee ? <span className="employee-form__help">The user will automatically belong to your assigned Station.</span> : null}
+      </div> : <div className="employee-form__field">
         <Label htmlFor={`${formId}-station`} required={stationRequired}>Station</Label>
         <Select
           id={`${formId}-station`}
@@ -218,7 +212,8 @@ export function EmployeeForm({
           error={Boolean(errors.station_id)}
         />
         {errors.station_id ? <span className="page__field-error">{errors.station_id}</span> : null}
-      </div><div className="employee-form__field">
+      </div>}
+      <div className="employee-form__field">
         <Label htmlFor={`${formId}-role`} required>
           Role
         </Label>
@@ -226,19 +221,20 @@ export function EmployeeForm({
           id={`${formId}-role`}
           value={role}
           onChange={(event) => setRole(event.target.value as UserRole)}
-          options={ROLES}
+          options={roles.map((value) => ({ value, label: roleLabel(value) }))}
           required
           disabled={disabled || roleLocked}
           error={Boolean(errors.role)}
-          aria-describedby={[roleLocked ? `${formId}-role-help` : '', errors.role ? `${formId}-role-error` : ''].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[roleLocked || roleChanged ? `${formId}-role-help` : '', errors.role ? `${formId}-role-error` : ''].filter(Boolean).join(' ') || undefined}
         />
         {roleLocked ? <span id={`${formId}-role-help`} className="employee-form__help">Role cannot be changed because this is the only active Admin.</span> : null}
+        {roleChanged ? <span id={`${formId}-role-help`} className="employee-form__help">Changing the role signs this user out. They must sign in again.</span> : null}
         {errors.role ? (
           <span id={`${formId}-role-error`} className="page__field-error">
             {errors.role}
           </span>
         ) : null}
-      </div></>}
+      </div>
     </form>
   )
 }

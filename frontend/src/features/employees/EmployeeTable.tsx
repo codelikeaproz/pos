@@ -9,6 +9,7 @@ import type { Employee } from '../../types/user'
 type EmployeeTableProps = {
   employees: Employee[]
   currentUserId: number
+  showStation: boolean
   statusSort: StatusSort
   onStatusSortChange: (value: StatusSort) => void
   onEdit: (employee: Employee) => void
@@ -18,6 +19,7 @@ type EmployeeTableProps = {
 export function EmployeeTable({
   employees,
   currentUserId,
+  showStation,
   statusSort,
   onStatusSortChange,
   onEdit,
@@ -38,7 +40,7 @@ export function EmployeeTable({
     },
     { key: 'email', header: 'Email', render: (employee) => employee.email },
     { key: 'sex', header: 'Sex', render: (employee) => employee.sex === 'female' ? 'Female' : 'Male' },
-    { key: 'station', header: 'Station', render: (employee) => employee.station?.name ?? '—' },
+    ...(showStation ? [{ key: 'station', header: 'Station', render: (employee: Employee) => employee.station?.name ?? '—' }] : []),
     {
       key: 'role',
       header: 'Role',

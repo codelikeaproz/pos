@@ -78,7 +78,7 @@ class UserManagementApiTest extends TestCase
             ->assertJsonMissingPath('user.remember_token');
     }
 
-    public function test_manager_manages_only_cashiers_at_their_station(): void
+    public function test_manager_cashier_workflow_keeps_users_in_their_station(): void
     {
         $station = Station::query()->create(['name' => 'Managed', 'location' => 'Main']);
         $otherStation = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
@@ -91,10 +91,10 @@ class UserManagementApiTest extends TestCase
         $this->getJson("/api/users/{$otherCashier->id}")->assertNotFound();
         $created = $this->postJson('/api/users', [
             'name' => 'Station Cashier', 'email' => 'station-cashier@example.com', 'password' => 'secure-password', 'password_confirmation' => 'secure-password',
-            'role' => UserRole::Admin->value, 'sex' => 'male', 'station_id' => $otherStation->id,
+            'role' => UserRole::EndUser->value, 'sex' => 'male', 'station_id' => $otherStation->id,
         ])->assertCreated()->assertJsonPath('user.role', UserRole::EndUser->value)->assertJsonPath('user.station.id', $station->id);
         $this->putJson('/api/users/'.$created->json('user.id'), [
-            'name' => 'Updated Cashier', 'email' => 'station-cashier@example.com', 'role' => UserRole::Admin->value,
+            'name' => 'Updated Cashier', 'email' => 'station-cashier@example.com', 'role' => UserRole::EndUser->value,
             'sex' => 'male', 'station_id' => $otherStation->id,
         ])->assertOk()->assertJsonPath('user.role', UserRole::EndUser->value)->assertJsonPath('user.station.id', $station->id);
     }

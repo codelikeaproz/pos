@@ -8,6 +8,7 @@ import { Table, type TableColumn } from '../components/ui/Table'
 import { useAuth } from '../features/auth/AuthContext'
 import { currentManilaDateTimeLocal, formatManilaDate } from '../lib/dateTime'
 import { AppIcons, iconSize } from '../lib/icons'
+import { canAccessWorkspaceRoute } from '../lib/navigation'
 import { apiRequest, getUserFacingApiMessage } from '../services/apiClient'
 import type { DailyReading, ReadingRow, ReadingStation } from '../types/dailyReading'
 import type { ElectronAPI } from '../types/electron-api'
@@ -73,7 +74,7 @@ export function DailyReadingPage() {
   const current = canLoad && result?.key === requestKey ? result : null
   const report = current?.report
   const effectiveStationId = admin ? Number(stationId) : currentUser?.station?.id
-  const canPrint = (admin || currentUser?.role === 'costing') && report?.from === from && report?.to === to
+  const canPrint = currentUser && canAccessWorkspaceRoute('/daily-reading', currentUser.role) && report?.from === from && report?.to === to
     && report?.station.id === effectiveStationId
   const feedback = printFeedback?.key === requestKey ? printFeedback.result : null
 
@@ -106,6 +107,7 @@ export function DailyReadingPage() {
           <p className="page__description">View transaction totals for one Station and Manila reporting period.</p>
         </div>
         <div className="page__actions">
+          <Button variant="outline" disabled={!canLoad || !current} icon={<AppIcons.refresh size={iconSize} />} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
           <Button disabled={!canPrint || printing} icon={<AppIcons.print size={iconSize} />} onClick={() => void printDailyReading()}>
             {printing ? 'Printing…' : 'Print Daily Reading'}
           </Button>
@@ -140,7 +142,7 @@ export function DailyReadingPage() {
       {!validRange ? <Alert tone="error">Choose a valid date range ending today or earlier.</Alert> : null}
       {admin && !stationId && !stationError ? <p>Select a Station to view its Daily Reading.</p> : null}
       {canLoad && !current ? <LoadingState label="Loading Daily Reading…" /> : null}
-      {current?.error ? <Alert tone="error">{current.error} <Button variant="outline" onClick={() => setRefresh((value) => value + 1)}>Retry</Button></Alert> : null}
+      {current?.error ? <Alert tone="error">{current.error}</Alert> : null}
       {feedback ? <Alert tone={feedback.status === 'cancelled' ? 'info' : feedback.status}>{feedback.message}</Alert> : null}
       {report ? (
         <div>

@@ -79,11 +79,10 @@ class DashboardController extends Controller
                 ...($isManager ? [
                     'activeCashiers' => User::query()->where('role', UserRole::EndUser->value)
                         ->where('station_id', $stationId)->where('is_active', true)->count(),
-                ] : [
-                    'pendingProduction' => Production::query()
-                        ->whereIn('status', Production::storageStatuses(Production::STATUS_PENDING_CONFIRMATION))
-                        ->when($stationId, fn ($query) => $query->where('station_id', $stationId))->count(),
-                ]),
+                ] : []),
+                'pendingProduction' => Production::query()
+                    ->whereIn('status', Production::storageStatuses(Production::STATUS_PENDING_CONFIRMATION))
+                    ->when($stationId, fn ($query) => $query->where('station_id', $stationId))->count(),
             ],
             'orders' => OrderHistoryResource::collection($orders)->response()->getData(true),
         ]);

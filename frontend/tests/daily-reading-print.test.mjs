@@ -19,7 +19,7 @@ const fixture = () => ({
 
 test('renders the supplied report snapshot with independent Manila print time', () => {
   const html = dailyReadingDocument(fixture(), new Date('2026-12-09T01:30:00Z'))
-  for (const value of ['CENTRAL MINDANAO UNIVERSITY', 'University HomeStay', 'DAILY READING', 'Main Gate', 'December 4, 2026',
+  for (const value of ['CENTRAL MINDANAO UNIVERSITY', 'University HomeStay', 'DAILY READING', 'Main Gate', 'Business Period: Dec 4, 2026 – Dec 4, 2026',
     'Cash / Product Sale', 'Customer Receivable', 'MISC', 'TOTAL', '166', '10,359.00', '5,350.00', '630.00',
     '188', '16,339.00', 'Costing User', 'Dec 9, 2026', '9:30', 'Currency: PHP']) {
     assert.ok(html?.includes(value), value)
@@ -71,7 +71,7 @@ test('prints both dates for a range and rejects a reversed period', () => {
   const payload = fixture()
   payload.report.from = '2026-12-04'
   payload.report.to = '2026-12-09'
-  assert.match(dailyReadingDocument(payload), /Business Period: December 4, 2026 to December 9, 2026/)
+  assert.match(dailyReadingDocument(payload), /Business Period: Dec 4, 2026 – Dec 9, 2026/)
   payload.report.to = '2026-12-03'
   assert.equal(dailyReadingDocument(payload), null)
 })

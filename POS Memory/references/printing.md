@@ -1,5 +1,7 @@
 # Printing and Hardware Context
 
+Managers can print Daily Reading for their assigned Station and continue to print the Station Cashier Report. Daily Reading uses the displayed report response and actual signed-in operator. The print action is disabled while a different report is loading.
+
 Cashier Report uses the typed `cashierReport:print` bridge and the shared Windows print dialog. The monochrome output carries the displayed Station, Manila date range, Cashier groups, historical regular and MISC item values, and each group's Subtotal, Senior Discounts, and Total. The renderer passes the displayed response through without recalculation. F11 hides the print action for Cashier accounts.
 
 Daily Reading has a separate typed preload method, `printDailyReading`. It shares the sandboxed print window lifecycle with receipts and uses its own monochrome table, PHP currency label, and driver-default paper size. The operator selects a printer in the Windows dialog. Success means the job was sent to the printer. Physical Epson LX-310 output, paper fit, and driver behavior remain unverified for this report.

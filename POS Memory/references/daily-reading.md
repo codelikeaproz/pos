@@ -2,7 +2,7 @@
 
 The report now supports Today, This Week (Monday through Manila today), This Month (month to date), and Custom (inclusive From and To). Changing a period or Station loads the report automatically. Printing uses the displayed period and totals. The API accepts `from` and `to` alongside the existing single-`date` request format as separate options.
 
-Daily Reading summarizes one Station and one Manila business date. Admin supplies a Station. Costing uses its assigned Station and receives 409 when no Station is assigned. Other roles have no access.
+Daily Reading summarizes one Station across the selected Manila date range. Admin supplies a Station. Manager and Costing use their assigned Station and receive HTTP 409 when none is assigned. They can refresh and print the displayed Station report.
 
 Each Order counts once. Classify MISC first, across both Cash and Credit. Regular Cash goes to Cash / Product Sale. Regular Credit goes to Customer Receivable as originated sales. Credit collections and remittance state do not affect the report.
 

@@ -35,11 +35,12 @@ class DailyReadingController extends Controller
             'from' => ['required_without:date', ...$dateRules],
             'to' => ['required_with:from', 'after_or_equal:from', ...$dateRules],
         ];
-        if (! $stationAccess->isStationScoped($user)) {
+        $stationId = $stationAccess->stationId($user);
+        if ($stationId === null) {
             $rules['station_id'] = ['required', 'integer', 'exists:stations,id'];
         }
         $filters = $request->validate($rules);
-        $stationId = $stationAccess->stationId($user, isset($filters['station_id']) ? (int) $filters['station_id'] : null);
+        $stationId ??= (int) $filters['station_id'];
         $station = Station::query()->findOrFail($stationId, ['id', 'name']);
         $from = CarbonImmutable::parse($filters['from'] ?? $filters['date'], self::TIMEZONE);
         $to = CarbonImmutable::parse($filters['to'] ?? $filters['date'], self::TIMEZONE);

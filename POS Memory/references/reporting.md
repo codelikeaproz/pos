@@ -1,5 +1,9 @@
 # Reporting Context
 
+Phase 10.29O.4E adds Pending Production as the Manager Dashboard’s eighth card and preserves Active Cashiers. Pending Production counts assigned-Station records awaiting confirmation across all Production Dates. The Manager can search today’s regular sale history and export the existing scoped Sales Report. Daily Reading reuses the same Station totals for Manager, Costing, and authorized Admin selection.
+
+Phase 10.29O.4D counts Manager Credit Payments in Accounting collections for the original Order’s Station. Cashier Report, Sales Report, Daily Reading and Manager Today’s Sales continue to use the original eligible sales. Cash Sale Remittance uses eligible Cash Product and MISC Orders.
+
 Accounting Sales Report and Excel exports use the authenticated Station for metadata, totals, and rows. Cashier Report uses the recorded Order Station, including Orders from cashiers transferred afterward.
 
 Admin and Manager Dashboard cards reconcile with Daily Reading for the same Station and Manila date. They include eligible Cash and Credit MISC in the MISC card only. The Dashboard table retains regular sale history including fully voided rows, with a separate row count and table-only Payment Method filter. Sales Report and Cashier Report retain their own existing populations.

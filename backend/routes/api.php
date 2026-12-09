@@ -115,7 +115,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/station-item-options', [StationItemController::class, 'options'])->middleware('role:admin,manager');
     Route::apiResource('station-items', StationItemController::class)->except('index')->middleware('admin');
     Route::get('/notifications', [OperationalNotificationController::class, 'index'])->middleware('role:costing,production,manager');
-    Route::get('/daily-reading', [DailyReadingController::class, 'index'])->middleware('role:admin,costing');
+    Route::get('/daily-reading', [DailyReadingController::class, 'index'])->middleware('role:admin,costing,manager');
     Route::get('/daily-reading/stations', [DailyReadingController::class, 'stations'])->middleware('admin');
     Route::patch('/notifications/read-all', [OperationalNotificationController::class, 'readAll'])->middleware('role:costing,production,manager');
     Route::patch('/notifications/{notification}/read', [OperationalNotificationController::class, 'read'])->middleware('role:costing,production,manager');

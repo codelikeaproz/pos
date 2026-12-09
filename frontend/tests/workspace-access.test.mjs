@@ -32,7 +32,7 @@ function workspace(globals = {}) {
 
 const access = {
   admin: ['/dashboard', '/orders', '/items', '/station-inventory', '/prices', '/productions', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/daily-reading', '/cashier-report', '/stations', '/customer-management', '/employees', '/accounting-dashboard', '/transactions'],
-  manager: ['/dashboard', '/orders', '/station-inventory', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/cashier-report', '/customer-management', '/employees'],
+  manager: ['/dashboard', '/orders', '/items', '/prices', '/productions', '/daily-reading', '/notifications', '/station-inventory', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/cashier-report', '/customer-management', '/employees'],
   cashier: ['/cashier-home', '/orders', '/transactions'],
   accounting: ['/accounting-dashboard', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/cashier-report', '/customer-management'],
   production: ['/productions', '/items', '/notifications'],
@@ -55,6 +55,16 @@ test('all six role landings, direct routes, and sidebar destinations follow the 
       .filter((path) => path !== '/accounting-dashboard' || role !== 'accounting')
     const expectedSidebar = role === 'cashier' ? ['/orders'] : allowed.filter((path) => !hidden.includes(path))
     const groups = getNavGroupsForRole(role)
+    if (role === 'manager') {
+      assert.deepEqual(Array.from(groups, (group) => [group.label, Array.from(group.items, (item) => item.label)]), [
+        ['Main', ['Dashboard', 'POS']],
+        ['Inventory & Operations', ['Product Management', 'Station Inventory', 'Price', 'Production', 'Spoilage']],
+        ['Sales & Transactions', ['Credit Monitoring', 'O.R Transactions', 'MISC Orders', 'Sale Remittance']],
+        ['Reports', ['Sales Report', 'Daily Reading', 'Cashier Report']],
+        ['Customers', ['Customer Management']],
+        ['Staff', ['User Management']]
+      ])
+    }
     assert.ok(groups.every((group) => group.items.length > 0))
     assert.deepEqual(new Set(Array.from(groups.flatMap((group) => group.items), ({ path }) => path)), new Set(expectedSidebar))
     assert.equal(canAccessWorkspaceRoute('/item-deliveries', role), false)

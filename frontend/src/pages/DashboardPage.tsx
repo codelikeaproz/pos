@@ -4,6 +4,7 @@ import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
+import { SearchField } from '../components/ui/SearchField'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { Table, type TableColumn } from '../components/ui/Table'
 import { OrderDetailView } from '../features/orders/OrderDetailView'
@@ -23,6 +24,8 @@ export function DashboardPage() {
   const { currentUser } = useAuth()
   const stationScoped = currentUser?.role === 'manager'
   const [stationId, setStationId] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
@@ -35,20 +38,27 @@ export function DashboardPage() {
   const detailAbort = useRef<AbortController | null>(null)
 
   useEffect(() => {
+    const term = searchInput.trim()
+    if (term === search) return
+    const timer = window.setTimeout(() => { setSearch(term); setPage(1) }, 350)
+    return () => window.clearTimeout(timer)
+  }, [searchInput, search])
+
+  useEffect(() => {
     const controller = new AbortController()
     setSalesLoading(true)
     setError(null)
 
-    void loadDashboard({ stationId, paymentMethod, page, perPage: pageSize }, controller.signal)
+    void loadDashboard({ stationId, search, paymentMethod, page, perPage: pageSize }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) { setStations(result.stations); setData(result) }
       })
-      .catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) })
+      .catch((failure) => { if (!controller.signal.aborted) { setData(null); setError(getUserFacingApiMessage(failure)) } })
       .finally(() => {
         if (!controller.signal.aborted) setSalesLoading(false)
       })
     return () => controller.abort()
-  }, [stationId, paymentMethod, page, pageSize])
+  }, [stationId, search, paymentMethod, page, pageSize])
 
   useEffect(() => () => detailAbort.current?.abort(), [])
 
@@ -68,7 +78,7 @@ export function DashboardPage() {
   }
 
   const summary = data?.summary
-  const selectedStation = stationScoped ? currentUser?.station?.name ?? 'Assigned Station' : stations.find((station) => String(station.id) === stationId)?.name ?? 'All Stations'
+  const selectedStation = stationScoped ? currentUser?.station?.name ?? 'Not assigned' : stations.find((station) => String(station.id) === stationId)?.name ?? 'All Stations'
   const date = data?.date ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(`${data.date}T12:00:00+08:00`)) : 'Today'
   const primaryKpis: Kpi[] = summary ? [
     { label: 'Today’s Sales', value: peso(summary.sales), context: `${summary.transactions} transaction${summary.transactions === 1 ? '' : 's'} today` },
@@ -110,7 +120,7 @@ export function DashboardPage() {
         </section>
         <section className="dashboard-page__operations" aria-labelledby="operational-attention-title">
           <h2 id="operational-attention-title">Operational Attention</h2>
-          <div className="dashboard-page__secondary">
+          <div className={stationScoped ? 'dashboard-page__secondary dashboard-page__secondary--manager' : 'dashboard-page__secondary'}>
             <KpiCard kpi={{ label: 'Unremitted Cash', value: peso(summary.unremittedCash), context: 'Awaiting remittance', tone: summary.unremittedCash !== '0.00' ? 'warning' : undefined }} />
             <article className={`dashboard-page__kpi${summary.lowStock || summary.outOfStock ? ' dashboard-page__kpi--warning' : ''}`}>
               <span className="dashboard-page__kpi-label">Stock Alerts</span>
@@ -119,9 +129,8 @@ export function DashboardPage() {
                 <div><strong>{summary.outOfStock}</strong><small>Out of Stock</small></div>
               </div>
             </article>
-            {stationScoped
-              ? <KpiCard kpi={{ label: 'Active Cashiers', value: summary.activeCashiers ?? 0, context: 'Active Cashier accounts at this Station' }} />
-              : <KpiCard kpi={{ label: 'Pending Production', value: summary.pendingProduction ?? 0, context: 'Awaiting confirmation', tone: summary.pendingProduction ? 'warning' : undefined }} />}
+            {stationScoped ? <KpiCard kpi={{ label: 'Active Cashiers', value: summary.activeCashiers ?? 0, context: 'Active Cashier accounts at this Station' }} /> : null}
+            <KpiCard kpi={{ label: 'Pending Production', value: summary.pendingProduction, context: 'Awaiting confirmation', tone: summary.pendingProduction ? 'warning' : undefined }} />
           </div>
         </section>
       </> : null}
@@ -130,6 +139,7 @@ export function DashboardPage() {
         <div className="dashboard-page__sales-head">
           <div><div className="dashboard-page__sales-title"><h2>Today’s Sales</h2>{salesLoading && data ? <span className="dashboard-page__refreshing" role="status">Refreshing…</span> : null}</div>{data ? <p>{data.orders.meta.total} regular sale record{data.orders.meta.total === 1 ? '' : 's'}, including voids</p> : null}</div>
           <div className="dashboard-page__filters">
+            {stationScoped ? <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} label="Search today’s sales" placeholder="Search Order, O.R, Customer, or Cashier..." /> : null}
             <label><span>Payment Method</span><select className="ui-input" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setPage(1) }}><option value="">All</option><option value="cash">Cash</option><option value="credit">Credit / Utang</option></select></label>
           </div>
         </div>

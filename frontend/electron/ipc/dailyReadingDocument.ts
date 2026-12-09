@@ -50,9 +50,9 @@ export function dailyReadingDocument(input: unknown, now = new Date()): string |
   if (rows.reduce((sum, row) => sum + BigInt(row.transaction_count), BigInt(0)) !== BigInt(report.total.transaction_count)
     || rows.reduce((sum, row) => sum + cents(row.amount), BigInt(0)) !== cents(report.total.amount)) return null
 
-  const formatter = new Intl.DateTimeFormat('en-PH', { timeZone: timezone, dateStyle: 'long' })
+  const formatter = new Intl.DateTimeFormat('en-PH', { timeZone: timezone, dateStyle: 'medium' })
   const formatDate = (date: string) => formatter.format(new Date(`${date}T00:00:00+08:00`))
-  const dateLabel = from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`
+  const dateLabel = `${formatDate(from)} – ${formatDate(to)}`
   const timestamp = new Intl.DateTimeFormat('en-PH', { timeZone: timezone, dateStyle: 'medium', timeStyle: 'short' }).format(now)
   const rowHtml = ({ label, transaction_count, amount }: ReadingTotal & { label: string }) =>
     `<tr><th scope="row">${escapeHtml(label)}</th><td>${transaction_count}</td><td>${displayAmount(amount)}</td></tr>`
@@ -70,7 +70,7 @@ export function dailyReadingDocument(input: unknown, now = new Date()): string |
   thead, tfoot { border-block: 1px solid; } tr { break-inside: avoid; }
 </style>
 <header><strong>CENTRAL MINDANAO UNIVERSITY</strong><p>University HomeStay</p><h1>DAILY READING</h1></header>
-<p>Station: ${escapeHtml(station.name)}</p><p>${from === to ? 'Business Date' : 'Business Period'}: ${dateLabel}</p>
+<p>Station: ${escapeHtml(station.name)}</p><p>Business Period: ${dateLabel}</p>
 <table><thead><tr><th>Particulars</th><th>Count</th><th>Amount</th></tr></thead>
 <tbody>${rows.map(rowHtml).join('')}</tbody><tfoot>${rowHtml({ ...report.total, label: 'TOTAL' })}</tfoot></table>
 <p>Printed by: ${escapeHtml(payload.printedBy)}</p>

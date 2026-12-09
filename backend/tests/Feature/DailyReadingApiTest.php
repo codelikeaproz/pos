@@ -35,12 +35,18 @@ class DailyReadingApiTest extends TestCase
         $this->order($station, $cashier, '330.00', ['transaction_type' => 'MISC', 'payment_method' => 'credit', 'customer_id' => $customer->id]);
         Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
 
-        $this->getJson($this->url())->assertOk()->assertJsonPath('business_date', self::DATE)
+        $reading = $this->getJson($this->url())->assertOk()->assertJsonPath('business_date', self::DATE)
             ->assertJsonPath('timezone', 'Asia/Manila')->assertJsonPath('station.id', $station->id)
             ->assertJsonPath('categories.0.transaction_count', 166)->assertJsonPath('categories.0.amount', '10359.00')
             ->assertJsonPath('categories.1.transaction_count', 20)->assertJsonPath('categories.1.amount', '5350.00')
             ->assertJsonPath('categories.2.transaction_count', 2)->assertJsonPath('categories.2.amount', '630.00')
-            ->assertJsonPath('total.transaction_count', 188)->assertJsonPath('total.amount', '16339.00');
+            ->assertJsonPath('total.transaction_count', 188)->assertJsonPath('total.amount', '16339.00')->json();
+
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+        $this->getJson($this->url())->assertOk()->assertExactJson($reading);
+        $this->postJson($this->url())->assertMethodNotAllowed();
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->getJson($this->url().'&station_id='.$station->id)->assertOk()->assertExactJson($reading);
     }
 
     public function test_manila_boundaries_station_authority_and_cashier_transfer(): void
@@ -58,8 +64,15 @@ class DailyReadingApiTest extends TestCase
         $this->getJson($this->url().'&station_id='.$second->id)->assertOk()
             ->assertJsonPath('station.id', $first->id)->assertJsonPath('total.transaction_count', 2)->assertJsonPath('total.amount', '0.30');
         $this->getJson('/api/daily-reading/stations')->assertForbidden();
-        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $second->id]));
-        $this->getJson($this->url())->assertOk()->assertJsonPath('total.amount', '15.25');
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $first->id]));
+        $this->getJson($this->url().'&station_id='.$second->id)->assertOk()
+            ->assertJsonPath('station.id', $first->id)->assertJsonPath('total.amount', '0.30');
+        $this->getJson('/api/daily-reading/stations')->assertForbidden();
+        foreach ([UserRole::Costing, UserRole::Manager] as $role) {
+            Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => $second->id]));
+            $this->getJson($this->url())->assertOk()->assertJsonPath('station.id', $second->id)
+                ->assertJsonPath('total.amount', '15.25');
+        }
 
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->getJson($this->url())->assertUnprocessable()->assertJsonValidationErrors('station_id');
@@ -95,7 +108,11 @@ class DailyReadingApiTest extends TestCase
             ->assertOk()->assertJsonPath('summary.totalSales', '500.00')->assertJsonPath('summary.transactions', 3);
         $this->getJson('/api/daily-reading?date=2026-10-22&station_id='.$station->id)->assertOk()
             ->assertJsonCount(3, 'categories')->assertJsonPath('total.amount', '0.00')->assertJsonPath('total.transaction_count', 0);
-        $this->getJson($url)->assertOk()->assertJsonPath('total.amount', '500.00');
+        $report = $this->getJson($url)->assertOk()->assertJsonPath('total.amount', '500.00')->json();
+        foreach ([UserRole::Costing, UserRole::Manager] as $role) {
+            Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => $station->id]));
+            $this->getJson($this->url())->assertOk()->assertExactJson($report);
+        }
         $this->assertDatabaseCount('orders', 3);
         $this->assertDatabaseCount('order_items', 3);
         $this->assertDatabaseCount('order_item_voids', 1);
@@ -118,12 +135,14 @@ class DailyReadingApiTest extends TestCase
     {
         [$station, $cashier] = $this->station('Main');
         $this->getJson($this->url())->assertUnauthorized();
-        foreach ([UserRole::Production, UserRole::Manager, UserRole::EndUser, UserRole::Accounting] as $role) {
+        foreach ([UserRole::Production, UserRole::EndUser, UserRole::Accounting] as $role) {
             Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => $station->id]));
             $this->getJson($this->url())->assertForbidden();
         }
-        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => null]));
-        $this->getJson($this->url())->assertConflict();
+        foreach ([UserRole::Costing, UserRole::Manager] as $role) {
+            Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => null]));
+            $this->getJson($this->url().'&station_id='.$station->id)->assertConflict();
+        }
         Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
         foreach (['2026-02-30', '2999-01-01', 'yesterday'] as $date) {
             $this->getJson('/api/daily-reading?date='.$date)->assertUnprocessable()->assertJsonValidationErrors('date');

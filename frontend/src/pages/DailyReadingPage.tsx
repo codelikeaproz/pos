@@ -106,7 +106,7 @@ export function DailyReadingPage() {
           <h1 className="page__title">Daily Reading</h1>
           <p className="page__description">View transaction totals for one Station and Manila reporting period.</p>
         </div>
-        <div className="page__actions">
+        <div className="page__actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
           <Button variant="outline" disabled={!canLoad || !current} icon={<AppIcons.refresh size={iconSize} />} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
           <Button disabled={!canPrint || printing} icon={<AppIcons.print size={iconSize} />} onClick={() => void printDailyReading()}>
             {printing ? 'Printing…' : 'Print Daily Reading'}

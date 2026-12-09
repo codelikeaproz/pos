@@ -20,7 +20,7 @@ Daily Reading has a separate typed preload method, `printDailyReading`. It share
 - Sale receipts use persisted fixed Non-VAT snapshots and show Senior identity/void status when applicable.
 - PDFx is removed. Raw ESC/P, silent printing, saved printer choice, and further hardware-specific control remain deferred unless physical validation requires a new phase.
 - Receipt preview and physical output lead with the sale O.R Number (`OR#YYYYMMDD######`) and retain the dash-free internal Order Number as secondary metadata.
-- MISC Orders use the same O.R format and item lines as normal checkout, but the receipt title is `MISC Receipt`, required Reference/Payer/Description are printed, and the grand-total label is `Miscellaneous`.
+- MISC Orders use the same O.R format and item lines as normal checkout, but the receipt title is `MISC Receipt`, Reference and Payer are printed, and Description appears when supplied, and the grand-total label is `Miscellaneous`.
 
 ## Credit Monitoring report
 

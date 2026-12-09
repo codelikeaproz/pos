@@ -1,7 +1,7 @@
 # Graph Report - pos  (2026-12-09)
 
 ## Corpus Check
-- 392 files · ~224,091 words
+- 392 files · ~224,184 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 69 file(s) not represented in the graph (top: .css 45, (none) 18, .ico 3)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `84ce7a5c`
+- Built from commit: `f3a1af17`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -737,7 +737,7 @@ Nodes (3): 14.2 Success response conventions, 14.3 Error response conventions, 1
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `18. Current Phase` connect `18. Current Phase` to `Alert`, `HandOff.md`, `.users`?**
-  _High betweenness centrality (0.181) - this node is a cross-community bridge._
+  _High betweenness centrality (0.183) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `User` (e.g. with `9.3 Employee Management (Phase 10.1)` and `Phase 10.1 deliverables`) actually correct?**
   _`User` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `NonVat`, `VatRegistered`, `Admin` to the rest of the system?**
@@ -749,4 +749,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `StationsPage.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.08069381598793364 - nodes in this community are weakly interconnected._
 - **Why does `Frontend UI cleanup — 2026-09-27` connect `Alert` to `18. Current Phase`?**
-  _High betweenness centrality (0.139) - this node is a cross-community bridge._
+  _High betweenness centrality (0.142) - this node is a cross-community bridge._

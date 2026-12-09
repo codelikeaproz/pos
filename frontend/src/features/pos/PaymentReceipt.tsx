@@ -25,7 +25,7 @@ export function PaymentReceipt({ order }: { order: CheckoutOrder }) {
         {order.transactionType === 'MISC' ? <>
           <div><dt>Reference</dt><dd>{order.miscReferenceNumber}</dd></div>
           <div><dt>Organization / Payer</dt><dd>{order.miscPayerName}</dd></div>
-          <div><dt>Description</dt><dd>{order.miscDescription}</dd></div>
+          {order.miscDescription?.trim() ? <div><dt>Description</dt><dd>{order.miscDescription}</dd></div> : null}
         </> : null}
       </dl>
 

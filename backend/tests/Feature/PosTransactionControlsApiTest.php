@@ -155,14 +155,15 @@ class PosTransactionControlsApiTest extends TestCase
         $first = $this->postJson('/api/pos/checkout', $this->checkoutPayload($item))->assertCreated();
         $miscPayload = $this->checkoutPayload($item, '2.00') + ['transactionType' => 'MISC'];
         $this->postJson('/api/pos/checkout', $miscPayload)
-            ->assertUnprocessable()->assertJsonValidationErrors(['miscReferenceNumber', 'miscPayerName', 'miscDescription']);
+            ->assertUnprocessable()->assertJsonValidationErrors(['miscReferenceNumber', 'miscPayerName']);
         $misc = $this->postJson('/api/pos/checkout', $miscPayload + [
             'miscReferenceNumber' => '05015',
             'miscPayerName' => 'Organization A',
-            'miscDescription' => 'Event liquidation',
+            'miscDescription' => '   ',
         ])->assertCreated()->assertJsonPath('order.transactionType', 'MISC')
             ->assertJsonPath('order.miscReferenceNumber', '05015')
             ->assertJsonPath('order.miscPayerName', 'Organization A')
+            ->assertJsonPath('order.miscDescription', null)
             ->assertJsonPath('order.totalAmount', '50.00')
             ->assertJsonPath('order.orNumber', preg_replace('/000001$/', '000002', $first->json('order.orNumber')));
         $this->postJson('/api/pos/checkout', $this->checkoutPayload($item))->assertCreated()

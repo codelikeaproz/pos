@@ -22,7 +22,7 @@ export function MiscCollectionDialog({ open, value, onClose, onApply, onClear }:
 
   function apply(): void {
     const details = { referenceNumber: referenceNumber.trim(), payerName: payerName.trim(), description: description.trim() }
-    if (!details.referenceNumber || !details.payerName || !details.description) { setError('Complete the Reference Number, Organization / Payer, and Description.'); return }
+    if (!details.referenceNumber || !details.payerName) { setError('Complete the Reference Number and Organization / Payer.'); return }
     onApply(details)
   }
 
@@ -30,7 +30,7 @@ export function MiscCollectionDialog({ open, value, onClose, onApply, onClear }:
     <div className="misc-collection-form">
       <div><Label htmlFor="misc-reference" required>Reference Number</Label><Input id="misc-reference" value={referenceNumber} maxLength={100} onChange={(event) => { setReferenceNumber(event.target.value); setError(null) }} /></div>
       <div><Label htmlFor="misc-payer" required>Organization / Payer</Label><Input id="misc-payer" value={payerName} maxLength={255} onChange={(event) => { setPayerName(event.target.value); setError(null) }} /></div>
-      <div><Label htmlFor="misc-description" required>Description</Label><Input id="misc-description" value={description} maxLength={500} onChange={(event) => { setDescription(event.target.value); setError(null) }} /></div>
+      <div><Label htmlFor="misc-description">Description (optional)</Label><Input id="misc-description" value={description} maxLength={500} onChange={(event) => { setDescription(event.target.value); setError(null) }} /></div>
       {error ? <Alert tone="error">{error}</Alert> : null}
     </div>
   </Modal>

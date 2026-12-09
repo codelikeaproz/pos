@@ -100,7 +100,7 @@ function parseReceipt(value: unknown): ReceiptPrintData | null {
     items: items.filter((item): item is ReceiptItem => item !== null)
   }
   const amounts = [parsed.subtotalAmount, parsed.discountAmount, parsed.totalAmount, parsed.voidAmount, parsed.netAmount, ...(parsed.vatRateSnapshot === null ? [] : [parsed.vatRateSnapshot]), ...(parsed.vatExemptSales === null ? [] : [parsed.vatExemptSales]), ...(paymentMethod === 'cash' ? [parsed.cashReceived, parsed.changeAmount] : [])]
-  if (!parsed.orderNumber || !/^OR#\d{14}$/.test(parsed.orNumber) || !Date.parse(parsed.orderedAt) || !paymentMethod || !station || !cashier || (paymentMethod === 'credit' && !customer) || parsed.items.length !== items.length || parsed.items.length === 0 || amounts.some((amount) => !amount || !decimal(amount)) || (Number(parsed.discountAmount) > 0 && (!parsed.seniorName || !parsed.seniorIdNumber)) || (parsed.transactionType === 'MISC' && (!parsed.miscReferenceNumber || !parsed.miscPayerName || !parsed.miscDescription))) return null
+  if (!parsed.orderNumber || !/^OR#\d{14}$/.test(parsed.orNumber) || !Date.parse(parsed.orderedAt) || !paymentMethod || !station || !cashier || (paymentMethod === 'credit' && !customer) || parsed.items.length !== items.length || parsed.items.length === 0 || amounts.some((amount) => !amount || !decimal(amount)) || (Number(parsed.discountAmount) > 0 && (!parsed.seniorName || !parsed.seniorIdNumber)) || (parsed.transactionType === 'MISC' && (!parsed.miscReferenceNumber || !parsed.miscPayerName))) return null
   return parsed as SaleReceiptPrintData
 }
 
@@ -119,7 +119,7 @@ export function formatPrintReceipt(order: ReceiptPrintData): string {
     ...wrap(`O.R No. : ${order.orNumber}`), ...wrap(`Order   : ${order.orderNumber}`), ...wrap(`Station : ${order.station.name}`),
     ...wrap(`Date    : ${new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.orderedAt))}`),
     ...wrap(`Cashier : ${order.cashier.name}`), ...wrap(`Customer: ${order.customer?.name ?? 'Walk-in'}`),
-    ...(order.transactionType === 'MISC' ? [...wrap(`Ref No. : ${order.miscReferenceNumber}`), ...wrap(`Payer   : ${order.miscPayerName}`), ...wrap(`Details : ${order.miscDescription}`)] : []),
+    ...(order.transactionType === 'MISC' ? [...wrap(`Ref No. : ${order.miscReferenceNumber}`), ...wrap(`Payer   : ${order.miscPayerName}`), ...(order.miscDescription?.trim() ? wrap(`Details : ${order.miscDescription}`) : [])] : []),
     `Payment : ${order.paymentMethod === 'credit' ? 'CREDIT / UTANG' : 'CASH'}`, rule
   ]
   for (const item of order.items) {

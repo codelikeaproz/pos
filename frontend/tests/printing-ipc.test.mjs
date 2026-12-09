@@ -100,6 +100,11 @@ test('POS receipt still dispatches using the original narrow receipt document', 
   assert.match(windows[0].html, /width:67mm/)
   assert.match(windows[0].html, /SALE RECEIPT/)
   assert.equal(windows[0].destroyed, true)
+
+  const misc = { ...receipt, transactionType: 'MISC', miscReferenceNumber: 'REF-1', miscPayerName: 'Organization', miscDescription: null }
+  assert.equal((await handlers.get('receipt:print')(event, misc)).status, 'success')
+  assert.match(windows[1].html, /MISC RECEIPT/)
+  assert.doesNotMatch(windows[1].html, /Details/)
 })
 
 test('Cashier Report prints the selected Station snapshot and escapes historical item text', async () => {

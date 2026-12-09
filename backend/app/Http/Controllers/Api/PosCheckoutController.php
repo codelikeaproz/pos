@@ -156,7 +156,7 @@ class PosCheckoutController extends Controller
                 'transaction_type' => $transactionType,
                 'misc_reference_number' => $transactionType === 'MISC' ? trim((string) $miscReferenceNumber) : null,
                 'misc_payer_name' => $transactionType === 'MISC' ? trim((string) $miscPayerName) : null,
-                'misc_description' => $transactionType === 'MISC' ? trim((string) $miscDescription) : null,
+                'misc_description' => $transactionType === 'MISC' && filled($miscDescription) ? trim($miscDescription) : null,
                 'status' => 'COMPLETED',
                 'customer_count' => $customerCount,
                 'senior_count' => $seniorCount,

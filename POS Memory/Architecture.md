@@ -82,7 +82,7 @@ Operational inventory continues exclusively through Station Inventory and the ex
 
 ### Phase 10.25 — MISC Payment and Cashier Report (2026-11-17)
 
-MISC is an Order classification, not a second transaction aggregate. `orders.transaction_type = MISC` stores the Station/cashier snapshots inherited by every Order plus required `misc_reference_number`, `misc_payer_name`, and `misc_description`. The existing atomic checkout owns Item snapshots, Senior discount, Cash or Credit, stock deduction, inventory movements, daily O.R allocation, and receipt data. Regular Sales reports filter `transaction_type = SALE`; MISC history reads the same immutable Order resources.
+MISC is an Order classification, not a second transaction aggregate. `orders.transaction_type = MISC` stores the Station/cashier snapshots inherited by every Order plus required `misc_reference_number` and `misc_payer_name`, plus optional `misc_description`. The existing atomic checkout owns Item snapshots, Senior discount, Cash or Credit, stock deduction, inventory movements, daily O.R allocation, and receipt data. Regular Sales reports filter `transaction_type = SALE`; MISC history reads the same immutable Order resources.
 
 `CashierReportController` reads Order, Order Item, and void rows for a Manila period and one Station. Admin selects a Station. Other authorized roles derive Station from the authenticated account. The response groups Item quantities and line amounts after voids by historical actor, Item snapshot, Unit, and Unit Price. Each cashier Total includes Order-level discounts. Phase 10.29O.2 adds MISC item lines to the regular sales population.
 

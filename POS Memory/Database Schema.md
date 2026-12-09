@@ -381,6 +381,6 @@ consign_id ->int
 - `orders`: adds `status`, nullable `senior_name`, `senior_id_number`, `voided_by_id`, `voided_at`, and `void_reason`.
 - `order_item_voids`: Order/Order Item FKs, two-decimal quantity and amount, reason, voiding User, void timestamp, and timestamps.
 - `orders.transaction_type`: `SALE` by default or `MISC`; indexed for report separation.
-- `orders.misc_reference_number`, `misc_payer_name`, `misc_description`: nullable for regular Sales and required by checkout when `transaction_type = MISC`. The external reference is searchable and is not unique.
+- `orders.misc_reference_number`, `misc_payer_name`, `misc_description`: nullable for regular Sales. MISC checkout requires the reference and payer. Description is optional. The external reference is searchable and is not unique.
 - MISC uses the existing Order Station, Cashier, Customer, payment, discount, amount, O.R, Item snapshot, and timestamp columns. There is no `misc_collections` table.
 - Existing `tax_settings` and Order tax snapshots remain for history. New checkout is fixed Non-VAT and does not persist an active VAT rate.

@@ -40,11 +40,11 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
       @page {
         size: A4 landscape;
         margin: 12mm 10mm 16mm;
-        @bottom-left { content: "Date and Time Printed: ${manilaDateTime.format(printedAt)}"; font: italic 8pt Arial, sans-serif; }
-        @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial, sans-serif; }
+        @bottom-left { content: "Date and Time Printed: ${manilaDateTime.format(printedAt)}"; font: italic 8pt "Courier New", monospace; }
+        @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Courier New", monospace; }
       }
-      body { margin: 0; color: #000; background: #fff; font: 9pt/1.35 Arial, sans-serif; }
-      header { text-align: center; font: 400 11pt/1.45 Arial, sans-serif; margin-bottom: 12pt; break-after: avoid; }
+      body { margin: 0; color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; }
+      header { text-align: center; font: 400 11pt/1.45 "Courier New", monospace; margin-bottom: 12pt; break-after: avoid; }
       header p { margin: 0; }
       header p:last-child { margin-top: 9pt; }
       table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -52,7 +52,7 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
       tr { break-inside: avoid; }
       th, td { border-bottom: 1px solid #999; text-align: left; vertical-align: top; padding: 4pt 3pt; overflow-wrap: anywhere; }
       th:nth-child(1) { width: 13%; } th:nth-child(2) { width: 11%; } th:nth-child(3) { width: 5%; }
-      th:nth-child(4) { width: 13%; } th:nth-child(5) { width: 16%; } th:nth-child(9) { width: 4%; }
+      th:nth-child(4) { width: 13%; } th:nth-child(5) { width: 15%; } th:nth-child(8) { width: 10%; } th:nth-child(9) { width: 4%; }
       th:nth-child(n+6):nth-child(-n+9), td:nth-child(n+6):nth-child(-n+9) { text-align: right; }
       .total { margin-top: 8pt; text-align: right; break-inside: avoid; }
     </style><header><p>CENTRAL MINDANAO UNIVERSITY</p><p>UNIVERSITY HOMESTAY</p>

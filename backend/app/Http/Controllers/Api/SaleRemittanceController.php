@@ -50,6 +50,7 @@ class SaleRemittanceController extends Controller
         $managerStationId = $this->stationAccess->stationId($request->user());
         $ids = collect($request->validated('order_ids'))->sort()->values();
         $result = DB::transaction(function () use ($ids, $request, $managerStationId) {
+            $this->stationAccess->recheckManager($request->user());
             $orders = Order::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
             if ($orders->count() !== $ids->count()) {
                 abort(409, 'One or more selected Orders no longer exist. Nothing was remitted.');

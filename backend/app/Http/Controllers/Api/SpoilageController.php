@@ -85,6 +85,7 @@ class SpoilageController extends Controller
             $data['stationId'] = $this->stationAccess->stationId($request->user());
         }
         $spoilage = DB::transaction(function () use ($request, $data) {
+            $this->stationAccess->recheckManager($request->user());
             $incidentDate = $data['incidentDate'] ?? CarbonImmutable::now('Asia/Manila')->toDateString();
             $requested = collect($data['items'])->sortBy('itemId')->values();
             Station::query()->whereKey($data['stationId'])->sharedLock()->firstOrFail();
@@ -120,7 +121,12 @@ class SpoilageController extends Controller
                     ? CarbonImmutable::createFromFormat('!Y-m-d', $incidentDate, 'Asia/Manila')->utc()
                     : now(),
             ]);
-            $spoilage->update(['spoilage_number' => 'SPL'.str_replace('-', '', $incidentDate).str_pad((string) $spoilage->id, 6, '0', STR_PAD_LEFT)]);
+            $spoilage->spoilage_number = 'SPL'.str_replace('-', '', $incidentDate).str_pad((string) $spoilage->id, 6, '0', STR_PAD_LEFT);
+            // Explicitly retain the incident timestamp on MariaDB with implicit TIMESTAMP updates.
+            Spoilage::query()->whereKey($spoilage->id)->update([
+                'spoilage_number' => $spoilage->spoilage_number,
+                'spoiled_at' => DB::raw('spoiled_at'),
+            ]);
 
             foreach ($requested as $line) {
                 $item = $items->get($line['itemId']);

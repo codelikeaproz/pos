@@ -14,6 +14,7 @@ use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
 use App\Services\OfficialReceiptNumberService;
+use App\Services\StationAccessService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ use Illuminate\Validation\ValidationException;
 
 class PosCheckoutController extends Controller
 {
+    public function __construct(private readonly StationAccessService $stationAccess) {}
+
     public function store(CheckoutOrderRequest $request, OfficialReceiptNumberService $receiptNumbers): JsonResponse
     {
         $user = $request->user()->loadMissing('station');
@@ -41,6 +44,7 @@ class PosCheckoutController extends Controller
     private function checkout(User $cashier, array $requestedItems, string $paymentMethod, string $transactionType, ?string $miscReferenceNumber, ?string $miscPayerName, ?string $miscDescription, ?string $cashReceived, ?int $customerId, ?int $customerCount, ?int $seniorCount, ?string $seniorName, ?string $seniorIdNumber, OfficialReceiptNumberService $receiptNumbers): Order
     {
         return DB::transaction(function () use ($cashier, $requestedItems, $paymentMethod, $transactionType, $miscReferenceNumber, $miscPayerName, $miscDescription, $cashReceived, $customerId, $customerCount, $seniorCount, $seniorName, $seniorIdNumber, $receiptNumbers) {
+            $this->stationAccess->recheckManager($cashier);
             $customer = $customerId ? Customer::query()->lockForUpdate()->find($customerId) : null;
             if ($paymentMethod === 'credit' && ! $customer) {
                 throw ValidationException::withMessages(['customerId' => ['Select a valid Customer for Credit / Utang.']]);

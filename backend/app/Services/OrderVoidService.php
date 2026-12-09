@@ -79,6 +79,7 @@ class OrderVoidService
 
     private function eligibleOrder(Order $order, User $actor): Order
     {
+        $this->stationAccess->recheckManager($actor);
         $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
         $this->stationAccess->authorize($actor, $locked->station_id);
         abort_if($actor->role->value === 'cashier' && ($actor->station_id !== $locked->station_id || $actor->id !== $locked->cashier_id), 404);

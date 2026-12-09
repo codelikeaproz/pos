@@ -103,19 +103,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/spoilages', [SpoilageController::class, 'store'])->middleware('role:admin,manager');
     Route::get('/spoilages/{spoilage}', [SpoilageController::class, 'show'])->middleware('role:admin,manager');
 
-    Route::get('/prices', [PriceController::class, 'index'])->middleware('role:admin,costing');
-    Route::post('/prices', [PriceController::class, 'store'])->middleware('role:admin,costing');
-    Route::post('/prices/{price}/activate', [PriceController::class, 'activate'])->middleware('role:admin,costing');
-    Route::get('/price-item-options', [PriceController::class, 'options'])->middleware('role:admin,costing');
+    Route::get('/prices', [PriceController::class, 'index'])->middleware('role:admin,costing,manager');
+    Route::post('/prices', [PriceController::class, 'store'])->middleware('role:admin,costing,manager');
+    Route::post('/prices/{price}/activate', [PriceController::class, 'activate'])->middleware('role:admin,costing,manager');
+    Route::get('/price-item-options', [PriceController::class, 'options'])->middleware('role:admin,costing,manager');
     Route::get('/sale-remittances', [SaleRemittanceController::class, 'index'])->middleware('role:admin,accounting,manager');
     Route::post('/sale-remittances', [SaleRemittanceController::class, 'store'])->middleware('role:admin,accounting,manager');
 
     Route::get('/station-items', [StationItemController::class, 'index'])->middleware('role:admin,manager');
     Route::get('/station-item-options', [StationItemController::class, 'options'])->middleware('role:admin,manager');
     Route::apiResource('station-items', StationItemController::class)->except('index')->middleware('admin');
-    Route::get('/notifications', [OperationalNotificationController::class, 'index'])->middleware('role:costing,production');
+    Route::get('/notifications', [OperationalNotificationController::class, 'index'])->middleware('role:costing,production,manager');
     Route::get('/daily-reading', [DailyReadingController::class, 'index'])->middleware('role:admin,costing');
     Route::get('/daily-reading/stations', [DailyReadingController::class, 'stations'])->middleware('admin');
-    Route::patch('/notifications/read-all', [OperationalNotificationController::class, 'readAll'])->middleware('role:costing,production');
-    Route::patch('/notifications/{notification}/read', [OperationalNotificationController::class, 'read'])->middleware('role:costing,production');
+    Route::patch('/notifications/read-all', [OperationalNotificationController::class, 'readAll'])->middleware('role:costing,production,manager');
+    Route::patch('/notifications/{notification}/read', [OperationalNotificationController::class, 'read'])->middleware('role:costing,production,manager');
 });

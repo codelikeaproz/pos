@@ -23,6 +23,8 @@ class OperationalNotificationController extends Controller
             ->where('station_id', $user->station_id)
             ->when($user->role === UserRole::Production, fn ($query) => $query->where('delivered_by_id', $user->id))
             ->when($user->role === UserRole::Costing, fn ($query) => $query->where('status', '!=', Production::STATUS_DRAFT))
+            ->when($user->role === UserRole::Manager, fn ($query) => $query->where(fn ($rows) => $rows
+                ->where('status', '!=', Production::STATUS_DRAFT)->orWhere('delivered_by_id', $user->id)))
             ->get(['id', 'status'])->keyBy('id');
 
         return response()->json([

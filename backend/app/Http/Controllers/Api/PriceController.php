@@ -63,7 +63,7 @@ class PriceController extends Controller
                     'price_conflict' => $item->prices->count() > 1,
                 ]),
             'stations' => $user->role === UserRole::Admin ? Station::query()->orderBy('name')->get(['id', 'name']) : [],
-            'station' => $user->role === UserRole::Costing && $user->station
+            'station' => $user->role !== UserRole::Admin && $user->station
                 ? ['id' => $user->station->id, 'name' => $user->station->name]
                 : null,
         ]);
@@ -73,7 +73,8 @@ class PriceController extends Controller
     {
         $validated = $request->validated();
         $stationId = $this->targetStationId($request, $validated['station_id'] ?? null);
-        $price = DB::transaction(function () use ($validated, $stationId) {
+        $price = DB::transaction(function () use ($request, $validated, $stationId) {
+            $this->stationAccess->recheckManager($request->user());
             Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
             $item = Item::query()->whereKey($validated['item_id'])->lockForUpdate()->firstOrFail();
             abort_unless($item->is_active && $item->approval_status === Item::APPROVAL_APPROVED, 409, 'Approve and activate this Product before setting a Price.');
@@ -97,8 +98,12 @@ class PriceController extends Controller
 
     public function activate(Request $request, Price $price): JsonResponse
     {
+        if ($request->user()->role === UserRole::Manager) {
+            $this->stationAccess->stationId($request->user());
+        }
         $this->stationAccess->authorize($request->user(), $price->station_id);
-        $activePrice = DB::transaction(function () use ($price) {
+        $activePrice = DB::transaction(function () use ($request, $price) {
+            $this->stationAccess->recheckManager($request->user());
             Station::query()->whereKey($price->station_id)->lockForUpdate()->firstOrFail();
             $item = Item::query()->whereKey($price->item_id)->lockForUpdate()->firstOrFail();
             abort_unless($item->is_active && $item->approval_status === Item::APPROVAL_APPROVED, 409, 'Approve and activate this Product before setting a Price.');

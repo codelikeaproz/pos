@@ -55,7 +55,7 @@ class PriceManagementApiTest extends TestCase
 
     public function test_other_roles_are_denied_price_management(): void
     {
-        foreach (['manager', 'endUser', 'accounting', 'production'] as $state) {
+        foreach (['endUser', 'accounting', 'production'] as $state) {
             Sanctum::actingAs(User::factory()->{$state}()->create());
             $this->getJson('/api/prices')->assertForbidden();
             $this->postJson('/api/prices', [])->assertForbidden();

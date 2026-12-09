@@ -44,6 +44,8 @@ class ProductionController extends Controller
         } elseif ($user->role === UserRole::Costing) {
             $query->where('station_id', $this->stationAccess->stationId($user))
                 ->where('status', '!=', Production::STATUS_DRAFT);
+        } elseif ($user->role === UserRole::Manager) {
+            $query->where('station_id', $this->stationAccess->stationId($user));
         } elseif (isset($validated['station_id'])) {
             $query->where('station_id', $validated['station_id']);
         }
@@ -75,7 +77,7 @@ class ProductionController extends Controller
             'stations' => $request->user()->role === UserRole::Admin
                 ? Station::query()->orderBy('name')->get(['id', 'name'])
                 : Station::query()->whereKey($this->stationAccess->stationId($request->user()))->get(['id', 'name']),
-            'items' => Item::query()->availableForProduction($request->user()->role === UserRole::Production ? $request->user() : null)
+            'items' => Item::query()->availableForProduction($request->user()->role === UserRole::Admin ? null : $request->user())
                 ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches->where('name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%")))
                 ->orderBy('name')->limit(50)->get(['id', 'item_code', 'name', 'units_backup', 'approval_status']),
         ]);
@@ -95,6 +97,7 @@ class ProductionController extends Controller
         }
         $data = $request->validated();
         $production = DB::transaction(function () use ($request, $data) {
+            $this->stationAccess->recheckManager($request->user());
             $stationId = $request->user()->role === UserRole::Admin ? ($data['stationId'] ?? null) : $this->stationAccess->stationId($request->user());
             if ($stationId === null) {
                 throw ValidationException::withMessages(['stationId' => ['A Production Station is required.']]);
@@ -128,9 +131,11 @@ class ProductionController extends Controller
         }
         $this->authorizeProduction($request, $production);
         [$production, $recipientCount] = DB::transaction(function () use ($request, $production) {
+            $this->stationAccess->recheckManager($request->user());
             $locked = Production::query()->whereKey($production->id)->lockForUpdate()->firstOrFail();
-            $this->authorizeProduction($request, $locked);
+            $this->authorizeProduction($request, $locked, editing: true);
             abort_unless($locked->status === Production::STATUS_DRAFT, 409, 'Only Draft Production records may be submitted.');
+            $this->checkDraftRevision($request, $locked);
             $station = Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
             $lines = $locked->items()->orderBy('item_id')->lockForUpdate()->get();
             if ($lines->isEmpty()) {
@@ -141,13 +146,15 @@ class ProductionController extends Controller
             }
             $items = Item::query()->whereIn('id', $lines->pluck('item_id'))->orderBy('id')->lockForUpdate()->get();
             $this->validateProducts($items, $lines->count(), $request->user(), $station->id);
+            $this->recordDraftTakeover($locked, $request->user());
+            $locked->submitted_by_id = $request->user()->id;
             $locked->update(['status' => Production::STATUS_PENDING_CONFIRMATION, 'submitted_at' => now()]);
-            $costingUsers = User::query()->where('role', UserRole::Costing->value)->where('station_id', $locked->station_id)->where('is_active', true)->get();
+            $costingUsers = User::query()->whereIn('role', [UserRole::Costing->value, UserRole::Manager->value])->where('station_id', $locked->station_id)->where('is_active', true)->get();
             $productionDate = $locked->production_date ?? $locked->delivered_at->copy()->setTimezone('Asia/Manila')->toDateString();
             foreach ($costingUsers as $costingUser) {
                 OperationalNotification::query()->create([
                     'recipient_user_id' => $costingUser->id, 'type' => 'PRODUCTION_SUBMITTED', 'title' => 'Production Awaiting Confirmation',
-                    'message' => "{$locked->recordedBy->name} submitted {$locked->delivery_number} for confirmation at {$station->name} for {$productionDate} (".$lines->count().' product lines).', 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
+                    'message' => "{$request->user()->name} submitted {$locked->delivery_number} for confirmation at {$station->name} for {$productionDate} (".$lines->count().' product lines).', 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
                 ]);
             }
 
@@ -156,7 +163,7 @@ class ProductionController extends Controller
 
         return response()->json([
             'message' => 'Production submitted for confirmation.',
-            'warning' => $recipientCount === 0 ? 'No active Costing user is assigned to this Station. An Admin can still review the submission.' : null,
+            'warning' => $recipientCount === 0 ? 'No active Costing or Manager user is assigned to this Station. An Admin can still review the submission.' : null,
             'production' => $this->resource($request, $production),
         ]);
     }
@@ -169,9 +176,10 @@ class ProductionController extends Controller
         $this->authorizeProduction($request, $production);
         $data = $request->validated();
         $production = DB::transaction(function () use ($request, $production, $data) {
+            $this->stationAccess->recheckManager($request->user());
             $locked = Production::query()->whereKey($production->id)->lockForUpdate()->firstOrFail();
+            $this->authorizeProduction($request, $locked, editing: true);
             abort_unless($locked->status === Production::STATUS_DRAFT, 409, 'Only Draft Production records may be edited.');
-            $this->authorizeProduction($request, $locked);
             $stationId = $request->user()->role === UserRole::Admin ? ($data['stationId'] ?? null) : $this->stationAccess->stationId($request->user());
             if ($stationId === null) {
                 throw ValidationException::withMessages(['stationId' => ['A Production Station is required.']]);
@@ -180,6 +188,9 @@ class ProductionController extends Controller
             $requested = collect($data['items'])->sortBy('itemId')->values();
             $items = Item::query()->whereIn('id', $requested->pluck('itemId'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $this->validateProducts($items, $requested->count(), $request->user(), $station->id);
+            $this->checkDraftRevision($request, $locked);
+            $this->recordDraftTakeover($locked, $request->user());
+            $locked->draft_revision++;
             $locked->update(['station_id' => $station->id, 'sender_note' => $data['productionNote'] ?? null, 'production_date' => $data['productionDate'] ?? $locked->production_date]);
             $locked->items()->delete();
             foreach ($requested as $line) {
@@ -193,14 +204,38 @@ class ProductionController extends Controller
         return response()->json(['message' => 'Production draft updated.', 'production' => $this->resource($request, $production)]);
     }
 
+    public function destroy(Request $request, Production $production): JsonResponse
+    {
+        $this->authorizeProduction($request, $production);
+        $request->validate(['draftRevision' => ['required', 'integer', 'min:0']]);
+
+        DB::transaction(function () use ($request, $production) {
+            $this->stationAccess->recheckManager($request->user());
+            $locked = Production::query()->lockForUpdate()->findOrFail($production->id);
+            $this->authorizeProduction($request, $locked, editing: true);
+            abort_unless($locked->status === Production::STATUS_DRAFT, 409, 'Only Draft Production records may be removed.');
+            $this->checkDraftRevision($request, $locked);
+
+            $locked->items()->delete();
+            $locked->delete();
+        });
+
+        return response()->json(['message' => 'Production draft removed.']);
+    }
+
     public function confirm(ConfirmProductionRequest $request, Production $production): JsonResponse
     {
-        abort_unless(in_array($request->user()->role, [UserRole::Admin, UserRole::Costing], true), 403);
+        abort_unless(in_array($request->user()->role, [UserRole::Admin, UserRole::Costing, UserRole::Manager], true), 403);
         $this->stationAccess->stationId($request->user());
         $this->stationAccess->authorize($request->user(), $production->station_id);
+        if ($request->user()->role === UserRole::Manager) {
+            $this->authorizeProduction($request, $production);
+        }
         $data = $request->validated();
         $production = DB::transaction(function () use ($request, $production, $data) {
+            $this->stationAccess->recheckManager($request->user());
             $locked = Production::query()->whereKey($production->id)->lockForUpdate()->firstOrFail();
+            $this->authorizeProduction($request, $locked);
             abort_unless($locked->status === Production::STATUS_PENDING_CONFIRMATION, 409, 'This Production record is not awaiting confirmation.');
             $submitted = collect($data['items'])->keyBy('id');
             $lines = $locked->items()->orderBy('item_id')->lockForUpdate()->get();
@@ -210,7 +245,7 @@ class ProductionController extends Controller
             $station = Station::query()->whereKey($locked->station_id)->lockForUpdate()->firstOrFail();
             $stock = StationItem::query()->where('station_id', $locked->station_id)->whereIn('item_id', $lines->pluck('item_id'))->orderBy('item_id')->lockForUpdate()->get()->keyBy('item_id');
             $products = Item::query()->whereIn('id', $lines->pluck('item_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $this->validateProducts($products, $lines->count(), $request->user(), $station->id);
+            $this->validateProducts($products, $lines->count(), $request->user(), $station->id, allowPending: false);
             $prices = Price::query()->where('station_id', $station->id)->whereIn('item_id', $products->keys())
                 ->where('is_active', true)->orderBy('item_id')->lockForUpdate()->get()->groupBy('item_id');
             foreach ($lines as $line) {
@@ -248,15 +283,19 @@ class ProductionController extends Controller
                 InventoryMovement::query()->create(['station_item_id' => $balance->id, 'item_id' => $line->item_id, 'quantity_change' => self::fromCents($confirmed), 'type' => 'PRODUCTION', 'reference_type' => 'production_item', 'reference_id' => $line->id, 'actor_id' => $request->user()->id]);
             }
             $locked->update(['status' => $hasVariance ? Production::STATUS_CONFIRMED_WITH_VARIANCE : Production::STATUS_CONFIRMED, 'received_by_id' => $request->user()->id, 'receiver_note' => $data['confirmationNote'] ?? null, 'received_at' => now()]);
-            OperationalNotification::query()->create([
-                'recipient_user_id' => $locked->delivered_by_id,
-                'type' => $hasVariance ? 'PRODUCTION_CONFIRMED_WITH_VARIANCE' : 'PRODUCTION_CONFIRMED',
-                'title' => $hasVariance ? 'Production Confirmed with Variance' : 'Production Confirmed',
-                'message' => $hasVariance
-                    ? "{$locked->delivery_number} was confirmed with quantity discrepancies. Review the variance notes."
-                    : "{$locked->delivery_number} was confirmed by {$request->user()->name}.",
-                'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
-            ]);
+            $recipients = User::query()->where('station_id', $locked->station_id)->where('role', UserRole::Manager->value)
+                ->where('is_active', true)->pluck('id')->push($locked->delivered_by_id)->unique();
+            foreach ($recipients as $recipient) {
+                OperationalNotification::query()->create([
+                    'recipient_user_id' => $recipient,
+                    'type' => $hasVariance ? 'PRODUCTION_CONFIRMED_WITH_VARIANCE' : 'PRODUCTION_CONFIRMED',
+                    'title' => $hasVariance ? 'Production Confirmed with Variance' : 'Production Confirmed',
+                    'message' => $hasVariance
+                        ? "{$locked->delivery_number} was confirmed with quantity discrepancies. Review the variance notes."
+                        : "{$locked->delivery_number} was confirmed by {$request->user()->name}.",
+                    'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
+                ]);
+            }
 
             return $locked;
         });
@@ -264,12 +303,16 @@ class ProductionController extends Controller
         return response()->json(['message' => 'Production confirmed and inventory posted.', 'production' => $this->resource($request, $production)]);
     }
 
-    private function authorizeProduction(Request $request, Production $production): void
+    private function authorizeProduction(Request $request, Production $production, bool $editing = false): void
     {
         $user = $request->user();
         if ($user->role === UserRole::Production) {
             $this->stationAccess->stationId($user);
             abort_unless($production->delivered_by_id === $user->id && $production->station_id === $user->station_id, 404);
+            abort_if($editing && $production->taken_over_by_id !== null, 409, 'A Manager is continuing this draft.');
+        } elseif ($user->role === UserRole::Manager) {
+            $this->stationAccess->stationId($user);
+            $this->stationAccess->authorize($user, $production->station_id);
         } elseif ($user->role === UserRole::Costing) {
             $this->stationAccess->stationId($user);
             $this->stationAccess->authorize($user, $production->station_id);
@@ -277,11 +320,26 @@ class ProductionController extends Controller
         }
     }
 
-    private function validateProducts(Collection $items, int $count, User $user, int $stationId): void
+    private function checkDraftRevision(Request $request, Production $production): void
+    {
+        $revision = $request->validate(['draftRevision' => ['sometimes', 'required', 'integer', 'min:0']])['draftRevision'] ?? null;
+        abort_if($revision !== null && (int) $revision !== $production->draft_revision, 409, 'This draft changed. Reopen it before continuing.');
+        abort_if($revision === null && $request->user()->role === UserRole::Manager && $production->delivered_by_id !== $request->user()->id, 409, 'Reopen this draft before continuing it.');
+    }
+
+    private function recordDraftTakeover(Production $production, User $user): void
+    {
+        if ($user->role === UserRole::Manager && $production->delivered_by_id !== $user->id && $production->taken_over_by_id !== $user->id) {
+            $production->taken_over_by_id = $user->id;
+            $production->taken_over_at = now();
+        }
+    }
+
+    private function validateProducts(Collection $items, int $count, User $user, int $stationId, bool $allowPending = true): void
     {
         if ($items->count() !== $count || $items->contains(fn (Item $item) => ! $item->is_active || (
             $item->approval_status !== Item::APPROVAL_APPROVED
-            && ! ($user->role === UserRole::Production
+            && ! ($allowPending && in_array($user->role, [UserRole::Production, UserRole::Manager], true)
                 && $item->approval_status === Item::APPROVAL_PENDING
                 && $item->created_by_id === $user->id && $item->requested_by_station_id === $stationId)
         ))) {
@@ -292,7 +350,7 @@ class ProductionController extends Controller
     private function resource(Request $request, Production $production): array
     {
         $production->load(['station', 'recordedBy', 'confirmedBy', 'items.item'])->loadCount('items');
-        if (in_array($request->user()->role, [UserRole::Admin, UserRole::Costing], true)) {
+        if (in_array($request->user()->role, [UserRole::Admin, UserRole::Costing, UserRole::Manager], true)) {
             $production->setRelation('reviewPrices', Price::query()->where('station_id', $production->station_id)
                 ->whereIn('item_id', $production->items->pluck('item_id'))->where('is_active', true)->get()->groupBy('item_id'));
         }

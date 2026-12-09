@@ -1,5 +1,22 @@
 # University HomeStay POS
 
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
+Phase 10.29O.4F reviews the shared Laravel role and Station boundaries across the Manager workspace. Manager-sensitive mutations recheck the active role and assigned Station under the User lock before operating on protected records. User Management rechecks target authority under the target lock. Station reassignment revokes existing tokens.
+
+Phase 10.29O.4E uses the shared workspace routes for all 16 Manager modules. The Manager Dashboard reads an assigned-Station count from existing Production records. Daily Reading derives Manager and Costing scope from the authenticated Station and reuses the existing calculation and print IPC. The workspace remounts by authenticated account, role, and Station.
+
+Phase 10.29O.4D grants Manager access to the shared Credit Payment write path. The transaction checks the Manager’s current authority under a shared User lock, takes the same Customer lock as Credit checkout, and then locks the recorded Order for validation and posting. The POS Customer lookup returns global available credit for checkout. Customer Management balances for Manager and Accounting use the authenticated Station.
+
+Phase 10.29O.4C enables Manager access through the shared Product, Price, Production, and personal notification routes. Manager Price and Production writes reuse the existing transactions. Each new Manager operational mutation rechecks active role and assignment under a User row lock before applying Station and ownership checks.
+
+## Manager authority target
+
+Phase 10.29O.4A defines Manager as the administrator of its assigned Station with future, explicitly enabled Cashier, Accounting, Production, and Costing coverage. Admin retains system-wide authority. The six roles and authenticated Station binding continue to drive Laravel authorization. Phase O.4B enables subordinate administration through the shared User API and page, with role and Station checks before a mutation and under the row lock. Persisted role or password changes revoke tokens. The current route and UI permissions and the planned rollout are recorded in [[references/manager-authority]] and [[references/manager-authority-matrix]].
+
 Phase 10.29O.2 uses one eligible Order population for Cashier Report item rows and cashier totals. It includes regular and MISC sales paid by Cash or Credit / Utang. It reads recorded Station and Cashier, immutable item snapshots, and void records. The shared page, F11, and authorized print output reuse the same response. See [[references/cashier-report]].
 
 Phase 10.29O verified the final six-role release in the supported Laravel and Electron stack. The Electron backend address is build-time configuration: the renderer content security policy adds the HTTP(S) origin from `VITE_API_BASE_URL`; Laravel CORS allows the application's secure `pos://app` origin. Context isolation, sandboxing, and the typed preload bridge remain active. See [[phases/10.29O-end-to-end-verification/CONTEXT]] for actual readiness.

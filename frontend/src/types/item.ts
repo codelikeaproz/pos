@@ -3,6 +3,7 @@ export type Item = {
   item_code: string
   pos_shortcut: number | null
   can_edit: boolean
+  created_by_id: number | null
   name: string
   units_backup: string
   unit: string

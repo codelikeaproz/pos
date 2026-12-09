@@ -1,5 +1,12 @@
 # Production Workflow Reference
 
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
+Phase 10.29O.4C adds assigned-Station Manager Product, Price, and Production operations. See [[phases/10.29O.4C-manager-production-costing/CONTEXT|Phase 10.29O.4C]].
+
 Phase 10.29H completes [[references/notifications|Production notifications]] and adds signed variance with the snapshot unit to finalized detail.
 
 Phase 10.29G verifies atomic posting, duplicate confirmation, first inventory creation, and checkout overlap on MariaDB. The submitted and confirmed snapshots retain their original meanings.
@@ -10,7 +17,7 @@ Production users can create Products that are immediately eligible for drafts. C
 
 Production can correct active Products it created for its assigned Station, including automatically approved Products and its legacy Pending requests. Manual approval ends Production editing. Costing manages the assigned Station's Shortcut Code and sees it before Item Code in Product Management. Existing Production snapshots retain their recorded values.
 
-The Product Management table omits the Approval column. Admin and Costing retain the Approve action for eligible legacy Pending Products.
+The Manager Product Management table shows approval state for pending requests. Admin and Costing retain the Approve action for eligible Pending Products.
 
 Production supersedes the former active Item Delivery interpretation after stakeholder clarification. Historical Phase 10.28 Delivery documents remain accurate records of what existed; this file is current authority.
 
@@ -20,7 +27,8 @@ Production supersedes the former active Item Delivery interpretation after stake
 - Production owns Drafts it recorded and cannot edit another recorder's Draft.
 - Costing confirms only Production for its authenticated Station.
 - Admin may view, record, and confirm globally.
-- Manager, Cashier, and Accounting have no Production workflow access. Production cannot confirm its own record.
+- Manager can create, edit, continue and submit drafts at the assigned Station. Draft takeover preserves the original recorder and records the actual takeover and submission actors. Manager can confirm eligible local submissions including their own.
+- Cashier and Accounting have no Production workflow access. Production cannot confirm its own record.
 
 ## State machine
 
@@ -56,3 +64,7 @@ Application models, routes, resources, payloads, and UI use Production terminolo
 - Phase 10.29F: Costing confirmation and pricing enhancements.
 - Phase 10.29G: final Production inventory posting/POS availability design.
 - Daily Reading remains out of scope.
+
+### Removing an unfinished draft
+
+A draft needs at least one product to save. Clearing the selection leaves a saved draft unchanged. Remove Draft explicitly discards an authorized draft after confirmation. The API checks the current revision, actor, Station and draft status under a lock before removing the draft and its lines.

@@ -4,6 +4,46 @@
 
 # University HomeStay POS
 
+## Phase 10.29O.4G — Full Manager Operational Authority
+
+Production draft follow-up includes current-revision checking, explicit removal of unfinished drafts, protection against empty saves and duplicate clicks, and a solid red confirmation action. The draft columns now live in the original item_deliveries migration. The requested local clean rebuild and seed succeeded. The isolated Electron walkthrough verified editing quantity 20 to 10, submission, empty-save protection and draft removal.
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
+Managers can perform the supported Cashier, Accounting, Production and Costing operations under their own account. Operational and financial records remain scoped to the assigned Station. Global Product and Customer master operations are explicitly authorized. Managers may directly create approved Products in Product Management, create pending Products in Production, approve eligible local requests including their own, and edit or change the active status of global Products. Station Price remains separate.
+
+Managers can continue another employee’s local draft and confirm their own eligible submission. Continue Draft saves the takeover actor and timestamp on the first successful Manager edit or submission, and keeps the original recorder. Submission records the actual submitter. Draft edits use the draft revision and row lock. Confirmation keeps existing validation for approved active Products, compatible units, exactly one active positive Station Price, and notes for quantity variances. Only confirmed quantities post to stock.
+
+Managers can set a shared Customer Credit Limit and use existing activation controls. Customer Management displays Station outstanding, while POS uses global credit capacity. Submission notices reach active local Costing users and Managers. Confirmation and variance notices reach the original recorder and active local Managers with recipient deduplication.
+
+Admin-only system operations and protected accounts remain governed by the existing role boundary. Six roles, sixteen Manager modules and eight Manager Dashboard cards are retained. BIR Phase 10.30 remains on hold.
+
+
+## Phase 10.29O.4F — Manager Authority & Security Verification
+
+The verification phase checks the 16 Manager modules, backend authority, Station isolation, session revocation, financial reports, and transaction locking. Refer to [[phases/10.29O.4F-manager-security-verification/CONTEXT|Phase 10.29O.4F]] and [[references/manager-authority-verification]] for evidence and acceptance classification. The unapproved policy exceptions and deployment gates remain open. BIR 10.30 stays on hold.
+
+## Phase 10.29O.4E — Manager Navigation & Dashboard Reconciliation
+
+The Manager workspace now has 16 sidebar modules. The Dashboard has eight cards, including Active Cashiers and assigned-Station Pending Production. Daily Reading supports scoped historical dates, Refresh and Print. Cashier Report printing and existing operational actions remain available. See [[phases/10.29O.4E-manager-navigation-dashboard/CONTEXT|Phase 10.29O.4E]]. Next is O.4F Manager Authority & Security Verification.
+
+## Phase 10.29O.4D — Manager Accounting Operations
+
+Managers can record partial and full repayments of their Station’s Credit and Credit MISC Orders in shared Credit Monitoring. Payment history names the Manager who recorded it. Manager Customer Management shows Station outstanding and the POS picker uses global credit capacity. The global credit-limit edit policy remains pending. See [[phases/10.29O.4D-manager-accounting-operations/CONTEXT|Phase 10.29O.4D]]. Next is O.4E Manager Navigation & Dashboard Reconciliation.
+
+## Phase 10.29O.4C — Manager Production & Costing Operations
+
+Managers can create pending Product requests, approve eligible requests from other Users at their Station, and manage their Station’s Prices. They can create, edit and submit their own Production drafts and confirm another recorder’s eligible submission at their Station. Existing Price, unit and variance checks govern confirmation. The original recorder receives the result. See [[phases/10.29O.4C-manager-production-costing/CONTEXT|Phase 10.29O.4C]] for verification and open policies. Next is O.4D Manager Accounting Operations.
+
+## Phase 10.29O.4B — Manager User Management
+
+The shared User Management page now lets Managers list, filter, create, edit, reset passwords, reassign roles and change status for Cashier, Accounting, Production and Costing Users at their assigned Station. The server enforces Station assignment and protects Admin, Manager and foreign accounts. Staff role changes revoke existing tokens and preserve the User ID and historical actor references. See [[references/user-management]] and [[phases/10.29O.4B-manager-user-management/CONTEXT]]. The next phase is O.4C Manager Production and Costing Operations.
+
+## Phase 10.29O.4A — Manager Role and Authority Revision
+
+The Manager target is assigned-Station administration and authorized operational coverage for absent Cashier, Accounting, Production, and Costing staff, using the Manager’s own account. Existing Cashier Management still manages only own-Station Cashiers. This phase records the endpoint and workspace inventory and tightens staff mutations and existing Customer credit-limit protections. See [[phases/10.29O.4A-manager-authority-revision/CONTEXT]] for verification and open decisions. Phase 10.29O.4B covers subordinate User Management after review.
+
 ## Phase 10.29O.3 — Cashier Report Summary
 
 Each Cashier Report group shows Subtotal, Senior Discounts, and the existing net Total on the shared page, in F11, and on authorized print output. Discount amounts come from stored eligible Orders and count once per Order. Daily Reading displays both dates in the Cashier Report format and retains its original categories and totals. See [[phases/10.29O.3-cashier-report-summary/CONTEXT]].

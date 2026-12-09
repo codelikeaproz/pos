@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Customer;
 use App\Models\Item;
 use App\Models\Order;
+use App\Models\Price;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
@@ -44,7 +46,7 @@ class ManagerStationScopeApiTest extends TestCase
         Sanctum::actingAs($admin);
 
         $input = ['name' => 'Manager', 'email' => 'manager@example.com', 'password' => 'secure-password', 'password_confirmation' => 'secure-password', 'role' => 'manager', 'sex' => 'male'];
-        $this->postJson('/api/users', $input)->assertUnprocessable()->assertJsonValidationErrors('station_id');
+        $this->postJson('/api/users', [...$input, 'credit_limit' => '2.999'])->assertUnprocessable()->assertJsonValidationErrors('station_id');
         $this->postJson('/api/users', $input + ['station_id' => 999999])->assertUnprocessable()->assertJsonValidationErrors('station_id');
         $this->postJson('/api/users', $input + ['station_id' => $station->id])->assertCreated()->assertJsonPath('user.station.id', $station->id);
 
@@ -69,6 +71,11 @@ class ManagerStationScopeApiTest extends TestCase
         $this->getJson("/api/reports/sales/{$ownOrder->id}")->assertOk();
         $this->getJson("/api/reports/sales/{$otherOrder->id}")->assertNotFound();
 
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $otherStation->id]));
+        $this->getJson("/api/orders?station_id={$ownStation->id}")->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $otherOrder->id);
+        $this->getJson("/api/orders/{$ownOrder->id}")->assertNotFound();
+
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->getJson("/api/orders?station_id={$otherStation->id}")->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $otherOrder->id);
@@ -89,6 +96,59 @@ class ManagerStationScopeApiTest extends TestCase
         $this->getJson('/api/or-transactions')->assertConflict();
         $this->getJson("/api/or-transactions/{$otherOrder->id}")->assertConflict();
         $this->getJson("/api/reports/sales/{$otherOrder->id}")->assertConflict();
+    }
+
+    public function test_manager_can_create_and_update_the_global_credit_limit(): void
+    {
+        $station = Station::query()->create(['name' => 'Own', 'location' => 'Own']);
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+        $input = ['first_name' => 'Test', 'last_name' => 'Customer', 'address' => 'Main', 'credit_limit' => '9999.00'];
+        $id = $this->postJson('/api/customers', $input)->assertCreated()->assertJsonPath('customer.creditLimit', '9999.00')->json('customer.id');
+        $this->putJson("/api/customers/{$id}", [...$input, 'credit_limit' => '2.999'])->assertUnprocessable()->assertJsonValidationErrors('credit_limit');
+        $input['credit_limit'] = '750.00';
+        $this->putJson("/api/customers/{$id}", [...$input, 'address' => 'Updated'])->assertOk()
+            ->assertJsonPath('customer.address', 'Updated')->assertJsonPath('customer.creditLimit', '750.00');
+        $this->assertDatabaseHas('customers', ['id' => $id, 'credit_limit' => '750.00']);
+    }
+
+    public function test_unassigned_manager_cannot_access_customer_management(): void
+    {
+        $customer = Customer::query()->create(['name' => 'Test Customer', 'address' => 'Main', 'credit_limit' => '500.00']);
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => null]));
+        $input = ['first_name' => 'Test', 'last_name' => 'Customer', 'address' => 'Main'];
+        $this->getJson('/api/customers')->assertConflict();
+        $this->postJson('/api/customers', $input)->assertConflict();
+        $this->putJson("/api/customers/{$customer->id}", $input)->assertConflict();
+        $this->patchJson("/api/customers/{$customer->id}/status", ['is_active' => false])->assertConflict();
+    }
+
+    public function test_manager_cannot_use_deferred_or_admin_only_routes(): void
+    {
+        [$station, , $manager] = $this->orders();
+        Sanctum::actingAs($manager);
+        foreach (['accounting-dashboard', 'stations'] as $route) {
+            $this->getJson("/api/{$route}?station_id={$station->id}")->assertForbidden();
+        }
+    }
+
+    public function test_manager_checkout_keeps_actual_actor_in_station_cashier_report(): void
+    {
+        [$station, $foreignStation, $manager, $ownOrder, $foreignOrder] = $this->orders();
+        $item = $ownOrder->orderItems()->firstOrFail();
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $item->item_id, 'amount' => '15.00', 'is_active' => true]);
+        Sanctum::actingAs($manager);
+
+        $saleId = $this->postJson('/api/pos/checkout', [
+            'station_id' => $foreignStation->id, 'cashier_id' => $foreignOrder->cashier_id,
+            'items' => [['itemId' => $item->item_id, 'quantity' => '1.00', 'expectedUnitPrice' => '15.00']],
+            'paymentMethod' => 'cash', 'cashReceived' => '15.00',
+        ])->assertCreated()->json('order.id');
+        $this->assertDatabaseHas('orders', ['id' => $saleId, 'station_id' => $station->id, 'cashier_id' => $manager->id]);
+        $response = $this->getJson("/api/reports/cashiers?station_id={$foreignStation->id}")->assertOk()
+            ->assertJsonPath('filters.stationId', $station->id);
+        $actors = array_column(array_column($response->json('cashiers'), 'cashier'), 'id');
+        $this->assertContains($manager->id, $actors);
+        $this->assertNotContains($foreignOrder->cashier_id, $actors);
     }
 
     /** @return array{Station, Station, User, Order, Order, StationItem} */

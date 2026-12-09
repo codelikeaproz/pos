@@ -1,5 +1,22 @@
 # POS Memory Context Router
 
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
+Manager authorization and acceptance evidence are recorded in [[phases/10.29O.4F-manager-security-verification/CONTEXT|Phase 10.29O.4F]] and [[references/manager-authority-verification]]. The endpoint catalog is in [[references/manager-authority-matrix]].
+
+Manager workspace, Dashboard and reporting reconciliation are documented in [[phases/10.29O.4E-manager-navigation-dashboard/CONTEXT|Phase 10.29O.4E]], [[references/role-workspaces]], and [[references/daily-reading]].
+
+Manager Accounting Operations are documented in [[phases/10.29O.4D-manager-accounting-operations/CONTEXT|Phase 10.29O.4D]], [[references/accounting]], [[references/customers]], and [[references/credit-payments]].
+
+Manager Product, Price, and Production authority is documented in [[phases/10.29O.4C-manager-production-costing/CONTEXT|Phase 10.29O.4C]], [[references/manager-authority]], and [[references/production]].
+
+Manager User Management is documented in [[references/user-management]] and [[phases/10.29O.4B-manager-user-management/CONTEXT|Phase 10.29O.4B]].
+
+Manager authority and rollout are documented in [[references/manager-authority]], [[references/manager-authority-matrix]], and [[phases/10.29O.4A-manager-authority-revision/CONTEXT|Phase 10.29O.4A]].
+
 Current Cashier Report summary and discount transparency: [[phases/10.29O.3-cashier-report-summary/CONTEXT|Phase 10.29O.3]].
 
 Current Cashier Report transaction coverage: [[references/cashier-report|Cashier Report]] and [[phases/10.29O.2-cashier-report-transaction-coverage/CONTEXT|Phase 10.29O.2]].

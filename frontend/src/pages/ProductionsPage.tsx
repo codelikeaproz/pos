@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
@@ -15,8 +15,8 @@ import { currentManilaDateTimeLocal, formatManilaDateTime } from '../lib/dateTim
 import { AppIcons, iconSize } from '../lib/icons'
 import { formatQuantity } from '../lib/posCalculations'
 import { createItem, loadItem, loadItems } from '../services/itemService'
-import { getUserFacingApiMessage } from '../services/apiClient'
-import { confirmProduction, createProduction, loadProduction, loadProductionOptions, loadProductions, submitProduction, updateProduction } from '../services/productionService'
+import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
+import { confirmProduction, createProduction, loadProduction, loadProductionOptions, loadProductions, removeProductionDraft, submitProduction, updateProduction } from '../services/productionService'
 import type { Production, ProductionList, ProductionOptions, ProductionStatus } from '../types/production'
 import { ProductionReviewAction } from '../features/production/ProductionReviewAction'
 import { ITEM_UNITS, mergeUnitSuggestions, type Item, type ItemInput } from '../types/item'
@@ -44,11 +44,13 @@ const confirmationPreview = (reported: string, confirmed: string) => {
 export function ProductionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { currentUser } = useAuth()
-  const canSend = currentUser?.role === 'admin' || currentUser?.role === 'production'
-  const canConfirm = currentUser?.role === 'admin' || currentUser?.role === 'costing'
+  const isManager = currentUser?.role === 'manager'
+  const isStationRecorder = isManager || currentUser?.role === 'production'
+  const canSend = currentUser?.role === 'admin' || isStationRecorder
+  const canReview = currentUser?.role === 'admin' || currentUser?.role === 'costing' || isManager
   const [list, setList] = useState(EMPTY)
   const [options, setOptions] = useState(NO_OPTIONS)
-  const [status, setStatus] = useState(currentUser?.role === 'costing' ? 'PENDING_CONFIRMATION' : '')
+  const [status, setStatus] = useState(currentUser?.role === 'costing' || isManager ? 'PENDING_CONFIRMATION' : '')
   const [stationFilter, setStationFilter] = useState('')
   const [review, setReview] = useState<{ item: Item | null; priceItemId: number | null } | null>(null)
   const [from, setFrom] = useState('')
@@ -66,8 +68,11 @@ export function ProductionsPage() {
   const [productionNote, setProductionNote] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
   const [creating, setCreating] = useState(false)
+  const [draftRevision, setDraftRevision] = useState(0)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [detail, setDetail] = useState<Production | null>(null)
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
+  const draftMutationInFlight = useRef(false)
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
   const [submissionWarning, setSubmissionWarning] = useState<string | null>(null)
   const [confirmingProduction, setConfirmingProduction] = useState(false)
@@ -76,6 +81,7 @@ export function ProductionsPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const canConfirm = canReview
   const productFormOpen = addingProduct || Boolean(review?.item)
 
   useEffect(() => {
@@ -95,7 +101,7 @@ export function ProductionsPage() {
   useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setSearch(searchInput.trim()) }, 350); return () => window.clearTimeout(timer) }, [searchInput])
   useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort() }, [refresh])
   useEffect(() => { const timer = window.setTimeout(() => setItemSearch(itemSearchInput.trim()), 300); return () => window.clearTimeout(timer) }, [itemSearchInput])
-  useEffect(() => { if (!canSend) return; const controller = new AbortController(); void loadProductionOptions('', itemSearch, controller.signal).then((value) => { setOptions(value); if (currentUser?.role === 'production' && value.stations[0]) setStationId(String(value.stations[0].id)) }).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) }); return () => controller.abort() }, [canSend, currentUser?.role, itemSearch])
+  useEffect(() => { if (!canSend) return; const controller = new AbortController(); void loadProductionOptions('', itemSearch, controller.signal).then((value) => { setOptions(value); if (isStationRecorder && value.stations[0]) setStationId(String(value.stations[0].id)) }).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) }); return () => controller.abort() }, [canSend, isStationRecorder, itemSearch])
   useEffect(() => {
     const id = Number(searchParams.get('production'))
     if (!Number.isInteger(id) || id < 1) return
@@ -104,20 +110,18 @@ export function ProductionsPage() {
     const controller = new AbortController()
     void loadProduction(id, controller.signal).then((value) => {
       if (controller.signal.aborted) return
-      setDetail(value)
-      setConfirmation((value.items ?? []).map((line) => ({ id: line.id, quantityConfirmed: '', confirmationNote: '' })))
-      setConfirmationNote('')
+      showProductionDetail(value)
       setSearchParams({}, { replace: true })
     }).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) })
     return () => controller.abort()
   }, [searchParams, setSearchParams])
 
-  async function view(row: Production) { try { const value = await loadProduction(row.id); setDetail(value); setConfirmation((value.items ?? []).map((line) => ({ id: line.id, quantityConfirmed: '', confirmationNote: '' }))); setConfirmationNote('') } catch (failure) { setError(getUserFacingApiMessage(failure)) } }
+  async function view(row: Production) { setError(null); try { const value = await loadProduction(row.id); showProductionDetail(value) } catch (failure) { setError(getUserFacingApiMessage(failure)) } }
   async function addProduct(input: ItemInput) {
     setSubmitting(true)
     setError(null)
     try {
-      const { item } = await createItem(input)
+      const { item } = await createItem(input, isManager)
       setCart((lines) => [...lines, { ...item, quantity: '' }])
       setAddingProduct(false)
     } catch (failure) {
@@ -127,30 +131,87 @@ export function ProductionsPage() {
     }
   }
   async function saveDraft() {
-    if (!stationId || cart.length === 0 || cart.some((line) => !validReported(line.quantity))) { setError('Choose a Production Station and enter a positive reported quantity with no more than two decimals for every selected Product.'); return }
-    setSubmitting(true); try { const value = editingId ? await updateProduction(editingId, Number(stationId), productionDate, productionNote, cart.map((line) => ({ itemId: line.id, quantity: line.quantity }))) : await createProduction(Number(stationId), productionDate, productionNote, cart.map((line) => ({ itemId: line.id, quantity: line.quantity }))); setCreating(false); setEditingId(null); setDetail(value); setCart([]); setProductionNote(''); await refresh() } catch (failure) { setError(getUserFacingApiMessage(failure)) } finally { setSubmitting(false) }
+    if (draftMutationInFlight.current) return
+    if (cart.length === 0) { setError(editingId ? 'Select at least one product to save. Use Remove Draft to discard this draft.' : 'Select at least one product to create a draft.'); return }
+    if (!stationId || cart.some((line) => !validReported(line.quantity))) { setError('Choose a Production Station and enter a positive reported quantity with no more than two decimals for every selected Product.'); return }
+    setError(null)
+    const items = cart.map((line) => ({ itemId: line.id, quantity: line.quantity }))
+    draftMutationInFlight.current = true
+    setSubmitting(true)
+    try {
+      const saved = editingId
+        ? await updateProduction(editingId, Number(stationId), productionDate, productionNote, items, draftRevision)
+        : await createProduction(Number(stationId), productionDate, productionNote, items)
+      setCreating(false)
+      setEditingId(null)
+      setDetail(saved)
+      setCart([])
+      setProductionNote('')
+      await refresh()
+    } catch (failure) {
+      setError(getUserFacingApiMessage(failure))
+    } finally {
+      draftMutationInFlight.current = false
+      setSubmitting(false)
+    }
   }
   function editDraft() {
     if (!detail?.items) return
     setProductionDate(detail.productionDate); setStationId(String(detail.station.id)); setProductionNote(detail.productionNote ?? ''); setItemSearchInput('')
     setCart(detail.items.map((line) => ({ id: line.itemId, item_code: line.itemCode, name: line.itemName, units_backup: line.unit, approval_status: line.approvalStatus ?? undefined, quantity: line.quantityReported })))
+    setDraftRevision(detail.draftRevision)
     setEditingId(detail.id); setDetail(null); setCreating(true); setError(null)
   }
+  function showProductionDetail(production: Production) {
+    setDetail(production)
+    setConfirmation((production.items ?? []).map((line) => ({ id: line.id, quantityConfirmed: '', confirmationNote: '' })))
+    setConfirmationNote('')
+  }
   async function submitDraft() {
-    if (!detail) return
-    const id = detail.id
+    if (!detail || draftMutationInFlight.current) return
+    draftMutationInFlight.current = true
+    const { id, draftRevision: reviewedRevision } = detail
+    setError(null)
     setSubmitting(true)
     try {
-      const { production, warning } = await submitProduction(id)
-      setDetail(production)
+      const { production, warning } = await submitProduction(id, reviewedRevision)
+      showProductionDetail(production)
       setSubmissionWarning(warning)
       await refresh()
     } catch (failure) {
       setError(getUserFacingApiMessage(failure))
-      try { setDetail(await loadProduction(id)) } catch { /* Keep the current detail if refresh also fails. */ }
+      try {
+        const current = await loadProduction(id)
+        showProductionDetail(current)
+        if (failure instanceof ApiError && failure.status === 409 && current.status === 'DRAFT' && current.draftRevision !== reviewedRevision) {
+          setError('A newer version of this draft is shown below. Review the quantities before submitting.')
+        }
+      } catch { /* Preserve the original error if the refresh fails. */ }
     } finally {
+      draftMutationInFlight.current = false
       setSubmitting(false)
       setConfirmingSubmit(false)
+    }
+  }
+  async function removeDraft() {
+    const draft = detail ?? (editingId ? { id: editingId, draftRevision } : null)
+    if (!draft || draftMutationInFlight.current) return
+    draftMutationInFlight.current = true
+    setSubmitting(true)
+    setError(null)
+    try {
+      await removeProductionDraft(draft.id, draft.draftRevision)
+      setDetail(null)
+      setCreating(false)
+      setEditingId(null)
+      setCart([])
+      await refresh()
+    } catch (failure) {
+      setError(getUserFacingApiMessage(failure))
+    } finally {
+      draftMutationInFlight.current = false
+      setSubmitting(false)
+      setConfirmingRemove(false)
     }
   }
   async function openProductReview(itemId: number) {
@@ -237,7 +298,7 @@ export function ProductionsPage() {
     { key: 'note', header: 'Confirmation Note', render: (row) => { const current = confirmation.find((item) => item.id === row.id); const preview = confirmationPreview(row.quantityReported, current?.quantityConfirmed ?? ''); const required = preview?.result === 'SHORT' || preview?.result === 'OVER'; return <Input aria-label={`Confirmation note for ${row.itemName}${required ? ' (required)' : ''}`} value={current?.confirmationNote ?? ''} placeholder={required ? 'Required for variance' : 'Optional'} onChange={(event) => setConfirmation((items) => items.map((item) => item.id === row.id ? { ...item, confirmationNote: event.target.value } : item))} /> } }
   ]
 
-  return <section className="page productions-page"><header className="page__header"><div><h1 className="page__title">Production</h1><p className="page__description">{currentUser?.role === 'costing' ? `Confirm reported Production for ${currentUser.station?.name ?? 'your Station'}.` : currentUser?.role === 'production' ? `Record Production for ${currentUser.station?.name ?? 'your assigned Station'}.` : 'Record and review Station Production.'}</p></div>{canSend ? <Button onClick={() => { setCreating(true); setEditingId(null); setStationId(currentUser?.role === 'production' && currentUser.station ? String(currentUser.station.id) : ''); setCart([]); setProductionDate(currentManilaDateTimeLocal().slice(0, 10)); setProductionNote(''); setItemSearchInput(''); setError(null) }} icon={<AppIcons.add size={iconSize} />}>New Production</Button> : null}</header>
+  return <section className="page productions-page"><header className="page__header"><div><h1 className="page__title">Production</h1><p className="page__description">{currentUser?.role === 'costing' ? `Confirm reported Production for ${currentUser.station?.name ?? 'your Station'}.` : currentUser?.role === 'production' ? `Record Production for ${currentUser.station?.name ?? 'your assigned Station'}.` : 'Record and review Station Production.'}</p></div>{canSend ? <Button onClick={() => { setCreating(true); setEditingId(null); setStationId(isStationRecorder && currentUser?.station ? String(currentUser.station.id) : ''); setCart([]); setProductionDate(currentManilaDateTimeLocal().slice(0, 10)); setProductionNote(''); setItemSearchInput(''); setError(null) }} icon={<AppIcons.add size={iconSize} />}>New Production</Button> : null}</header>
     <div className="page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => setSearchInput('')} placeholder="Search Production number, Product name, or Item Code…" label="Search Production" />
       <div><Label htmlFor="production-status">Status</Label><select id="production-status" className="ui-input" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}><option value="">All statuses</option>{(['DRAFT', 'PENDING_CONFIRMATION', 'CONFIRMED', 'CONFIRMED_WITH_VARIANCE'] as const).filter((value) => canSend || value !== 'DRAFT').map((value) => <option key={value} value={value}>{productionStatusLabel(value)}</option>)}</select></div>
@@ -258,12 +319,12 @@ export function ProductionsPage() {
       <Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Production" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} />
     </>}
 
-    <Modal open={creating} size="large" title={editingId ? 'Edit Production Draft' : 'New Production Draft'} onClose={() => !submitting && setCreating(false)} actions={<Button disabled={submitting} onClick={() => void saveDraft()}>Save Draft</Button>}>
+    <Modal open={creating} size="large" title={editingId ? 'Edit Production Draft' : 'New Production Draft'} onClose={() => !submitting && setCreating(false)} actions={<>{editingId ? <Button variant="outline" className="production-remove-draft" disabled={submitting} onClick={() => setConfirmingRemove(true)}>Remove Draft</Button> : null}<Button disabled={submitting} onClick={() => void saveDraft()}>Save Draft</Button></>}>
       {error ? <Alert tone="error">{error}</Alert> : null}
       <div className="production-form">
         <div>
           <Label htmlFor="production-station" required>Production Station</Label>
-          <select id="production-station" className="ui-input" value={stationId} disabled={currentUser?.role === 'production'} onChange={(event) => setStationId(event.target.value)}>
+          <select id="production-station" className="ui-input" value={stationId} disabled={isStationRecorder} onChange={(event) => setStationId(event.target.value)}>
             <option value="">Select Station</option>
             {options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
           </select>
@@ -278,17 +339,17 @@ export function ProductionsPage() {
           <span className="ui-label">Search Products</span>
           <SearchField value={itemSearchInput} onChange={setItemSearchInput} onClear={() => setItemSearchInput('')} placeholder="Search Product code or name..." label="Search Production Products" />
         </div>
-        {currentUser?.role === 'production' ? <Button variant="danger" disabled={submitting} onClick={() => { setAddingProduct(true); setError(null) }}>New Product</Button> : null}
+        {isStationRecorder ? <Button variant="danger" disabled={submitting} onClick={() => { setAddingProduct(true); setError(null) }}>{isManager ? 'Request Product' : 'New Product'}</Button> : null}
       </div>
       <div className="production-workspace"><section className="production-workspace__available"><h3>Available Products</h3><Table columns={availableColumns} rows={options.items} rowKey={(row) => String(row.id)} emptyMessage="No available Products." /></section><section className="production-workspace__selected"><h3>Selected Products</h3><Table columns={selectedColumns} rows={cart} rowKey={(row) => String(row.id)} emptyMessage="No Products selected." /></section></div>
       <div className="production-note"><Label htmlFor="production-note">Production Note</Label><Input id="production-note" value={productionNote} onChange={(event) => setProductionNote(event.target.value)} /></div>
     </Modal>
 
-    <Modal open={addingProduct} title="New Product" onClose={() => !submitting && setAddingProduct(false)} actions={<Button type="submit" form="production-new-product" disabled={submitting}>Create Product</Button>}>
+    <Modal open={addingProduct} title={isManager ? 'Request Product' : 'New Product'} onClose={() => !submitting && setAddingProduct(false)} actions={<Button type="submit" form="production-new-product" disabled={submitting}>{isManager ? 'Save Request' : 'Create Product'}</Button>}>
       {error ? <Alert tone="error">{error}</Alert> : null}
       {addingProduct ? <ItemForm formId="production-new-product" errors={{}} unitSuggestions={unitSuggestions} disabled={submitting} showStatus={false} showShortcut={false} onSubmit={(input) => void addProduct(input)} /> : null}
     </Modal>
-    <Modal open={detail !== null} size="wide" title={detail?.productionNumber ?? 'Production Details'} onClose={() => !submitting && setDetail(null)} actions={detail?.status === 'DRAFT' && canSend ? <><Button variant="outline" disabled={submitting} onClick={editDraft}>Edit Draft</Button><Button disabled={submitting} onClick={() => setConfirmingSubmit(true)}>Submit Production</Button></> : detail?.status === 'PENDING_CONFIRMATION' && canConfirm ? <Button disabled={!canFinalize} onClick={() => setConfirmingProduction(true)}>Confirm Production</Button> : undefined}>
+    <Modal open={detail !== null} size="wide" title={detail?.productionNumber ?? 'Production Details'} onClose={() => !submitting && setDetail(null)} actions={detail?.status === 'DRAFT' && canSend && (currentUser?.role !== 'production' || !detail.takenOverById) ? <><Button variant="outline" className="production-remove-draft" disabled={submitting} onClick={() => setConfirmingRemove(true)}>Remove Draft</Button><Button variant="outline" disabled={submitting} onClick={editDraft}>{isManager && detail.recordedBy.id !== currentUser.id ? "Continue Draft" : "Edit Draft"}</Button><Button disabled={submitting} onClick={() => setConfirmingSubmit(true)}>Submit Production</Button></> : detail?.status === 'PENDING_CONFIRMATION' && canConfirm ? <Button disabled={!canFinalize} onClick={() => setConfirmingProduction(true)}>Confirm Production</Button> : undefined}>
       {error ? <Alert tone="error">{error}</Alert> : null}
       {detail ? <><div className="production-detail-meta"><p><span>Production Station</span>{detail.station.name}</p><p><span>Production Date</span>{detail.productionDate}</p><p><span>Recorded By</span>{detail.recordedBy.name}</p><p><span>Status</span>{productionStatusLabel(detail.status)}</p><p><span>Submitted</span>{detail.submittedAt ? formatManilaDateTime(detail.submittedAt) : '—'}</p><p><span>Production Note</span>{detail.productionNote || '—'}</p>{detail.confirmedBy ? <p><span>Confirmed By</span>{detail.confirmedBy.name}</p> : null}{detail.confirmedAt ? <p><span>Confirmed</span>{formatManilaDateTime(detail.confirmedAt)}</p> : null}{detail.confirmedAt ? <p><span>Overall Confirmation Note</span>{detail.confirmationNote || '—'}</p> : null}</div>
         {detail.status === 'PENDING_CONFIRMATION' && canConfirm ? <div className="production-confirmation-grid"><section aria-label="Product readiness">
@@ -305,7 +366,10 @@ export function ProductionsPage() {
         <div><Button variant="danger" disabled={submitting} onClick={() => setConfirmation((entries) => entries.map((entry) => ({ ...entry, quantityConfirmed: detail.items?.find((line) => line.id === entry.id)?.quantityReported ?? '' })))}>Match Reported Quantities</Button></div>
         <div className="production-confirmation-table"><Table columns={confirmationColumns} rows={detail.items ?? []} rowKey={(row) => String(row.id)} emptyMessage="No Production items." /></div><div className="production-confirmation-overall"><Label htmlFor="confirmation-note">Overall Confirmation Note</Label><Input id="confirmation-note" value={confirmationNote} onChange={(event) => setConfirmationNote(event.target.value)} /></div></div> : <Table columns={detailColumns} rows={detail.items ?? []} rowKey={(row) => String(row.id)} emptyMessage="No Production items." />}</> : null}
     </Modal>
-    <Modal open={confirmingSubmit} title="Submit Production?" onClose={() => !submitting && setConfirmingSubmit(false)} actions={<Button disabled={submitting} onClick={() => void submitDraft()}>{submitting ? 'Submitting…' : 'Submit Production'}</Button>}><p>The Production Station, Products, and reported quantities will be frozen. Costing or an Admin will confirm the report.</p></Modal>
+    <Modal open={confirmingRemove} title="Remove Production Draft?" onClose={() => !submitting && setConfirmingRemove(false)} actions={<Button variant="danger" disabled={submitting} onClick={() => void removeDraft()}>Remove Draft</Button>}>
+      <p>This permanently removes the draft and its selected products.</p>
+    </Modal>
+    <Modal open={confirmingSubmit} title="Submit Production?" onClose={() => !submitting && setConfirmingSubmit(false)} actions={<Button disabled={submitting} onClick={() => void submitDraft()}>{submitting ? 'Submitting…' : 'Submit Production'}</Button>}><p>The Production Station, Products, and reported quantities will be frozen. An authorized reviewer will confirm the report.</p></Modal>
     {detail && review ? <ProductionReviewAction production={detail} {...review} unitSuggestions={unitSuggestions} onClose={() => setReview(null)} onRefresh={async () => setDetail(await loadProduction(detail.id))} /> : null}
     <Modal open={confirmingProduction} title="Confirm Production?" onClose={() => !submitting && setConfirmingProduction(false)} actions={<Button disabled={!canFinalize} onClick={() => void finalizeConfirmation()}>{submitting ? 'Confirming…' : 'Confirm Production'}</Button>}>
       <p>Confirmed quantities will be added to Station Inventory. The Production record will become final and read-only.</p>

@@ -21,8 +21,8 @@ export async function loadProduction(id: number, signal?: AbortSignal): Promise<
   return result.production
 }
 
-export async function updateProduction(id: number, stationId: number, productionDate: string, productionNote: string, items: Array<{ itemId: number; quantity: string }>): Promise<Production> {
-  const result = await apiRequest<{ production: Production }>(`/api/productions/${id}`, { method: 'PUT', body: { stationId, productionDate, productionNote: productionNote || null, items } })
+export async function updateProduction(id: number, stationId: number, productionDate: string, productionNote: string, items: Array<{ itemId: number; quantity: string }>, draftRevision: number): Promise<Production> {
+  const result = await apiRequest<{ production: Production }>(`/api/productions/${id}`, { method: 'PUT', body: { stationId, productionDate, productionNote: productionNote || null, items, draftRevision } })
   return result.production
 }
 
@@ -31,8 +31,12 @@ export async function createProduction(stationId: number, productionDate: string
   return result.production
 }
 
-export async function submitProduction(id: number): Promise<{ production: Production; warning: string | null }> {
-  return apiRequest(`/api/productions/${id}/submit`, { method: 'POST' })
+export async function removeProductionDraft(id: number, draftRevision: number): Promise<void> {
+  await apiRequest(`/api/productions/${id}`, { method: 'DELETE', body: { draftRevision } })
+}
+
+export async function submitProduction(id: number, draftRevision: number): Promise<{ production: Production; warning: string | null }> {
+  return apiRequest(`/api/productions/${id}/submit`, { method: 'POST', body: { draftRevision } })
 }
 
 export async function confirmProduction(id: number, confirmationNote: string, items: Array<{ id: number; quantityConfirmed: string; confirmationNote: string }>): Promise<Production> {

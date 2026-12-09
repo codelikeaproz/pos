@@ -1,5 +1,16 @@
 # Deferred Work Register
 
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
+O.4G resolves the Manager Product, Production, Customer and notification policy decisions. A data-bearing upgrade, backup restoration, physical printing and deployment approval remain open. BIR 10.30 remains on hold.
+
+Payment corrections and durable retry idempotency remain deferred.
+
+Phase 10.29O.4A supersedes the read-only Manager Product, Price and Production proposal. Follow [[references/manager-authority]] for the staged O.4B–O.4F rollout and pending policy approvals. Phase 10.30 BIR remains on hold.
+
 Phase 10.29J implements Daily Reading printing. Physical printer and manual Electron verification are pending. Phase 10.29K implements Accounting Station scope.
 
 Read this before implementing a future-facing feature. A current user request must explicitly activate deferred work.

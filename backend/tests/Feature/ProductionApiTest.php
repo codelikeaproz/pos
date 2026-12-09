@@ -61,6 +61,52 @@ class ProductionApiTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_saved_quantity_revision_can_be_submitted_and_an_old_revision_cannot(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $production = $this->draft($station, $item, $recorder, '20.00');
+        Sanctum::actingAs($recorder);
+        $url = "/api/productions/{$production->id}";
+
+        $this->putJson($url, ['draftRevision' => 0, 'items' => []])
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertSame('20.00', $production->items()->sole()->quantity_sent);
+
+        $saved = $this->putJson($url, [
+            'draftRevision' => 0,
+            'items' => [['itemId' => $item->id, 'quantity' => '10.00']],
+        ])->assertOk()
+            ->assertJsonPath('production.draftRevision', 1)
+            ->assertJsonPath('production.items.0.quantityReported', '10.00');
+
+        $this->postJson("{$url}/submit", ['draftRevision' => 0])->assertConflict();
+        $this->assertSame(Production::STATUS_DRAFT, $production->fresh()->status);
+        $this->postJson("{$url}/submit", ['draftRevision' => $saved->json('production.draftRevision')])
+            ->assertOk()
+            ->assertJsonPath('production.status', Production::STATUS_PENDING_CONFIRMATION)
+            ->assertJsonPath('production.items.0.quantityReported', '10.00');
+    }
+
+    public function test_draft_removal_requires_current_revision_and_authorized_draft(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $draft = $this->draft($station, $item, $recorder, '20.00');
+        $submitted = $this->submitted($station, $item, $recorder, '20.00');
+        $url = "/api/productions/{$draft->id}";
+
+        Sanctum::actingAs(User::factory()->production()->create(['station_id' => $station->id]));
+        $this->deleteJson($url, ['draftRevision' => 0])->assertNotFound();
+
+        Sanctum::actingAs($recorder);
+        $this->deleteJson($url, ['draftRevision' => 1])->assertConflict();
+        $this->deleteJson("/api/productions/{$submitted->id}", ['draftRevision' => 0])->assertConflict();
+        $this->deleteJson($url, ['draftRevision' => 0])->assertOk();
+        $this->assertDatabaseMissing('item_deliveries', ['id' => $draft->id]);
+        $this->assertDatabaseMissing('item_delivery_items', ['item_delivery_id' => $draft->id]);
+        $this->assertDatabaseHas('item_deliveries', ['id' => $submitted->id]);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_costing_confirms_actual_quantity_once_and_posts_production_movement(): void
     {
         [$station, $item, $recorder] = $this->context();
@@ -297,9 +343,6 @@ class ProductionApiTest extends TestCase
 
         Sanctum::actingAs($recorder);
         $this->postJson("/api/productions/{$production->id}/confirm", $payload)->assertForbidden();
-        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
-        $this->getJson('/api/productions')->assertForbidden();
-        $this->postJson("/api/productions/{$production->id}/confirm", $payload)->assertForbidden();
         Sanctum::actingAs(User::factory()->endUser()->create(['station_id' => $station->id]));
         $this->getJson('/api/productions')->assertForbidden();
         Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $station->id]));
@@ -395,12 +438,15 @@ class ProductionApiTest extends TestCase
         $foreign = Station::query()->create(['name' => 'Other', 'location' => 'Other']);
         User::factory()->costing()->create(['station_id' => $foreign->id]);
         User::factory()->costing()->create(['station_id' => $station->id, 'is_active' => false]);
-        User::factory()->manager()->create(['station_id' => $station->id]);
+        $manager = User::factory()->manager()->create(['station_id' => $station->id]);
+        $foreignManager = User::factory()->manager()->create(['station_id' => $foreign->id]);
         $production = $this->draft($station, $item, $recorder, '2.00');
         $this->assertDatabaseCount('operational_notifications', 0);
         $this->postJson("/api/productions/{$production->id}/submit")->assertOk()->assertJsonPath('warning', null);
         $this->postJson("/api/productions/{$production->id}/submit")->assertConflict();
-        $this->assertDatabaseCount('operational_notifications', 2);
+        $this->assertDatabaseCount('operational_notifications', 3);
+        $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $manager->id, 'type' => 'PRODUCTION_SUBMITTED']);
+        $this->assertDatabaseMissing('operational_notifications', ['recipient_user_id' => $foreignManager->id]);
         $notice = OperationalNotification::query()->where('recipient_user_id', $costing->id)->firstOrFail();
 
         Sanctum::actingAs($costing);
@@ -425,7 +471,7 @@ class ProductionApiTest extends TestCase
         $this->postJson("/api/productions/{$production->id}/confirm", [
             'items' => [['id' => $line->id, 'quantityConfirmed' => '2.00']],
         ])->assertOk();
-        $this->assertDatabaseCount('operational_notifications', 3);
+        $this->assertDatabaseCount('operational_notifications', 5);
         $this->assertDatabaseHas('operational_notifications', ['recipient_user_id' => $recorder->id, 'type' => 'PRODUCTION_CONFIRMED']);
         $this->getJson('/api/notifications')->assertOk()->assertJsonPath('data.0.production_status', Production::STATUS_CONFIRMED);
         $this->patchJson('/api/notifications/read-all')->assertOk();
@@ -446,7 +492,7 @@ class ProductionApiTest extends TestCase
         $production = $this->draft($station, $item, $recorder, '2.00');
         $this->postJson("/api/productions/{$production->id}/submit")->assertOk()
             ->assertJsonPath('production.status', Production::STATUS_PENDING_CONFIRMATION)
-            ->assertJsonPath('warning', 'No active Costing user is assigned to this Station. An Admin can still review the submission.');
+            ->assertJsonPath('warning', 'No active Costing or Manager user is assigned to this Station. An Admin can still review the submission.');
         $this->assertDatabaseCount('operational_notifications', 0);
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->getJson("/api/productions/{$production->id}")->assertOk();

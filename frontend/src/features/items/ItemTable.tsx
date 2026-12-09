@@ -13,6 +13,7 @@ export function ItemTable({ items, onEdit, onDeactivate, onActivate, onApprove, 
     { key: 'itemCode', header: 'Item Code', render: (item) => item.item_code },
     { key: 'name', header: 'Item Name', render: (item) => item.name },
     { key: 'unit', header: 'Unit', render: (item) => item.units_backup },
+    ...(role === 'manager' ? [{ key: 'approval', header: 'Approval', render: (item: Item) => <Badge tone={item.approval_status === 'PENDING' ? 'warning' : 'success'}>{item.approval_status === 'PENDING' ? 'Pending Approval' : 'Approved'}</Badge> }] : []),
     { key: 'status', header: <StatusSortHeader value={statusSort} onChange={onStatusSortChange} ascendingLabel="Show Active first" descendingLabel="Show Inactive first" />, render: (item) => <Badge tone={item.is_active ? 'success' : 'error'}>{item.is_active ? 'Active' : 'Inactive'}</Badge> },
     {
       key: 'actions',
@@ -39,7 +40,7 @@ export function ItemTable({ items, onEdit, onDeactivate, onActivate, onApprove, 
                 icon={<AppIcons.success size={iconSize} strokeWidth={iconStroke} />}
               />
             )}
-            {role === 'admin' && (
+            {(role === 'admin' || role === 'manager') && (
               <Button
                 className="table-icon-action" variant="outline"
                 aria-label={statusLabel} title={statusLabel}

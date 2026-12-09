@@ -32,3 +32,10 @@
 .production-confirmation-table .production-confirmed-quantity { max-width: 8rem; }
 .production-confirmation-overall { display: grid; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 @media (max-width: 760px) { .production-form, .production-item-search, .production-workspace, .production-detail-meta { grid-template-columns: 1fr; } }
+
+.ui-btn--outline.production-remove-draft,
+.ui-btn--outline.production-remove-draft:hover:not(:disabled) {
+  background: var(--color-bg-surface);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}

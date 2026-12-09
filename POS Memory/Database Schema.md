@@ -1,5 +1,18 @@
 # Database Schema — legacy field notes
 
+## Production draft attribution
+
+The original create migration defines draft attribution on `item_deliveries` with nullable `taken_over_by_id`, `taken_over_at` and `submitted_by_id`, plus `draft_revision` defaulting to zero. Actor IDs reference Users. The original `delivered_by_id` and actual `received_by_id` remain the recorder and confirmer.
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
+The O.4F read-only audit found 24 applied migrations in the local development ledger and 22 migration files in the repository. All current files appeared in the ledger. Two consolidated migration entries remain in that database history. A clean disposable MariaDB schema migrated from the repository. No ledger entries were changed in the development database.
+
+Phase 10.29O.4D reuses credit_payments.order_id and recorded_by_id for Manager payments. The Order determines Station. The existing Payment Number format and immutable history apply. No migration is required.
+
+Phase 10.29O.4C uses existing Product approval actor and Station fields, Station Price history, Production recorder and confirmer fields, and inventory movement actors. It adds no migration. Spoilage numbering explicitly preserves the stored incident timestamp during its follow-up update on MariaDB.
+
 Phase 10.29O.2 uses existing `orders`, `order_items`, and `order_item_voids` for regular and MISC Cashier Report rows. Station and Cashier come from `orders`, and the historical item fields and price come from `order_items`. No schema change is required.
 
 Phase 10.29O matched the development migration ledger to the checked-in migrations and inspected physical keys, prices, stock precision, Product approval and Production Date. A disposable MySQL install migrated and seeded successfully. The development schema uses the consolidated creation migrations; a separately verified in-place upgrade is required for any older data-bearing schema with drift.

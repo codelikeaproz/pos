@@ -17,7 +17,11 @@ class ItemResource extends JsonResource
             'id' => $this->id,
             'item_code' => $this->item_code,
             'pos_shortcut' => $this->station_shortcut === null ? null : (int) $this->station_shortcut,
-            'can_edit' => $request->user()?->role !== UserRole::Production || $this->resource->canEditInProduction($request->user()),
+            'can_edit' => match ($request->user()?->role) {
+                UserRole::Manager => true,
+                UserRole::Production => $this->resource->canEditInProduction($request->user()),
+                default => true,
+            },
             'name' => $this->name,
             'units_backup' => $this->units_backup,
             'unit' => $this->unit,

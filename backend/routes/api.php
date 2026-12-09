@@ -79,8 +79,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('stations', StationController::class)
         ->middleware('admin');
 
-    Route::post('/items/{item}/approve', [ItemController::class, 'approve'])->middleware('role:admin,costing');
-    Route::apiResource('items', ItemController::class)->except('destroy')->middleware('role:admin,costing,production');
+    Route::post('/production-product-requests', [ItemController::class, 'store'])->name('production-product-requests.store')->middleware('role:production,manager');
+    Route::post('/items/{item}/approve', [ItemController::class, 'approve'])->middleware('role:admin,costing,manager');
+    Route::apiResource('items', ItemController::class)->except(['update', 'destroy'])->middleware('role:admin,costing,production,manager');
+    Route::apiResource('items', ItemController::class)->only('update')->middleware('role:admin,costing,production,manager');
 
     Route::get('/pos/customers', [CustomerController::class, 'index'])->name('pos.customers')->middleware('role:admin,cashier,manager');
     Route::get('/customers', [CustomerController::class, 'index'])->middleware('role:admin,cashier,accounting,manager');
@@ -91,13 +93,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/credit-orders/{order}', [CreditMonitoringController::class, 'show'])->middleware('role:admin,accounting,manager');
     Route::post('/credit-orders/{order}/payments', [CreditPaymentController::class, 'store'])->middleware('role:admin,accounting,manager');
 
-    Route::get('/production-options', [ProductionController::class, 'options'])->middleware('role:admin,production');
-    Route::get('/productions', [ProductionController::class, 'index'])->middleware('role:admin,costing,production');
-    Route::post('/productions', [ProductionController::class, 'store'])->middleware('role:admin,production');
-    Route::put('/productions/{production}', [ProductionController::class, 'update'])->middleware('role:admin,production');
-    Route::get('/productions/{production}', [ProductionController::class, 'show'])->middleware('role:admin,costing,production');
-    Route::post('/productions/{production}/submit', [ProductionController::class, 'submit'])->middleware('role:admin,production');
-    Route::post('/productions/{production}/confirm', [ProductionController::class, 'confirm'])->middleware('role:admin,costing');
+    Route::get('/production-options', [ProductionController::class, 'options'])->middleware('role:admin,production,manager');
+    Route::get('/productions', [ProductionController::class, 'index'])->middleware('role:admin,costing,production,manager');
+    Route::post('/productions', [ProductionController::class, 'store'])->middleware('role:admin,production,manager');
+    Route::delete('/productions/{production}', [ProductionController::class, 'destroy'])->middleware('role:admin,production,manager');
+    Route::put('/productions/{production}', [ProductionController::class, 'update'])->middleware('role:admin,production,manager');
+    Route::get('/productions/{production}', [ProductionController::class, 'show'])->middleware('role:admin,costing,production,manager');
+    Route::post('/productions/{production}/submit', [ProductionController::class, 'submit'])->middleware('role:admin,production,manager');
+    Route::post('/productions/{production}/confirm', [ProductionController::class, 'confirm'])->middleware('role:admin,costing,manager');
 
     Route::get('/spoilage-options', [SpoilageController::class, 'options'])->middleware('role:admin,manager');
     Route::get('/spoilages', [SpoilageController::class, 'index'])->middleware('role:admin,manager');

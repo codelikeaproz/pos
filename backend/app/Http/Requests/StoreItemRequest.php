@@ -17,7 +17,7 @@ class StoreItemRequest extends FormRequest
     {
         return [
             'item_code' => ['required', 'string', 'max:100', 'unique:items,item_code'],
-            'pos_shortcut' => $this->user()->role === UserRole::Production
+            'pos_shortcut' => $this->user()->role === UserRole::Production || $this->routeIs('production-product-requests.store')
                 ? ['missing']
                 : ['nullable', 'integer', 'min:1', 'max:4294967295'],
             'shortcut_station_id' => $this->user()->role === UserRole::Admin ? ['sometimes', 'required', 'integer', 'exists:stations,id'] : ['missing'],
@@ -30,7 +30,7 @@ class StoreItemRequest extends FormRequest
             'initial_selling_price' => $this->user()->role === UserRole::Costing
                 ? ['nullable', ...StorePriceRequest::AMOUNT_RULES]
                 : ['missing'],
-            'is_active' => ['sometimes', 'boolean'],
+            'is_active' => $this->routeIs('production-product-requests.store') ? ['missing'] : ['sometimes', 'boolean'],
             'approval_status' => ['prohibited'],
             'created_by_id' => ['prohibited'],
             'requested_by_station_id' => ['prohibited'],

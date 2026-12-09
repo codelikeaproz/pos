@@ -22,7 +22,7 @@ class Production extends Model
 
     protected function casts(): array
     {
-        return ['delivered_at' => 'datetime', 'submitted_at' => 'datetime', 'received_at' => 'datetime'];
+        return ['delivered_at' => 'datetime', 'submitted_at' => 'datetime', 'received_at' => 'datetime', 'taken_over_at' => 'datetime', 'draft_revision' => 'integer'];
     }
 
     public function getStatusAttribute(string $value): string

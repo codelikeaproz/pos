@@ -1,5 +1,17 @@
 
 
+Phase 10.29O.4F verifies the implemented Station authority, protected User records, historical actors, authorized reporting, and only the operational permissions approved in O.4A–O.4E. The verification matrix records evidence and separates implementation acceptance from full substitution and deployment readiness.
+
+Phase 10.29O.4E requires the 16 Manager modules, eight Dashboard cards, and assigned-Station Daily Reading with date selection, Refresh and Print. Pending Production counts records awaiting confirmation regardless of Production Date. Active Cashiers counts enabled Cashier accounts.
+
+Phase 10.29O.4D requires Managers to record partial and full payments for eligible regular Credit and Credit MISC at their assigned Station, under the same validation and transaction used by Accounting. Customer Management shows Station balances, while POS continues to use the global credit capacity.
+
+Phase 10.29O.4G requires Managers to manage shared Product data, approve their own eligible requests, continue local drafts and confirm eligible local Production, including their own. Existing Product, Price, quantity and variance rules apply.
+
+## Assigned-Station Manager authority
+
+The Manager must ultimately be able to cover explicitly authorized Cashier, Accounting, Production, and Costing work at the assigned Station using the Manager’s own account. Admin retains system administration and protected account management. Phase 10.29O.4A establishes the model. O.4B delivers own-Station User Management for the four subordinate roles, protected account checks, and token revocation for role changes. See [[references/manager-authority]] for the phased requirements and decisions.
+
 Phase 10.29O.2 includes all eligible regular and MISC Cash and Credit / Utang Order Items in the existing Cashier Report page, F11 dialog, and authorized print output. The five columns, historical grouping, amount calculations, role and Station scope, and Daily Reading categories continue to apply. See [[references/cashier-report]].
 
 Phase 10.29O verifies the frozen release scope and records the operational acceptance gates in [[phases/10.29O-end-to-end-verification/CONTEXT]].
@@ -17,6 +29,11 @@ Phase 10.29H gives Production and Costing persistent notices with links to their
 Phase 10.29E lets Production users record and submit their own Station’s drafts, including their own Pending Products. Submission freezes reported data without posting inventory. Products must be active and approved before confirmation.
 ---
 # University HomeStay POS
+
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
 
 The POS provides Refresh Items so cashiers can reload Station availability and keep their current order.
 

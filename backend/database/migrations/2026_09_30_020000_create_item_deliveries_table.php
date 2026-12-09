@@ -21,6 +21,10 @@ return new class extends Migration
             $table->timestamp('delivered_at');
             $table->timestamp('submitted_at')->nullable();
             $table->timestamp('received_at')->nullable();
+            $table->foreignId('taken_over_by_id')->nullable()->constrained('users')->restrictOnDelete();
+            $table->timestamp('taken_over_at')->nullable();
+            $table->foreignId('submitted_by_id')->nullable()->constrained('users')->restrictOnDelete();
+            $table->unsignedInteger('draft_revision')->default(0);
             $table->timestamps();
         });
     }

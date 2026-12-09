@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateItemRequest;
 use App\Http\Resources\ItemResource;
 use App\Models\Item;
 use App\Models\Station;
+use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,11 +17,13 @@ use Illuminate\Validation\ValidationException;
 
 class ItemController extends Controller
 {
+    public function __construct(private readonly StationAccessService $stationAccess) {}
+
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (in_array($user->role, [UserRole::Production, UserRole::Costing], true)) {
-            abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
+        if (in_array($user->role, [UserRole::Production, UserRole::Costing, UserRole::Manager], true)) {
+            $this->stationAccess->stationId($user);
         }
         $searchTerm = $request->string('search')->trim()->toString();
         $statusSort = $request->validate(['status_sort' => ['nullable', 'in:asc,desc']])['status_sort'] ?? null;
@@ -28,7 +31,7 @@ class ItemController extends Controller
         $items = Item::query()->addSelect(['station_shortcut' => DB::table('station_item_shortcuts')->select('shortcut')
             ->whereColumn('item_id', 'items.id')->where('station_id', $user->role === UserRole::Costing ? $user->station_id : null)])
             ->when($user->role === UserRole::Production, fn ($query) => $query->availableForProduction($user))
-            ->when($user->role === UserRole::Costing, fn ($query) => $query->where(fn ($scope) => $scope
+            ->when(in_array($user->role, [UserRole::Costing, UserRole::Manager], true), fn ($query) => $query->where(fn ($scope) => $scope
                 ->where('approval_status', Item::APPROVAL_APPROVED)
                 ->orWhere('requested_by_station_id', $user->station_id)))
             ->when($searchTerm !== '', function ($query) use ($searchTerm) {
@@ -47,7 +50,7 @@ class ItemController extends Controller
 
         $usedUnits = Item::query()
             ->when($user->role === UserRole::Production, fn ($query) => $query->availableForProduction($user))
-            ->when($user->role === UserRole::Costing, fn ($query) => $query->where(fn ($scope) => $scope
+            ->when(in_array($user->role, [UserRole::Costing, UserRole::Manager], true), fn ($query) => $query->where(fn ($scope) => $scope
                 ->where('approval_status', Item::APPROVAL_APPROVED)
                 ->orWhere('requested_by_station_id', $user->station_id)))
             ->where('units_backup', '!=', '')
@@ -74,17 +77,19 @@ class ItemController extends Controller
         $values = $request->validated();
         $stationId = $this->shortcutStation($request, $values);
         $item = DB::transaction(function () use ($request, $user, $initialPrice, $stationId, $values) {
+            $this->stationAccess->recheckManager($user);
             if ($stationId !== null) {
                 Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
             }
+            $pending = $request->routeIs('production-product-requests.store') && $user->role === UserRole::Manager;
             $fromProduction = $user->role === UserRole::Production;
             $item = Item::query()->create(array_merge($request->safe()->except(['initial_selling_price', 'pos_shortcut', 'shortcut_station_id']), [
-                'is_active' => $fromProduction ? true : ($request->validated('is_active') ?? true),
-                'approval_status' => Item::APPROVAL_APPROVED,
+                'is_active' => $fromProduction || $pending ? true : ($request->validated('is_active') ?? true),
+                'approval_status' => $pending ? Item::APPROVAL_PENDING : Item::APPROVAL_APPROVED,
                 'created_by_id' => $user->id,
-                'requested_by_station_id' => $fromProduction ? $user->station_id : null,
-                'approved_by_id' => $fromProduction ? null : $user->id,
-                'approved_at' => $fromProduction ? null : now(),
+                'requested_by_station_id' => $fromProduction || $pending ? $user->station_id : null,
+                'approved_by_id' => $fromProduction || $pending ? null : $user->id,
+                'approved_at' => $fromProduction || $pending ? null : now(),
             ]));
             $this->saveShortcut($item, $stationId, $values);
             if ($initialPrice !== null) {
@@ -96,7 +101,11 @@ class ItemController extends Controller
         });
 
         return response()->json([
-            'message' => $initialPrice === null ? 'Item added successfully.' : 'Item and Station selling price saved.',
+            'message' => match (true) {
+                $request->routeIs('production-product-requests.store') && $user->role === UserRole::Manager => 'Product request saved for approval.',
+                $initialPrice !== null => 'Item and Station selling price saved.',
+                default => 'Item added successfully.',
+            },
             'item' => (new ItemResource($item))->resolve(),
         ], 201);
     }
@@ -118,12 +127,17 @@ class ItemController extends Controller
         $values = $request->validated();
         $stationId = $this->shortcutStation($request, $values);
         $user = $request->user();
-        if ($user->role !== UserRole::Admin) {
+        if (! in_array($user->role, [UserRole::Admin, UserRole::Manager], true)) {
             unset($values['is_active']);
         }
-        $item = DB::transaction(function () use ($item, $stationId, $values, $user) {
+        $item = DB::transaction(function () use ($request, $item, $stationId, $values, $user) {
+            $this->stationAccess->recheckManager($user);
             if ($stationId !== null && array_key_exists('pos_shortcut', $values)) {
                 Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
+            }
+            if ($user->role === UserRole::Manager) {
+                $item = Item::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
+                $this->authorizeItem($request, $item, true);
             }
             if ($user->role === UserRole::Production) {
                 $item = Item::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
@@ -144,12 +158,16 @@ class ItemController extends Controller
     public function approve(Request $request, Item $item): JsonResponse
     {
         $user = $request->user();
-        if ($user->role === UserRole::Costing) {
-            abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
+        if (in_array($user->role, [UserRole::Costing, UserRole::Manager], true)) {
+            $this->stationAccess->stationId($user);
             abort_unless($item->requested_by_station_id === $user->station_id, 404);
         }
         $item = DB::transaction(function () use ($item, $user) {
+            $this->stationAccess->recheckManager($user);
             $locked = Item::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
+            if ($user->role === UserRole::Manager) {
+                abort_unless($locked->requested_by_station_id === $user->station_id, 404);
+            }
             abort_unless($locked->approval_status === Item::APPROVAL_PENDING, 409, 'Product is already approved.');
             $locked->update(['approval_status' => Item::APPROVAL_APPROVED, 'approved_by_id' => $user->id, 'approved_at' => now()]);
 
@@ -170,7 +188,8 @@ class ItemController extends Controller
 
             return $requested;
         }
-        if ($user->role === UserRole::Costing) {
+        if (in_array($user->role, [UserRole::Costing, UserRole::Manager], true)) {
+            $this->stationAccess->stationId($user);
             abort_unless($requested === null || $requested === (int) $user->station_id, 404);
 
             return (int) $user->station_id;
@@ -204,13 +223,13 @@ class ItemController extends Controller
     {
         $user = $request->user();
         if ($user->role === UserRole::Production) {
-            abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
+            $this->stationAccess->stationId($user);
             abort_unless(Item::query()->availableForProduction($user)->whereKey($item->id)->exists(), 404);
             if ($editing) {
                 abort_unless($item->canEditInProduction($user), 403);
             }
-        } elseif ($user->role === UserRole::Costing) {
-            abort_unless($user->station_id, 409, 'This account is not assigned to a Station.');
+        } elseif (in_array($user->role, [UserRole::Costing, UserRole::Manager], true)) {
+            $this->stationAccess->stationId($user);
             abort_unless($item->approval_status === Item::APPROVAL_APPROVED || $item->requested_by_station_id === $user->station_id, 404);
         }
     }

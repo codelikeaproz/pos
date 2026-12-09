@@ -22,8 +22,8 @@ export async function loadItems(search: string, page: number, perPage: number, s
   }
 }
 
-export function createItem(input: ItemInput): Promise<ItemResponse> {
-  return apiRequest('/api/items', { method: 'POST', body: input })
+export function createItem(input: ItemInput, productionRequest = false): Promise<ItemResponse> {
+  return apiRequest(productionRequest ? '/api/production-product-requests' : '/api/items', { method: 'POST', body: input })
 }
 
 export async function loadItem(id: number, stationId?: number): Promise<Item> {

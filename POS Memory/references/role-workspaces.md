@@ -1,6 +1,13 @@
 # Role workspaces
 
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
 The frontend uses one role list per workspace route for direct access and sidebar visibility. A module may have a valid direct route without a sidebar entry. Laravel's `users.role`, route middleware, and record/Station checks remain authoritative for every API action.
+
+This workspace list shows current access. The planned Manager capabilities and existing endpoint boundaries are recorded in [[references/manager-authority-matrix]]. See [[references/manager-authority-verification]] for O.4F evidence.
 
 | Role | Landing | Effective Station |
 | --- | --- | --- |
@@ -17,27 +24,27 @@ API paths below are relative to `/api`. “A” is Admin, “M” Manager, “C�
 
 | Module and frontend route | API and allowed roles | Scope and actions | Navigation |
 | --- | --- | --- | --- |
-| Dashboard `/dashboard` | `/dashboard` A, M | Read net sales, unremitted Cash, stock alerts and history. A selects a Station or All Stations and sees Pending Production. M uses its assigned Station and sees enabled Cashier accounts | A, M |
+| Dashboard `/dashboard` | `/dashboard` A, M | Read net sales, unremitted Cash, stock alerts and history. A selects a Station or All Stations and sees Pending Production. M sees its Station, enabled Cashier accounts and Pending Production | A, M |
 | Cashier Home `/cashier-home` | C, links to POS | Assigned Station, profile and entry to POS | Sign-in landing |
 | POS `/orders` | `/pos/items`, `/pos/shortcuts`, `/pos/station-inventory`, `/pos/checkout`, `/orders`, `/pos/or-transactions` A, M, C | Price, stock, checkout, history and eligible F7 void; F6 read-only; print sale receipt; F11 reports; [[references/pos-keyboard]] | A, M sidebar; C from Home |
 | Accounting Dashboard `/accounting-dashboard` | `/accounting-dashboard` A, AC | Read financial metrics; AC scope derives from account | AC sidebar; A direct |
-| Product Management `/items` | `/items`, `/items/{item}/approve` A, CO, P with action checks | A global create/edit/approve/activate; CO assigned-Station catalog and pending review, create/edit/approve with existing field restrictions; P adds products and edits eligible pending requests | A, CO; P as Product Requests |
-| Price `/prices` | `/prices`, `/price-item-options`, `/prices/{price}/activate` A, CO | Read history, create and activate under Station scope | A, CO |
-| Production `/productions` | `/productions`, `/production-options`, individual draft/submit/confirm routes A, P, CO with action checks | A records and confirms; P creates, edits and submits own drafts; CO reads submitted Station records and confirms, including variance | A, P, CO |
-| Notifications `/notifications` | `/notifications` and read actions P, CO | Recipient-only list and read state; related Production detail checks current authority | Header and direct route |
+| Product Management `/items` | `/items`, `/items/{item}/approve` A, CO, P, M with action checks | A global create/edit/approve/activate; CO existing catalog and approval authority; P adds Products and edits eligible own records; M reads approved and own-Station pending Products, requests Products and approves other Users’ own-Station requests | A, CO, M; P as Product Requests |
+| Price `/prices` | `/prices`, `/price-item-options`, `/prices/{price}/activate` A, CO, M | Read history, create and activate under Station scope | A, CO, M |
+| Production `/productions` | `/productions`, `/production-options`, draft, submit and confirm endpoints with action checks | Manager creates or takes over local drafts, submits and confirms eligible local records including their own. | A, P, CO, M |
+| Notifications `/notifications` | `/notifications` and read actions P, CO, M | Recipient-only list and read state; related Production detail checks current authority | Header and direct route |
 | Station Inventory `/station-inventory` | `/station-items`, `/station-item-options` A, M | List and options; Manager read-only; Admin-only resource writes have independent API controls | A, M |
 | Spoilage `/spoilages` | `/spoilages`, `/spoilage-options` A, M | List, detail, and record authorized Station spoilage | A, M |
 | O.R Transactions `/or-transactions` | `/or-transactions` list and detail A, AC, M | Read historical sales within role scope | A, AC, M |
 | Transaction History `/transactions` | `/orders` list and detail A, C via this standalone route | Read-only; C Station/cashier scope | Direct route; POS uses F7 |
 | MISC Orders `/misc-collections` | `/misc-orders` list and detail A, AC, M | Read historical MISC; creation through authorized POS checkout | A, AC, M |
-| Credit Monitoring `/credit-monitoring` | `/credit-monitoring`, `/credit-orders/{order}` A, AC, M; `/credit-orders/{order}/payments` A, AC | Read balances/history; A and AC may record permitted payments | A, AC, M |
-| Customer Management `/customer-management` | `/customers` and status A, AC, M; POS lookup also C | Shared profiles; AC sees Station financial balances. Manager UI omits credit limit controls and the API ignores Manager limit edits on existing customers | A, AC, M |
+| Credit Monitoring `/credit-monitoring` | `/credit-monitoring`, `/credit-orders/{order}` A, AC, M; `/credit-orders/{order}/payments` A, AC, M | Read balances/history and record eligible payments within role scope | A, AC, M |
+| Customer Management `/customer-management` | `/customers` and status A, AC, M; `/pos/customers` A, C, M | Shared profiles. AC and M see Station outstanding. Manager limit edits are rejected. POS sees global available credit. | A, AC, M |
 | Sale Remittance `/sale-remittance` | `/sale-remittances` A, AC, M | Review and remit eligible Cash Orders within scope | A, AC, M |
-| Sales Report `/sales-report` | `/reports/sales`, detail and Excel export A, AC, M | Read historical results and export within role scope. The established UI shows Export Excel for A and AC | A, AC, M |
+| Sales Report `/sales-report` | `/reports/sales`, detail and Excel export A, AC, M | Read historical results and export within role scope. The UI shows Export Excel for A, AC and M | A, AC, M |
 | Cashier Report `/cashier-report` | `/reports/cashiers` A, AC, M, CO, C | Read-only item-based regular and MISC sales; Admin selects Station; CO has cashier filter; F11 hides report print for C | A, AC, M, CO; C via F11 |
-| Daily Reading `/daily-reading` | `/daily-reading` A, CO; `/daily-reading/stations` A | Read and print one Station and Manila reporting period | A, CO |
+| Daily Reading `/daily-reading` | `/daily-reading` A, CO, M. Station options stay A only. | Read and print one Station and Manila reporting period. CO and M have a fixed Station. | A, CO, M |
 | Stations `/stations` | `/stations` A | Global Station administration under existing CRUD rules | A |
-| Users `/employees` | `/users`, `/employee-options`, `/users/{user}/status` A, M | A manages allowed accounts; M manages assigned-Station Cashiers only | A as User Management; M as Cashier Management |
+| Users `/employees` | `/users`, `/employee-options`, `/users/{user}/status` A, M | A global staff administration; M manages Cashier, Accounting, Production, and Costing at the assigned Station | User Management for A and M |
 | Profile and logout | `/current-user`, `/logout` all authenticated roles | Own profile/password and session | Account menu; Cashier Home/POS use established flow |
 
 Delivery storage, historical `DEL-*` references and the `DELIVERY` movement type are compatibility records. Delivery, Privilege Assignment, and Monthly End have no active workspace routes.

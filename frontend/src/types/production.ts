@@ -1,6 +1,8 @@
 export type ProductionStatus = 'DRAFT' | 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CONFIRMED_WITH_VARIANCE'
 export type ProductionItem = { id: number; itemId: number; itemCode: string; itemName: string; approvalStatus: 'PENDING' | 'APPROVED' | null; productActive: boolean; currentUnit: string | null; currentSellingPrice?: string | null; priceConflict?: boolean; unit: string; quantityReported: string; quantityConfirmed: string | null; variance: string | null; result: 'SHORT' | 'MATCH' | 'OVER' | null; confirmationNote: string | null }
 export type Production = {
+  draftRevision: number
+  takenOverById: number | null
   id: number
   productionNumber: string
   status: ProductionStatus

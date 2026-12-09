@@ -1,5 +1,17 @@
 
 
+Phase 10.29O.4F records acceptance for implemented Manager capabilities at the assigned Station. Supervisory and global master-data exceptions require separate policy decisions. Physical printing, backup restoration, and a supported legacy migration remain deployment verification items.
+
+Phase 10.29O.4E gives Managers a complete Station workspace with eight Dashboard KPI cards and authorized Daily Reading and Cashier Report printing. Pending Production and Active Cashiers remain separate operational measures. Manager Sales Report exposes its existing Station-scoped Excel export.
+
+Phase 10.29O.4D lets a Manager record repayments for their Station during an Accounting absence. Payment history names the actual processor. Collections count in the appropriate Station’s Accounting totals. Original sales and quantities continue to drive reports and inventory.
+
+Phase 10.29O.4C lets Managers cover Station Product requests, Price management, and Production recording and confirmation during staff absences. The shared Product master and cross-Station policy remain protected. Another authorized User must approve a Manager’s Product request and confirm their Production submission.
+
+## Manager operational continuity
+
+During employee absences, a Manager can carry out supported subordinate duties at their assigned Station. Manager authority includes shared Product and Customer master operations, draft takeover and self-confirmation, with actual actor attribution and existing validation.
+
 Phase 10.29O.2 gives authorized users one five-column Cashier Report for eligible regular and MISC item sales across Cash and Credit / Utang. It uses recorded Cashier, Station, and historical item values. Daily Reading remains the net transaction report with a separate MISC category. See [[references/cashier-report]].
 
 Phase 10.29O records release verification, stakeholder acceptance, and deployment prerequisites in [[phases/10.29O-end-to-end-verification/CONTEXT]].
@@ -18,6 +30,11 @@ Phase 10.29E lets Production users record and submit their own Station’s draft
 ---
 
 # University HomeStay POS
+
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
 
 > Phase 10.29D business revision (2026-12-03): the former Item Delivery interpretation is superseded. Production records what its assigned Station produced; Costing at that Station confirms the verified quantity. The canonical states are Draft, Pending Confirmation, Confirmed, and Confirmed with Variance. Reported quantity has no inventory effect; confirmed quantity is the future/active posting authority. Admin remains global, Manager is not a confirmer, and Product approval plus Station Price remain separate concerns.
 

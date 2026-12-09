@@ -103,8 +103,8 @@ export function ItemsPage() {
   return (
     <section className="page item-page">
       <header className="page__header item-page__header">
-        <div><h1 className="page__title">{role === 'production' ? 'Product Requests' : 'Product Management'}</h1><p className="page__description">{role === 'production' ? 'Add Products for Production. Costing confirms quantities after you submit a Production draft.' : 'Manage Product definitions. Selling prices are managed separately by Station.'}</p></div>
-        <Button onClick={() => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'create' }) }} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}>Add Product</Button>
+        <div><h1 className="page__title">{role === 'production' ? 'Product Requests' : 'Product Management'}</h1><p className="page__description">{role === 'production' ? 'Add Products for Production. Costing confirms quantities after you submit a Production draft.' : role === 'manager' ? 'Review shared Products and manage Product requests for ' + (currentUser?.station?.name ?? 'your Station') + '.' : 'Manage Product definitions. Selling prices are managed separately by Station.'}</p></div>
+        <Button onClick={() => { setFieldErrors({}); setFormError(null); setFormDialog({ mode: 'create' }) }} icon={<AppIcons.add size={iconSize} strokeWidth={iconStroke} />}>{'Add Product'}</Button>
       </header>
 
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search by item code, item name, or unit name..." label="Search items" />
@@ -118,7 +118,7 @@ export function ItemsPage() {
 
       <Modal open={formDialog !== null} title={editingItem ? 'Edit Item' : 'Add Item'} onClose={closeForm} actions={<Button type="submit" form={formId} disabled={submitting} icon={<AppIcons.save size={iconSize} strokeWidth={iconStroke} />}>{submitting ? 'Saving…' : editingItem ? 'Save Changes' : 'Save Item'}</Button>}>
         {formError ? <Alert tone="error" title="Item could not be saved">{formError}</Alert> : null}
-        {formDialog ? <ItemForm key={formId} formId={formId} item={editingItem} errors={fieldErrors} disabled={submitting} unitSuggestions={unitSuggestions} showStatus={role === 'admin'} showShortcut={role === 'costing'} sellingPriceStation={role === 'costing' && formDialog.mode === 'create' ? currentUser?.station?.name : undefined} onSubmit={(input) => void save(input)} /> : null}
+        {formDialog ? <ItemForm key={formId} formId={formId} item={editingItem} errors={fieldErrors} disabled={submitting} unitSuggestions={unitSuggestions} showStatus={role === 'admin' || role === 'manager'} showShortcut={role === 'costing' || role === 'manager'} sellingPriceStation={role === 'costing' && formDialog.mode === 'create' ? currentUser?.station?.name : undefined} onSubmit={(input) => void save(input)} /> : null}
       </Modal>
 
       <Modal open={deactivateTarget !== null} title="Deactivate Item?" onClose={() => { if (!submitting) { setDeactivateTarget(null); setFormError(null) } }} actions={<Button variant="danger" disabled={submitting} onClick={() => deactivateTarget && void changeStatus(deactivateTarget, false)}>Deactivate Item</Button>}>

@@ -151,7 +151,7 @@ class ProductApprovalApiTest extends TestCase
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->postJson('/api/items', $this->product('ADMIN'))
             ->assertCreated()->assertJsonPath('item.approval_status', 'APPROVED');
-        foreach (['manager', 'endUser', 'accounting'] as $role) {
+        foreach (['endUser', 'accounting'] as $role) {
             Sanctum::actingAs(User::factory()->{$role}()->create());
             $this->getJson('/api/items')->assertForbidden();
             $this->postJson('/api/items', $this->product($role))->assertForbidden();

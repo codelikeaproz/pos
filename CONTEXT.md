@@ -1,5 +1,17 @@
 # University HomeStay POS Context Router
 
+For the final Manager authorization review, start with POS Memory/phases/10.29O.4F-manager-security-verification/CONTEXT.md and POS Memory/references/manager-authority-verification.md.
+
+For the Manager’s 16-module sidebar, Dashboard, and scoped Daily Reading and printing, start with POS Memory/phases/10.29O.4E-manager-navigation-dashboard/CONTEXT.md and POS Memory/references/role-workspaces.md.
+
+For Manager Credit Payments, Station Customer balances, and the POS global credit check, start with POS Memory/phases/10.29O.4D-manager-accounting-operations/CONTEXT.md and POS Memory/references/accounting.md.
+
+For Manager Product requests, Station Prices, and Production entry and confirmation, start with POS Memory/phases/10.29O.4C-manager-production-costing/CONTEXT.md and POS Memory/references/production.md.
+
+For Manager staff administration and session revocation on role changes, start with `POS Memory/phases/10.29O.4B-manager-user-management/CONTEXT.md` and `POS Memory/references/user-management.md`.
+
+For the Manager authority foundation, current and target permissions, and Station boundaries, start with `POS Memory/phases/10.29O.4A-manager-authority-revision/CONTEXT.md` and `POS Memory/references/manager-authority.md`.
+
 For Cashier Report subtotal, Senior Discounts, and Total, start with `POS Memory/phases/10.29O.3-cashier-report-summary/CONTEXT.md` and `POS Memory/references/cashier-report.md`.
 
 For Cashier Report coverage across regular and MISC sales, start with `POS Memory/phases/10.29O.2-cashier-report-transaction-coverage/CONTEXT.md` and `POS Memory/references/cashier-report.md`.
@@ -86,3 +98,5 @@ After major modules, schema changes, or large refactors, refresh the graph. A ti
 ## Documentation workflow
 
 After a major phase: update changed canonical documents, update `POS Memory/HandOff.md`, create or update its phase context, reconcile `POS Memory/references/deferred.md`, and refresh Graphify when the structure changed materially.
+
+- Current Manager policy and verification: [Phase 10.29O.4G](POS%20Memory/phases/10.29O.4G-full-manager-operational-authority/CONTEXT.md).

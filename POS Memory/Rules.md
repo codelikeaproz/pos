@@ -1,12 +1,21 @@
 # University HomeStay POS
 
+## Current Manager policy
+
+[[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
+
+
+- Manager Station authority comes from the authenticated account. Manager-sensitive writes recheck current active role and Station inside the write transaction. Changing a User’s Station revokes their sessions. Customer profile operations remain shared master-data operations under existing policy.
+
+- Manager, Accounting, and Admin can settle eligible regular Credit and Credit MISC Orders. Manager and Accounting use the Order’s recorded Station. Credit Payments preserve the original sale and inventory movements, and use the authenticated processor. Manager Customer Management shows Station outstanding, keeps the ₱500.00 global limit on creation, and rejects limit edits. POS still uses global available credit.
+
 Costing may read Cashier Report for its assigned Station only. Cashier selection cannot expand Station scope. Historical reports preserve recorded Order Station and Product price snapshots, including activity of transferred and inactive Cashiers.
 
 Phase 10.29K requires Accounting financial reads and writes to use the assigned Station. Missing Station returns 409 and foreign financial IDs are denied. Customer master changes and credit limits remain global. Accounting Customer responses provide Station outstanding balances and mask global available credit.
 
 Daily Reading printing uses the displayed successful snapshot for the current Station and date. The action is operator-initiated and never writes financial or inventory data or opens the cash drawer.
 
-Daily Reading is Admin or Costing only. Admin selects one Station and Costing uses the authenticated Station. MISC is classified first. Use original Manila sale date and current net sale amounts. Exclude fully voided orders and repayments.
+Daily Reading is available to Admin, Manager and Costing. Admin selects one Station. Manager and Costing use the authenticated Station. A missing assigned Station returns HTTP 409. MISC is classified first. Use original Manila sale date and current net sale amounts. Exclude fully voided orders and repayments.
 
 Phase 10.29H scopes notification reads to the recipient. Submission notifies active same-Station Costing users. Confirmation notifies the original recorder and distinguishes variance. Notification read state has no effect on Production or stock.
 
@@ -22,7 +31,7 @@ Production users can create Products that are immediately eligible for drafts. C
 
 - Production is the only active business terminology. Active routes, payloads, types, navigation, statuses, and quantity labels use Production/report/confirm language.
 - Lifecycle is `DRAFT → PENDING_CONFIRMATION → CONFIRMED | CONFIRMED_WITH_VARIANCE`; there is no backward transition, cancellation, or generic final-state edit.
-- Production derives its Station from the authenticated Production User and owns only its records. Admin is global. Same-Station Costing confirms. Manager, Cashier, and Accounting are denied; Production cannot self-confirm.
+- Production derives its Station from the authenticated Production User and owns only its records. Admin is global. Same-Station Costing confirms. Managers can manage their own Station drafts and confirm eligible same-Station submissions by other recorders. Cashier and Accounting are denied. Production and Manager cannot confirm their own submissions.
 - Variance is confirmed minus reported using exact hundredths. SHORT/OVER require meaningful line notes; zero confirmed is valid SHORT.
 - Draft/submission never affect stock. Confirmation atomically posts only positive confirmed quantity and one `PRODUCTION` movement exactly once. Historical `DELIVERY` rows remain valid history.
 - Legacy physical Delivery tables/columns remain behind `Production`/`ProductionItem` for ID, foreign-key, snapshot, and history compatibility. Do not create a parallel workflow.
@@ -31,7 +40,7 @@ Production users can create Products that are immediately eligible for drafts. C
 ### Phase 10.29C — Product approval
 
 - Product identity remains global. New Production Products are immediately eligible for drafts, with server-derived creator and request Station. Production can correct its own active Products at its assigned Station while they are automatically approved or legacy Pending. Approval, activation, shortcut assignment, and pricing remain restricted. Costing's product table shows the shortcut for the signed-in Station as its first column.
-- Costing may create approved Products, edit global Product definitions, and approve only Pending requests from its assigned Station. Admin has global approval authority and sole activation control. Manager, Cashier, and Accounting have no Product Management access.
+- Costing may create approved Products, edit global Product definitions and approve pending requests scoped to its Station. Managers may create approved Products, edit and activate or deactivate shared Products, and approve eligible pending requests at their Station, including their own. Admin has global approval authority. Cashier and Accounting have no Product Management access.
 - Approval and active state are distinct. A Pending Product is never priceable or sellable. POS requires Approved + Active + own-Station stock + exactly one active own-Station Price; checkout validates again under lock. Approval alone creates no stock, Price, movement, or Production confirmation.
 - Existing Products default to Approved without fabricating approver identity or time. Product deletion is unavailable; deactivation preserves history. Request Station is approval context, not Product ownership.
 
@@ -39,7 +48,7 @@ Production users can create Products that are immediately eligible for drafts. C
 
 - Product identity is global; inventory and approved selling price are Station-specific.
 - A Station/Product pair may retain many historical Prices but must have exactly one active Price to be sellable.
-- Admin may manage any explicit Station. Costing may list, create, and activate Prices only for its authenticated Station. Manager, Cashier, Accounting, and Production have no Price Management access.
+- Admin may manage any explicit Station. Costing and Manager may list, create, and activate Prices only for their authenticated Station. Cashier, Accounting, and Production have no Price Management access.
 - POS and checkout use only the active Price matching the authenticated POS Station and Product. Never use another Station's Price, zero, or a legacy global fallback.
 - Checkout remains server-authoritative and Station-aware for stale-price detection. Successful Order Items snapshot the used amount; historical Orders and reports are never repriced.
 - Product Management does not ask for or display a global selling price. Cost calculations remain outside the POS.
@@ -51,7 +60,7 @@ Production users can create Products that are immediately eligible for drafts. C
 - Server-side Station authority overrides or rejects client Station parameters for non-Admin roles.
 - Delivery is retired as an active User role and is replaced operationally by Production. Preserve historical Delivery tables, records, foreign keys, inventory movements, and notification references until the separately approved domain refactor.
 - Costing is a Station-scoped business role only. The POS does not calculate cost, margin, markup, acquisition cost, or food-cost percentage.
-- Manager User Management remains limited to Cashiers at the Manager's own Station.
+- Phase 10.29O.4B allows Manager User Management for Cashier, Accounting, Production, and Costing Users at the authenticated Manager’s Station.
 
 > Phase 10.28G (2026-11-26): Notifications may be listed or marked read only by their `recipient_user_id`. Submission creates one row per active target-Station Manager and receipt creates one row for the original sender, both exactly once with their successful state transition. Manager history excludes sender-private Drafts; authorization scope is applied before Delivery search, filters, totals, and pagination.
 
@@ -79,8 +88,8 @@ Production users can create Products that are immediately eligible for drafts. C
 ### Phase 10.26 operational authorization rules
 
 - `users.role` is the sole active authorization authority; Privileges are not permissions.
-- Manager is a fixed Station-scoped operational supervisor and must have exactly one assigned Station. Manager scope is derived server-side from the authenticated User's `station_id`; client Station parameters and direct foreign resource IDs must never broaden it. Manager User writes currently force Cashier and that Station; Manager cannot edit Customer credit limits.
-- Manager User Management lists, searches, paginates, creates, updates, deactivates, and reactivates only Cashiers at the authenticated Manager's Station. Manager-submitted Role and Station values never override the server-forced Cashier role and Manager Station. Other roles and foreign-Station Cashiers return 404 for direct operations.
+- A Manager is the assigned-Station administrator. Staff writes enforce the four subordinate roles and recheck account role and Station under lock. Managers may update the shared Customer Credit Limit. POS continues to evaluate global credit and financial history remains Station-scoped.
+- Manager User Management lists, filters, creates, edits and changes the status of the four subordinate roles at the authenticated Manager’s Station. Administrative and foreign accounts return 404 for direct actions. Protected role assignments return 422 and the server derives the Station. Changes to persisted role or password revoke existing tokens.
 - Delivery users own sender Drafts/history. Submission never posts inventory.
 - Delivery does not require `users.station_id`. Its selected Delivery target is `item_deliveries.station_id`; sender-side list/search/detail/edit/submit remain constrained to `delivered_by_id`.
 - Delivery may read the narrow Station and active Item options required to prepare a Draft, but may not manage Items, Prices, Stations, Station Inventory, or any financial/User module.

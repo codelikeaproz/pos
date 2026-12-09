@@ -10,7 +10,7 @@ Electron fetches filtered rows from the authenticated Credit Monitoring print en
 
 ## Layout
 
-A4 Landscape with a centered four-line Courier New 11 pt regular header and 10 pt body. Table headings repeat on subsequent pages. The footer shows the actual Asia/Manila print timestamp in italic Courier New 8 pt on the bottom-left and page numbering on the bottom-right. The document contains no Printed-by field.
+Legal Landscape (14 × 8.5 in) with a centered four-line Courier New 11 pt regular header and 10 pt body. Table headings repeat on subsequent pages. The footer shows the actual Asia/Manila print timestamp in italic Courier New 8 pt on the bottom-left and page numbering on the bottom-right. The document contains no Printed-by field.
 
 ## Verification
 

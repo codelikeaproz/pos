@@ -154,7 +154,7 @@ async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 
     await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
     const contents = printWindow.webContents
     const options = title === 'Credit Monitoring Report'
-      ? { pageSize: 'A4' as const, landscape: true }
+      ? { pageSize: 'Legal' as const, landscape: true }
       : { usePrinterDefaultPageSize: true, margins: { marginType: 'printableArea' as const } }
     return await new Promise((resolve) => contents.print({ silent: false, printBackground: false, ...options }, (success, failureReason) => {
       if (success) resolve({ status: 'success', message: receipt ? 'Receipt was sent to the selected printer.' : `${title} sent to printer.` })

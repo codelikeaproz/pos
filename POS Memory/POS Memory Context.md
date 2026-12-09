@@ -58,4 +58,4 @@ Canonical documents: [[Architecture]], [[Rules]], [[Requirement]], [[PRD]], [[Da
 
 ## Phase 10.29O.5 — Credit Monitoring Print Report
 
-Credit Monitoring supports A4 Landscape printing of filtered rows. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].
+Credit Monitoring supports Legal Landscape printing of filtered rows. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].

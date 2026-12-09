@@ -149,7 +149,7 @@ test('Cashier Report prints the selected Station snapshot and escapes historical
   assert.equal(windows[0].printOptions.silent, false)
 })
 
-test('Credit Monitoring fetches authorized rows and prints exactly ten columns on A4 landscape', async () => {
+test('Credit Monitoring fetches authorized rows and prints exactly ten columns on Legal landscape', async () => {
   const orNumber = 'OR#20261209000001-legacy-complete'
   const { handlers, windows, event } = harness({
     fetch: async (url, options) => {
@@ -177,7 +177,8 @@ test('Credit Monitoring fetches authorized rows and prints exactly ten columns o
   assert.match(html, /font: italic 8pt "Courier New", monospace/)
   assert.match(html, /@bottom-left[^}]+Date and Time Printed:[^}]+italic 8pt/)
   assert.match(html, /@bottom-right[^}]+counter\(page\)/)
-  assert.equal(printOptions.pageSize, 'A4')
+  assert.match(html, /size: legal landscape;/)
+  assert.equal(printOptions.pageSize, 'Legal')
   assert.equal(printOptions.landscape, true)
 })
 

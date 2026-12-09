@@ -38,7 +38,7 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
     <title>Credit Monitoring Report</title><style>
       @page {
-        size: A4 landscape;
+        size: legal landscape;
         margin: 12mm 10mm 16mm;
         @bottom-left { content: "Date and Time Printed: ${manilaDateTime.format(printedAt)}"; font: italic 8pt "Courier New", monospace; }
         @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Courier New", monospace; }

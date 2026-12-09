@@ -24,4 +24,4 @@ Daily Reading has a separate typed preload method, `printDailyReading`. It share
 
 ## Credit Monitoring report
 
-Credit Monitoring supports A4 Landscape printing of filtered rows and uses 10 pt Courier New body text to match Daily Reading. The four-line heading remains 11 pt regular and the Manila timestamp uses 8 pt italic. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].
+Credit Monitoring supports Legal Landscape printing of filtered rows and uses 10 pt Courier New body text to match Daily Reading. The four-line heading remains 11 pt regular and the Manila timestamp uses 8 pt italic. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].

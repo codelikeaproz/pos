@@ -38,6 +38,10 @@ export function cashierReportDocument(value: unknown): string | null {
       <tr><th colspan="4" scope="row">Senior Discounts</th><td>${discountPrefix}PHP ${group.seniorDiscountTotal}</td></tr>
       <tr><th colspan="4" scope="row">Total</th><td>PHP ${group.total}</td></tr></tfoot></table></section>`)
   }
+  const businessDate = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric'
+  })
+  const formatDate = (date: string) => businessDate.format(new Date(`${date}T00:00:00+08:00`))
   const printedAt = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short', hour12: true
   }).format(new Date())
@@ -45,15 +49,19 @@ export function cashierReportDocument(value: unknown): string | null {
   return `<!doctype html><html lang="en"><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
     <title>Cashier Report</title><style>
-      body { font: 10pt/1.4 Arial, sans-serif; color: #000; background: #fff; overflow-wrap: anywhere; }
-      header { text-align: center; } h1 { font-size: 15pt; } h2 { font-size: 12pt; break-after: avoid; }
-      table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 3pt; border-bottom: 1px solid #aaa; }
-      th:nth-last-child(-n+3), td:nth-last-child(-n+3) { text-align: right; } tr { break-inside: avoid; }
-      tfoot th { text-align: right; } tfoot td { white-space: nowrap; }
+      body { color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; margin: 0; overflow-wrap: anywhere; }
+      header { text-align: center; } h1 { font-size: 13pt; } p, h1 { margin: 0 0 4pt; }
+      h2 { font-size: inherit; margin: 8pt 0 4pt; break-after: avoid; }
+      table { width: 100%; border-collapse: collapse; margin: 8pt 0; }
+      th, td { text-align: left; vertical-align: top; padding: 3pt; }
+      th:nth-last-child(-n+3), td:nth-last-child(-n+3) { text-align: right; }
+      td:nth-last-child(-n+2) { white-space: nowrap; }
+      thead, tfoot { border-block: 1px solid; } tr { break-inside: avoid; }
+      tfoot th { text-align: right; }
       tfoot tr:not(:last-child) th { font-weight: normal; } tfoot tr:last-child { font-weight: bold; }
-      footer { margin-top: 12pt; text-align: left; }
-    </style><header><strong>Central Mindanao University</strong><h1>Cashier Report</h1>
-    <p>Station: ${escape(station.name)} · ${filters.from} to ${filters.to} (Manila)</p></header>
+      footer { margin-top: 8pt; text-align: left; }
+    </style><header><strong>CENTRAL MINDANAO UNIVERSITY</strong><p>University HomeStay</p><h1>CASHIER REPORT</h1></header>
+    <p>Station: ${escape(station.name)}</p><p>Business Period: ${formatDate(filters.from)} to ${formatDate(filters.to)}</p>
     ${sections.join('') || '<p>No cashier activity found for this period.</p>'}
-    <footer><em>Printed on ${printedAt} (Manila)</em></footer></html>`
+    <footer><p>Printed on ${printedAt} (Manila)</p></footer></html>`
 }

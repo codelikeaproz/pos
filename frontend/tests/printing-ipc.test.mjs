@@ -141,7 +141,11 @@ test('Cashier Report prints the selected Station snapshot and escapes historical
   assert.match(windows[0].html, /Cashier B[\s\S]*Subtotal<\/th><td>PHP 15\.00<\/td>[\s\S]*Senior Discounts<\/th><td>PHP 0\.00<\/td>[\s\S]*Total<\/th><td>PHP 15\.00<\/td>/)
   assert.doesNotMatch(windows[0].html, /Foreign Station|<Bread>/)
   assert.doesNotMatch(windows[0].html, /Currency: PHP/)
-  assert.match(windows[0].html, /<footer><em>Printed on .*\b(?:AM|PM) \(Manila\)<\/em><\/footer>/)
+  assert.match(windows[0].html, /font: 10pt\/1\.35 "Courier New", monospace/)
+  assert.match(windows[0].html, /h1 \{ font-size: 13pt; \}/)
+  assert.match(windows[0].html, /<header><strong>CENTRAL MINDANAO UNIVERSITY<\/strong><p>University HomeStay<\/p><h1>CASHIER REPORT<\/h1><\/header>/)
+  assert.match(windows[0].html, /<p>Station: Main Gate<\/p><p>Business Period: Dec 1, 2026 to Dec 4, 2026<\/p>/)
+  assert.match(windows[0].html, /<footer><p>Printed on .*\b(?:AM|PM) \(Manila\)<\/p><\/footer>/)
   assert.equal(windows[0].printOptions.silent, false)
 })
 

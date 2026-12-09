@@ -205,6 +205,110 @@ class AccountingStationScopeApiTest extends TestCase
         $this->assertDatabaseCount('credit_payments', 0);
     }
 
+    public function test_manager_settles_own_station_credit_and_misc_without_changing_sales_or_inventory(): void
+    {
+        [$station, $other, $cashier, $accounting] = $this->context();
+        $manager = User::factory()->manager()->create(['station_id' => $station->id]);
+        $customer = Customer::query()->create(['name' => 'Shared Customer', 'address' => 'CMU', 'credit_limit' => '500.00']);
+        $sale = $this->order($station, $cashier, 'OWN-CREDIT', '300.00', $customer);
+        $misc = $this->order($station, $cashier, 'OWN-CREDIT-MISC', '80.00', $customer, 'MISC');
+        $foreign = $this->order($other, $cashier, 'FOREIGN-CREDIT', '100.00', $customer);
+        $cash = $this->order($station, $cashier, 'OWN-CASH', '35.00');
+        $item = Item::query()->create(['item_code' => 'CREDIT-ITEM', 'name' => 'Bread', 'units_backup' => 'pc', 'unit' => 'pc']);
+        foreach ([$sale, $misc, $cash] as $order) {
+            $order->orderItems()->create([
+                'item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name,
+                'unit' => 'pc', 'quantity' => '1.00', 'unit_price' => $order->total_amount, 'subtotal' => $order->total_amount,
+            ]);
+        }
+        $cashier->update(['station_id' => $other->id]);
+        $this->travelTo(Date::parse('2026-10-22 04:00:00 UTC'));
+        $payload = ['amount' => '150.00', 'paid_at' => '2026-10-22 09:00:00', 'recorded_by_id' => $accounting->id];
+        $routes = [
+            '/api/reports/sales?period=today' => 'summary',
+            '/api/reports/cashiers?period=today' => 'cashiers',
+            '/api/sale-remittances' => 'data',
+            '/api/dashboard?period=today' => 'summary',
+        ];
+        Sanctum::actingAs($manager);
+        $before = [];
+        foreach ($routes as $path => $key) {
+            $before[$path] = $this->getJson($path)->assertOk()->json($key);
+            $this->assertNotNull($before[$path]);
+        }
+        $this->getJson("/api/credit-monitoring?station_id={$other->id}&per_page=10")->assertOk()
+            ->assertJsonPath('meta.total', 2)->assertJsonPath('totalOutstanding', '380.00');
+        $this->getJson("/api/credit-orders/{$foreign->id}")->assertNotFound();
+        $this->postJson("/api/credit-orders/{$foreign->id}/payments", $payload)->assertNotFound();
+        $this->getJson('/api/customers')->assertOk()->assertJsonPath('data.0.outstandingBalance', '380.00')
+            ->assertJsonPath('data.0.availableCredit', null);
+        $this->getJson('/api/pos/customers')->assertOk()->assertJsonPath('data.0.availableCredit', '20.00')
+            ->assertJsonMissingPath('data.0.outstandingBalance');
+
+        $payment = $this->postJson("/api/credit-orders/{$sale->id}/payments", $payload)->assertCreated()
+            ->assertJsonPath('order.status', 'PARTIALLY_PAID')->assertJsonPath('order.outstandingBalance', '150.00')
+            ->assertJsonPath('order.cashier.id', $cashier->id)->assertJsonPath('order.payments.0.recordedBy.id', $manager->id)
+            ->assertJsonPath('order.payments.0.paidAt', '2026-10-22T01:00:00.000000Z')->json('order.payments.0');
+        $this->assertMatchesRegularExpression('/^PAY20261022\d{6}$/', $payment['paymentNumber']);
+        $this->getJson('/api/customers')->assertOk()->assertJsonPath('data.0.outstandingBalance', '230.00');
+        $this->getJson('/api/pos/customers')->assertOk()->assertJsonPath('data.0.availableCredit', '170.00');
+        $this->patchJson("/api/customers/{$customer->id}/status", ['is_active' => false])->assertOk();
+        $this->getJson('/api/pos/customers')->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson("/api/credit-orders/{$sale->id}/payments", $payload)->assertCreated()
+            ->assertJsonPath('order.status', 'PAID')->assertJsonPath('order.outstandingBalance', '0.00');
+        $this->postJson("/api/credit-orders/{$sale->id}/payments", $payload)->assertConflict();
+        $this->postJson("/api/credit-orders/{$misc->id}/payments", [...$payload, 'amount' => '80.00'])->assertCreated()
+            ->assertJsonPath('order.transactionType', 'MISC')->assertJsonPath('order.status', 'PAID');
+        $this->assertDatabaseCount('orders', 4);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('credit_payments', 3);
+        foreach ($routes as $path => $key) {
+            $this->assertSame($before[$path], $this->getJson($path)->assertOk()->json($key));
+        }
+        $this->postJson('/api/sale-remittances', ['order_ids' => [$sale->id]])->assertConflict();
+        $this->assertDatabaseHas('orders', ['id' => $sale->id, 'total_amount' => '300.00', 'cashier_id' => $cashier->id, 'remitted_at' => null]);
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->patchJson("/api/users/{$manager->id}/status", ['is_active' => false])->assertOk();
+        Sanctum::actingAs($accounting);
+        $this->getJson('/api/accounting-dashboard')->assertOk()
+            ->assertJsonPath('summary.collectionsToday', '380.00')->assertJsonPath('summary.outstandingReceivables', '0.00')
+            ->assertJsonPath('summary.unremittedCashSales', '35.00');
+        $history = $this->getJson("/api/credit-orders/{$sale->id}")->assertOk()->json('order.payments');
+        $this->assertContains($payment, $history);
+        Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $other->id]));
+        $this->getJson('/api/accounting-dashboard')->assertOk()
+            ->assertJsonPath('summary.collectionsToday', '0.00')->assertJsonPath('summary.outstandingReceivables', '100.00');
+    }
+
+    public function test_credit_payment_validates_amount_station_status_and_role_before_writing(): void
+    {
+        [$station, , $cashier] = $this->context();
+        $customer = Customer::query()->create(['name' => 'Customer', 'address' => 'CMU']);
+        $sale = $this->order($station, $cashier, 'PAYABLE', '100.00', $customer);
+        $voided = $this->order($station, $cashier, 'VOIDED', '50.00', $customer);
+        $voided->update(['status' => 'VOIDED']);
+        $cash = $this->order($station, $cashier, 'CASH', '100.00');
+        $url = "/api/credit-orders/{$sale->id}/payments";
+        $payload = ['amount' => '100.00', 'paid_at' => '2026-10-22 09:00:00'];
+
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+        foreach (['00.00', '-1', '1.001', 'garbage'] as $amount) {
+            $this->postJson($url, [...$payload, 'amount' => $amount])->assertUnprocessable()->assertJsonValidationErrors('amount');
+        }
+        $this->postJson($url, [...$payload, 'amount' => '100.01'])->assertConflict();
+        $this->postJson("/api/credit-orders/{$voided->id}/payments", $payload)->assertConflict();
+        $this->postJson("/api/credit-orders/{$cash->id}/payments", $payload)->assertNotFound();
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => null]));
+        $this->postJson($url, $payload)->assertConflict();
+        $this->getJson('/api/pos/customers')->assertConflict();
+        foreach ([$cashier, User::factory()->production()->create(['station_id' => $station->id]), User::factory()->costing()->create(['station_id' => $station->id])] as $user) {
+            Sanctum::actingAs($user);
+            $this->postJson($url, $payload)->assertForbidden();
+        }
+        $this->assertDatabaseCount('credit_payments', 0);
+    }
+
     private function context(): array
     {
         $station = Station::query()->create(['name' => 'Own Station', 'location' => 'CMU']);

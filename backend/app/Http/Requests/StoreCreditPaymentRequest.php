@@ -19,7 +19,7 @@ class StoreCreditPaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'string', 'regex:/^\d{1,10}(\.\d{1,2})?$/', 'not_in:0,0.0,0.00'],
+            'amount' => ['required', 'string', 'regex:/^\d{1,10}(\.\d{1,2})?$/', 'gt:0'],
             'paid_at' => ['required', 'date'],
             'description' => ['nullable', 'string', 'max:500'],
         ];

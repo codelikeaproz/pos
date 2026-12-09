@@ -1,3 +1,5 @@
 # Credit Payments Context
 
+Admin, Accounting, and Manager use the same partial and full payment operation for regular Credit and Credit MISC. Accounting and Manager are scoped to the original Order’s recorded Station, including inactive Customers with eligible debt. The payment stores the authenticated processor. Posting locks the Customer before the Order to coordinate with global credit checkout. If a payment response is uncertain, the dialog requires refreshing payment history before another submission.
+
 Each immutable Credit Payment belongs to one Credit Order and its recording User. Payment Numbers use `PAYYYYYMMDD######`. Payment date/time entered in the desktop client is Manila time, stored as UTC, and displayed as Manila time. The server locks the Order, recalculates total paid and outstanding, and rejects zero, negative, over-precision, or overpayment values. Status is derived: zero paid is UNPAID; positive paid below the Order total is PARTIALLY_PAID; total paid at least the Order total is PAID. Payments do not touch inventory, tax, Price, or Sales Report revenue. Paid records remain viewable through read-only payment history.

@@ -26,7 +26,7 @@ import { cartTotalCents, formatPesoCents, formatPosQuantity, formatQuantity, mon
 import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
 import { checkoutOrder, loadPosItems, loadPosShortcuts } from '../services/posService'
 import type { CartItem, CheckoutOrder, MiscOrderDetails, PosItem, PosItemList, SeniorDiscount } from '../types/pos'
-import type { Customer } from '../types/customer'
+import type { PosCustomer } from '../types/customer'
 import './orders-page.css'
 import '../features/pos/header-actions.css'
 
@@ -68,7 +68,7 @@ export function OrdersPage() {
   const [cashReceived, setCashReceived] = useState('')
   const [cashDialogOpen, setCashDialogOpen] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit'>('cash')
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+  const [selectedCustomer, setSelectedCustomer] = useState<PosCustomer | null>(null)
   const [customerSelectorOpen, setCustomerSelectorOpen] = useState(false)
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [processingPayment, setProcessingPayment] = useState(false)

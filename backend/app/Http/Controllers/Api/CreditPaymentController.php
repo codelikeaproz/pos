@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCreditPaymentRequest;
 use App\Http\Resources\CreditMonitoringResource;
 use App\Models\CreditPayment;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
@@ -19,7 +20,15 @@ class CreditPaymentController extends Controller
     {
         $stationAccess->stationId($request->user());
         $stationAccess->authorize($request->user(), $order->station_id);
+        abort_unless($order->payment_method === 'credit', 404);
+
         $order = DB::transaction(function () use ($request, $order, $stationAccess) {
+            $stationAccess->recheckManager($request->user());
+
+            // Use the same Customer lock as Credit checkout before changing available credit.
+            if ($order->customer_id !== null) {
+                Customer::query()->whereKey($order->customer_id)->lockForUpdate()->firstOrFail();
+            }
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $stationAccess->authorize($request->user(), $locked->station_id);
             abort_unless($locked->payment_method === 'credit', 404);

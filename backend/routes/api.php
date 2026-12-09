@@ -82,13 +82,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/items/{item}/approve', [ItemController::class, 'approve'])->middleware('role:admin,costing');
     Route::apiResource('items', ItemController::class)->except('destroy')->middleware('role:admin,costing,production');
 
+    Route::get('/pos/customers', [CustomerController::class, 'index'])->name('pos.customers')->middleware('role:admin,cashier,manager');
     Route::get('/customers', [CustomerController::class, 'index'])->middleware('role:admin,cashier,accounting,manager');
     Route::post('/customers', [CustomerController::class, 'store'])->middleware('role:admin,accounting,manager');
     Route::put('/customers/{customer}', [CustomerController::class, 'update'])->middleware('role:admin,accounting,manager');
     Route::patch('/customers/{customer}/status', [CustomerController::class, 'updateStatus'])->middleware('role:admin,accounting,manager');
     Route::get('/credit-monitoring', [CreditMonitoringController::class, 'index'])->middleware('role:admin,accounting,manager');
     Route::get('/credit-orders/{order}', [CreditMonitoringController::class, 'show'])->middleware('role:admin,accounting,manager');
-    Route::post('/credit-orders/{order}/payments', [CreditPaymentController::class, 'store'])->middleware('role:admin,accounting');
+    Route::post('/credit-orders/{order}/payments', [CreditPaymentController::class, 'store'])->middleware('role:admin,accounting,manager');
 
     Route::get('/production-options', [ProductionController::class, 'options'])->middleware('role:admin,production');
     Route::get('/productions', [ProductionController::class, 'index'])->middleware('role:admin,costing,production');

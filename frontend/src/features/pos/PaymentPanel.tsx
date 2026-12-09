@@ -1,7 +1,7 @@
 import { Alert } from '../../components/feedback/Alert'
 import { Button } from '../../components/ui/Button'
 import { formatPesoCents, moneyToCents } from '../../lib/posCalculations'
-import type { Customer } from '../../types/customer'
+import type { PosCustomer } from '../../types/customer'
 import './payment.css'
 
 type Props = {
@@ -14,7 +14,7 @@ type Props = {
   processing: boolean
   disabled: boolean
   paymentMethod: 'cash' | 'credit'
-  customer: Customer | null
+  customer: PosCustomer | null
   isMisc: boolean
   onCashSelect: () => void
   onCreditSelect: () => void

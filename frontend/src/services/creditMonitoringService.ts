@@ -12,5 +12,5 @@ export async function loadCreditMonitoring(search: string, fromDate: string, toD
   return { orders: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total, totalOutstanding: response.totalOutstanding }
 }
 
-export async function loadCreditOrder(id: number): Promise<CreditOrder> { return (await apiRequest<{ order: CreditOrder }>(`/api/credit-orders/${id}`)).order }
+export async function loadCreditOrder(id: number, signal?: AbortSignal): Promise<CreditOrder> { return (await apiRequest<{ order: CreditOrder }>(`/api/credit-orders/${id}`, { signal })).order }
 export async function recordCreditPayment(id: number, amount: string, paidAt: string, description: string): Promise<{ message: string; order: CreditOrder }> { return apiRequest(`/api/credit-orders/${id}/payments`, { method: 'POST', body: { amount, paid_at: paidAt, description: description || null } }) }

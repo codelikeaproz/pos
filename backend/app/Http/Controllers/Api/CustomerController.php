@@ -12,6 +12,7 @@ use App\Services\StationAccessService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
@@ -21,8 +22,10 @@ class CustomerController extends Controller
     {
         $validated = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
         $search = trim($validated['search'] ?? '');
-        $customers = $this->withBalances($this->accountingStation($request))
-            ->when($request->user()->role === UserRole::EndUser, fn ($query) => $query->where('is_active', true))
+        $stationId = $this->balanceStation($request);
+        $posLookup = $request->routeIs('pos.customers');
+        $customers = $this->withBalances($posLookup ? null : $stationId)
+            ->when($posLookup || $request->user()->role === UserRole::EndUser, fn ($query) => $query->where('is_active', true))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('employee_number', 'like', "%{$search}%")
                 ->orWhere('first_name', 'like', "%{$search}%")
@@ -36,35 +39,44 @@ class CustomerController extends Controller
 
     public function store(StoreCustomerRequest $request): JsonResponse
     {
-        $this->accountingStation($request);
-        $customer = Customer::query()->create($request->validated() + ['credit_limit' => '500.00']);
+        $this->balanceStation($request);
+        $customer = DB::transaction(function () use ($request) {
+            $this->stationAccess->recheckManager($request->user());
+
+            return Customer::query()->create($request->validated() + ['credit_limit' => '500.00']);
+        });
 
         return response()->json(['message' => 'Customer added successfully.', 'customer' => (new CustomerResource($customer))->resolve($request)], 201);
     }
 
     public function update(StoreCustomerRequest $request, Customer $customer): JsonResponse
     {
-        $stationId = $this->accountingStation($request);
-        $data = $request->validated();
-        if ($request->user()->role === UserRole::Manager) {
-            unset($data['credit_limit']);
-        }
-        $customer->update($data);
+        $stationId = $this->balanceStation($request);
+        DB::transaction(function () use ($request, $customer) {
+            $this->stationAccess->recheckManager($request->user());
+            Customer::query()->lockForUpdate()->findOrFail($customer->id)->update($request->validated());
+        });
 
         return response()->json(['message' => 'Customer updated successfully.', 'customer' => (new CustomerResource($this->withBalances($stationId)->findOrFail($customer->id)))->resolve($request)]);
     }
 
     public function updateStatus(Request $request, Customer $customer): JsonResponse
     {
-        $stationId = $this->accountingStation($request);
-        $customer->update(['is_active' => $request->validate(['is_active' => ['required', 'boolean']])['is_active']]);
+        $stationId = $this->balanceStation($request);
+        $status = $request->validate(['is_active' => ['required', 'boolean']]);
+        DB::transaction(function () use ($request, $customer, $status) {
+            $this->stationAccess->recheckManager($request->user());
+            $customer->update($status);
+        });
 
         return response()->json(['message' => $customer->is_active ? 'Customer reactivated successfully.' : 'Customer deactivated successfully.', 'customer' => (new CustomerResource($this->withBalances($stationId)->findOrFail($customer->id)))->resolve($request)]);
     }
 
-    private function accountingStation(Request $request): ?int
+    private function balanceStation(Request $request): ?int
     {
-        return $request->user()->role === UserRole::Accounting ? $this->stationAccess->stationId($request->user()) : null;
+        return in_array($request->user()->role, [UserRole::Manager, UserRole::Accounting], true)
+            ? $this->stationAccess->stationId($request->user())
+            : null;
     }
 
     private function withBalances(?int $stationId): Builder

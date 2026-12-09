@@ -13,6 +13,15 @@ class CustomerResource extends JsonResource
         $outstanding = max((float) ($this->credit_orders_sum_total_amount ?? 0) - (float) ($this->credit_payments_sum_amount ?? 0), 0);
         $available = max((float) $this->credit_limit - $outstanding, 0);
 
+        if ($request->routeIs('pos.customers')) {
+            return [
+                'id' => $this->id,
+                'name' => $this->display_name,
+                'creditLimit' => $this->credit_limit,
+                'availableCredit' => number_format($available, 2, '.', ''),
+            ];
+        }
+
         return [
             'id' => $this->id,
             'employeeNumber' => $this->employee_number,
@@ -25,7 +34,7 @@ class CustomerResource extends JsonResource
             'address' => $this->address,
             'creditLimit' => $this->credit_limit,
             'outstandingBalance' => number_format($outstanding, 2, '.', ''),
-            'availableCredit' => $request->user()?->role === UserRole::Accounting ? null : number_format($available, 2, '.', ''),
+            'availableCredit' => in_array($request->user()?->role, [UserRole::Accounting, UserRole::Manager], true) ? null : number_format($available, 2, '.', ''),
             'isActive' => $this->is_active,
         ];
     }

@@ -43,7 +43,9 @@ export function CustomerManagementPage() {
   function field<K extends keyof CustomerInput>(key: K, value: CustomerInput[K]) { setForm((current) => ({ ...current, [key]: value })) }
   async function save() {
     setSubmitting(true); setFormError(null); setFieldErrors({})
-    try { const response = editing ? await updateCustomer(editing.id, form) : await addCustomer(form); showToast(response.message); setModalOpen(false); await refresh() }
+    const { credit_limit, ...profile } = form
+    const input = { ...profile, credit_limit }
+    try { const response = editing ? await updateCustomer(editing.id, input) : await addCustomer(input); showToast(response.message); setModalOpen(false); await refresh() }
     catch (failure) { setFormError(getUserFacingApiMessage(failure)); if (failure instanceof ApiError) setFieldErrors(failure.errors) }
     finally { setSubmitting(false) }
   }
@@ -51,7 +53,7 @@ export function CustomerManagementPage() {
 
   const columns: TableColumn<Customer>[] = [
     { key: 'employee', header: 'Employee No.', render: (row) => row.employeeNumber ?? '—' }, { key: 'name', header: 'Customer Name', render: (row) => row.name }, { key: 'sex', header: 'Sex', render: (row) => row.sex ? row.sex[0].toUpperCase() + row.sex.slice(1) : '—' }, { key: 'address', header: 'Address', render: (row) => row.address },
-    { key: 'limit', header: 'Credit Limit', align: 'right', render: (row) => money.format(Number(row.creditLimit)) }, { key: 'outstanding', header: currentUser?.role === 'accounting' ? 'Station Outstanding' : 'Outstanding', align: 'right', render: (row) => money.format(Number(row.outstandingBalance)) }, { key: 'available', header: 'Available', align: 'right', render: (row) => row.availableCredit === null ? '—' : money.format(Number(row.availableCredit)) },
+    { key: 'limit', header: 'Credit Limit', align: 'right', render: (row) => money.format(Number(row.creditLimit)) }, { key: 'outstanding', header: currentUser?.role === 'accounting' || currentUser?.role === 'manager' ? 'Station Outstanding' : 'Outstanding', align: 'right', render: (row) => money.format(Number(row.outstandingBalance)) }, { key: 'available', header: 'Available', align: 'right', render: (row) => row.availableCredit === null ? '—' : money.format(Number(row.availableCredit)) },
     { key: 'status', header: 'Status', render: (row) => <Badge tone={row.isActive ? 'success' : 'error'}>{row.isActive ? 'Active' : 'Inactive'}</Badge> },
     { key: 'actions', header: 'Actions', render: (row) => <div className="table-actions"><Button variant="outline" className="table-icon-action" aria-label={`Edit ${row.name}`} onClick={() => open(row)} icon={<AppIcons.edit size={iconSize} />} /><Button variant="outline" className="table-icon-action" aria-label={`${row.isActive ? 'Deactivate' : 'Reactivate'} ${row.name}`} onClick={() => void toggle(row)} icon={row.isActive ? <AppIcons.deactivate size={iconSize} /> : <AppIcons.activate size={iconSize} />} /></div> }
   ]
@@ -68,7 +70,7 @@ export function CustomerManagementPage() {
       <Label htmlFor="customer-sex">Sex</Label><select id="customer-sex" className="ui-input" value={form.sex ?? ''} onChange={(e) => field('sex', (e.target.value || null) as CustomerInput['sex'])}><option value="">Not specified</option><option value="male">Male</option><option value="female">Female</option></select>
       <Label htmlFor="customer-birth">Birth Date</Label><Input id="customer-birth" type="date" value={form.birth_date ?? ''} onChange={(e) => field('birth_date', e.target.value || null)} />
       <Label htmlFor="customer-address" required>Address</Label><textarea id="customer-address" className="ui-input" value={form.address} onChange={(e) => field('address', e.target.value)} />
-      {currentUser?.role !== 'manager' ? <><Label htmlFor="customer-limit" required>Credit Limit</Label><Input id="customer-limit" inputMode="decimal" value={form.credit_limit} onChange={(e) => field('credit_limit', e.target.value)} /></> : null}
+      <><Label htmlFor="customer-limit" required>Credit Limit</Label><Input id="customer-limit" inputMode="decimal" value={form.credit_limit} onChange={(e) => field('credit_limit', e.target.value)} /><p>Credit Limit applies across all Stations.</p></>
       {formError ? <Alert tone="error">{formError}</Alert> : null}
     </div></Modal>
   </section>

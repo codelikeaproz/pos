@@ -1,10 +1,18 @@
 import { apiRequest } from './apiClient'
-import type { Customer, CustomerInput, CustomerList } from '../types/customer'
+import type { Customer, CustomerInput, CustomerList, PosCustomer } from '../types/customer'
 
-export async function loadCustomers(search: string, page: number, perPage: number, signal?: AbortSignal): Promise<CustomerList> {
+export function loadCustomers(search: string, page: number, perPage: number, signal?: AbortSignal): Promise<CustomerList> {
+  return loadCustomerList('/api/customers', search, page, perPage, signal)
+}
+
+export function loadPosCustomers(search: string, page: number, perPage: number, signal?: AbortSignal): Promise<CustomerList<PosCustomer>> {
+  return loadCustomerList('/api/pos/customers', search, page, perPage, signal)
+}
+
+async function loadCustomerList<T>(path: string, search: string, page: number, perPage: number, signal?: AbortSignal): Promise<CustomerList<T>> {
   const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
   if (search) params.set('search', search)
-  const response = await apiRequest<{ data: Customer[]; meta: { current_page: number; last_page: number; total: number } }>(`/api/customers?${params}`, { signal })
+  const response = await apiRequest<{ data: T[]; meta: { current_page: number; last_page: number; total: number } }>(`${path}?${params}`, { signal })
   return { customers: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total }
 }
 

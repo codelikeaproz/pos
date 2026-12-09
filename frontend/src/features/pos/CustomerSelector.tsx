@@ -6,19 +6,19 @@ import { Button } from '../../components/ui/Button'
 import { Pagination } from '../../components/ui/Pagination'
 import { SearchField } from '../../components/ui/SearchField'
 import { getUserFacingApiMessage } from '../../services/apiClient'
-import { loadCustomers } from '../../services/customerService'
-import type { Customer, CustomerList } from '../../types/customer'
+import { loadPosCustomers } from '../../services/customerService'
+import type { PosCustomer, CustomerList } from '../../types/customer'
 import { usePosRows } from './usePosRows'
 import './customer-selector.css'
 
-const EMPTY: CustomerList = { customers: [], currentPage: 1, lastPage: 1, total: 0 }
+const EMPTY: CustomerList<PosCustomer> = { customers: [], currentPage: 1, lastPage: 1, total: 0 }
 
-export function CustomerSelector({ open, selected, onClose, onSelect }: { open: boolean; selected: Customer | null; onClose: () => void; onSelect: (customer: Customer | null) => void }) {
+export function CustomerSelector({ open, selected, onClose, onSelect }: { open: boolean; selected: PosCustomer | null; onClose: () => void; onSelect: (customer: PosCustomer | null) => void }) {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [list, setList] = useState(EMPTY)
-  const [choice, setChoice] = useState<Customer | null>(null)
+  const [choice, setChoice] = useState<PosCustomer | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -30,7 +30,7 @@ export function CustomerSelector({ open, selected, onClose, onSelect }: { open: 
     if (!open) return
     const controller = new AbortController()
     setLoading(true); setError(null)
-    void loadCustomers(search, page, 15, controller.signal).then(setList).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    void loadPosCustomers(search, page, 15, controller.signal).then(setList).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [open, search, page])
   useEffect(() => { if (open) { setChoice(selected); setActive(selected?.id) } }, [open, selected])

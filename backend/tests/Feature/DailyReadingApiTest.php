@@ -40,6 +40,8 @@ class DailyReadingApiTest extends TestCase
             ->assertJsonPath('categories.0.transaction_count', 166)->assertJsonPath('categories.0.amount', '10359.00')
             ->assertJsonPath('categories.1.transaction_count', 20)->assertJsonPath('categories.1.amount', '5350.00')
             ->assertJsonPath('categories.2.transaction_count', 2)->assertJsonPath('categories.2.amount', '630.00')
+            ->assertJsonPath('senior_discounts.amount', '0.00')->assertJsonPath('senior_discounts.transaction_count', 0)
+            ->assertJsonPath('subtotal.amount', '16339.00')
             ->assertJsonPath('total.transaction_count', 188)->assertJsonPath('total.amount', '16339.00')->json();
 
         Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
@@ -47,6 +49,41 @@ class DailyReadingApiTest extends TestCase
         $this->postJson($this->url())->assertMethodNotAllowed();
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->getJson($this->url().'&station_id='.$station->id)->assertOk()->assertExactJson($reading);
+    }
+
+    public function test_discount_count_and_subtotal_reconcile_across_all_sale_types(): void
+    {
+        [$station, $cashier] = $this->station('Main');
+        [$foreign, $foreignCashier] = $this->station('Other');
+        $customer = $this->customer();
+        for ($i = 0; $i < 166; $i++) {
+            $this->order($station, $cashier, $i === 165 ? '129.00' : '62.00', [
+                'discount_amount' => $i < 8 ? '37.50' : '0.00',
+            ]);
+        }
+        for ($i = 0; $i < 20; $i++) {
+            $this->order($station, $cashier, '267.50', [
+                'payment_method' => 'credit', 'customer_id' => $customer->id,
+                'discount_amount' => $i < 2 ? '35.00' : '0.00',
+            ]);
+        }
+        $this->order($station, $cashier, '300.00', ['transaction_type' => 'MISC', 'discount_amount' => '7.50']);
+        $this->order($station, $cashier, '330.00', [
+            'transaction_type' => 'MISC', 'payment_method' => 'credit', 'customer_id' => $customer->id,
+            'discount_amount' => '7.50',
+        ]);
+        $this->order($station, $cashier, '10.00', ['status' => 'VOIDED', 'discount_amount' => '100.00']);
+        $this->order($foreign, $foreignCashier, '20.00', ['discount_amount' => '100.00']);
+        $this->order($station, $cashier, '30.00', ['ordered_at' => '2026-10-22 08:00:00', 'discount_amount' => '100.00']);
+
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+        $this->getJson($this->url().'&station_id='.$foreign->id)->assertOk()
+            ->assertJsonPath('categories.0.pre_discount_amount', '10659.00')
+            ->assertJsonPath('categories.1.pre_discount_amount', '5420.00')
+            ->assertJsonPath('categories.2.pre_discount_amount', '645.00')
+            ->assertJsonPath('subtotal.transaction_count', 188)->assertJsonPath('subtotal.amount', '16724.00')
+            ->assertJsonPath('senior_discounts.transaction_count', 12)->assertJsonPath('senior_discounts.amount', '385.00')
+            ->assertJsonPath('total.transaction_count', 188)->assertJsonPath('total.amount', '16339.00');
     }
 
     public function test_manila_boundaries_station_authority_and_cashier_transfer(): void
@@ -103,7 +140,9 @@ class DailyReadingApiTest extends TestCase
         ]);
         Sanctum::actingAs($admin);
         $url = $this->url().'&station_id='.$station->id;
-        $this->getJson($url)->assertOk()->assertJsonPath('total.amount', '500.00')->assertJsonPath('total.transaction_count', 2);
+        $this->getJson($url)->assertOk()->assertJsonPath('total.amount', '500.00')->assertJsonPath('total.transaction_count', 2)
+            ->assertJsonPath('subtotal.amount', '520.00')
+            ->assertJsonPath('senior_discounts.transaction_count', 1)->assertJsonPath('senior_discounts.amount', '20.00');
         $this->getJson('/api/reports/sales?period=custom&from='.self::DATE.'&to='.self::DATE.'&station_id='.$station->id)
             ->assertOk()->assertJsonPath('summary.totalSales', '500.00')->assertJsonPath('summary.transactions', 3);
         $this->getJson('/api/daily-reading?date=2026-10-22&station_id='.$station->id)->assertOk()

@@ -14,6 +14,7 @@ const source = buildSync({
 
 function harness({ printers = ['Test printer'], reason = '', loadFails = false, fetch } = {}) {
   const handlers = new Map()
+  const listeners = new Map()
   const windows = []
   class BrowserWindow {
     constructor(options) {
@@ -35,22 +36,23 @@ function harness({ printers = ['Test printer'], reason = '', loadFails = false, 
   }
   const module = { exports: {} }
   runInNewContext(source, {
-    module, fetch, URL, AbortSignal,
-    require: () => ({ BrowserWindow, ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) } })
+    module, fetch, URL, AbortSignal, AbortController,
+    require: () => ({ BrowserWindow, ipcMain: { handle: (channel, handler) => handlers.set(channel, handler), on: (channel, listener) => listeners.set(channel, listener) } })
   })
   module.exports.registerPrintingIpc('http://pos.test')
-  return { handlers, windows, event: { sender: { id: 1, getPrintersAsync: async () => printers } } }
+  return { handlers, listeners, windows, event: { sender: { id: 1, getPrintersAsync: async () => printers } } }
 }
 
 const payload = {
-  printedBy: 'Operator',
   report: {
     business_date: '2026-12-04',
     timezone: 'Asia/Manila',
     station: { id: 1, name: 'Main Gate' },
     categories: ['CASH_PRODUCT_SALE', 'CUSTOMER_RECEIVABLE', 'MISC'].map((key) => ({
-      key, transaction_count: 0, amount: '0.00'
+      key, transaction_count: 0, amount: '0.00', pre_discount_amount: '0.00'
     })),
+    subtotal: { transaction_count: 0, amount: '0.00' },
+    senior_discounts: { transaction_count: 0, amount: '0.00' },
     total: { transaction_count: 0, amount: '0.00' }
   }
 }
@@ -99,6 +101,8 @@ test('POS receipt still dispatches using the original narrow receipt document', 
   assert.equal((await handlers.get('receipt:print')(event, receipt)).status, 'success')
   assert.match(windows[0].html, /width:67mm/)
   assert.match(windows[0].html, /SALE RECEIPT/)
+  assert.match(windows[0].html, /@bottom-left[^}]+Date and Time Printed:/)
+  assert.match(windows[0].html, /@bottom-right[^}]+counter\(pages\)/)
   assert.equal(windows[0].destroyed, true)
 
   const misc = { ...receipt, transactionType: 'MISC', miscReferenceNumber: 'REF-1', miscPayerName: 'Organization', miscDescription: null }
@@ -145,7 +149,7 @@ test('Cashier Report prints the selected Station snapshot and escapes historical
   assert.match(windows[0].html, /h1 \{ font-size: 13pt; \}/)
   assert.match(windows[0].html, /<header><strong>CENTRAL MINDANAO UNIVERSITY<\/strong><p>University HomeStay<\/p><h1>CASHIER REPORT<\/h1><\/header>/)
   assert.match(windows[0].html, /<p>Station: Main Gate<\/p><p>Business Period: Dec 1, 2026 to Dec 4, 2026<\/p>/)
-  assert.match(windows[0].html, /<footer><p>Printed on .*\b(?:AM|PM) \(Manila\)<\/p><\/footer>/)
+  assert.match(windows[0].html, /@bottom-left[^}]+Date and Time Printed:/)
   assert.equal(windows[0].printOptions.silent, false)
 })
 
@@ -178,8 +182,8 @@ test('Credit Monitoring fetches authorized rows and prints exactly ten columns o
   assert.doesNotMatch(html, /Order No\.|Printed by|Spoofed|Actions/i)
   assert.match(html, /font: 10pt\/1\.35 "Courier New", monospace/)
   assert.match(html, /font: 400 11pt\/1\.45 "Courier New", monospace/)
-  assert.match(html, /font: italic 8pt "Courier New", monospace/)
-  assert.match(html, /@bottom-left[^}]+Date and Time Printed:[^}]+italic 8pt/)
+  assert.match(html, /font: italic 400 8pt "Courier New", monospace/)
+  assert.match(html, /@bottom-left[^}]+Date and Time Printed:[^}]+italic 400 8pt/)
   assert.match(html, /@bottom-right[^}]+counter\(page\)/)
   assert.match(html, /size: legal landscape;/)
   assert.equal(printOptions.pageSize, 'Legal')
@@ -189,5 +193,29 @@ test('Credit Monitoring fetches authorized rows and prints exactly ten columns o
 test('Credit Monitoring does not print a rejected backend request', async () => {
   const { handlers, windows, event } = harness({ fetch: async () => ({ ok: false }) })
   assert.equal((await handlers.get('creditMonitoring:print')(event, {}, '1|print-test')).status, 'error')
+  assert.equal(windows.length, 0)
+})
+
+test('session changes discard a pending report before native print opens', async () => {
+  let release
+  const pendingPrinters = new Promise((resolve) => { release = resolve })
+  const { handlers, listeners, windows, event } = harness()
+  event.sender.getPrintersAsync = () => pendingPrinters
+  const pending = handlers.get('dailyReading:print')(event, payload)
+  listeners.get('printing:invalidate')(event)
+  release(['Test printer'])
+  assert.equal((await pending).status, 'cancelled')
+  assert.equal(windows.length, 0)
+  assert.equal((await handlers.get('dailyReading:print')(event, payload)).status, 'success')
+})
+
+test('obsolete Credit Monitoring fetch is cancelled before printer discovery', async () => {
+  let release
+  const response = new Promise((resolve) => { release = resolve })
+  const { handlers, listeners, windows, event } = harness({ fetch: async () => response })
+  const pending = handlers.get('creditMonitoring:print')(event, {}, '1|print-test')
+  listeners.get('printing:invalidate')(event)
+  release({ ok: true })
+  assert.equal((await pending).status, 'cancelled')
   assert.equal(windows.length, 0)
 })

@@ -84,9 +84,9 @@ export function CreditMonitoringPage() {
     setPrinting(true)
     try {
       const result = await print({ search: searchInput.trim(), from_date: fromDate, to_date: toDate, customer_sort: customerSort, status }, token)
-      showToast(result.message, result.status === 'error' ? 'error' : 'info')
+      if (getAuthToken() === token) showToast(result.message, result.status === 'error' ? 'error' : 'info')
     } catch (failure) {
-      showToast(getUserFacingApiMessage(failure), 'error')
+      if (getAuthToken() === token) showToast(getUserFacingApiMessage(failure), 'error')
     } finally {
       setPrinting(false)
     }

@@ -1,6 +1,6 @@
 # Printing and Hardware Context
 
-Managers can print Daily Reading for their assigned Station and continue to print the Station Cashier Report. Daily Reading uses the displayed report response and actual signed-in operator. The print action is disabled while a different report is loading.
+Managers can print Daily Reading for their assigned Station and continue to print the Station Cashier Report. Daily Reading uses the displayed report response for the authenticated operator’s authorized Station. The print action is disabled while a different report is loading.
 
 Cashier Report uses the typed `cashierReport:print` bridge and the shared Windows print dialog. Its 10 pt Courier New body, 13 pt title, centered university heading and table rules follow Daily Reading. The grouped item tables and print timestamp remain part of the Cashier Report. The monochrome output carries the displayed Station, Manila date range, Cashier groups, historical regular and MISC item values, and each group's Subtotal, Senior Discounts, and Total. The renderer passes the displayed response through without recalculation. F11 hides the print action for Cashier accounts.
 
@@ -25,3 +25,7 @@ Daily Reading has a separate typed preload method, `printDailyReading`. It share
 ## Credit Monitoring report
 
 Credit Monitoring supports Legal Landscape printing of filtered rows and uses 10 pt Courier New body text to match Daily Reading. The four-line heading remains 11 pt regular and the Manila timestamp uses 8 pt italic. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].
+
+## Phase 10.29O.6
+
+Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].

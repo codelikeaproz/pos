@@ -15,6 +15,7 @@ export function getAuthToken(): string | null {
 }
 
 export function setAuthToken(token: string): void {
+  if (getAuthToken() !== token) window.electronAPI?.invalidatePendingPrints?.()
   window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
 }
 
@@ -23,6 +24,8 @@ export function clearAuthToken(): void {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY)
   } catch {
     // ignore storage errors
+  } finally {
+    window.electronAPI?.invalidatePendingPrints?.()
   }
 }
 

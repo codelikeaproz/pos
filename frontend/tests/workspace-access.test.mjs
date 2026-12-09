@@ -11,7 +11,8 @@ const source = buildSync({
       "export { appRoutes } from './routes'",
       "export { homePathForRole } from './types/auth'",
       "export { canAccessWorkspaceRoute, getNavGroupsForRole } from './lib/navigation'",
-      "export { apiRequest, downloadApiFile } from './services/apiClient'"
+      "export { apiRequest, downloadApiFile } from './services/apiClient'",
+      "export { logout } from './services/authService'"
     ].join('\n'),
     resolveDir: fileURLToPath(new URL('../src', import.meta.url))
   },
@@ -103,4 +104,28 @@ test('late unauthorized API and export replies cannot invalidate a replacement s
   await assert.rejects(currentRead, { status: 401 })
   assert.equal(token, null)
   assert.equal(events.length, 1)
+})
+
+test('sign-out immediately clears the local session and cancels prints while revocation is pending', async () => {
+  let token = 'first-session'
+  let invalidations = 0
+  let finish
+  const { logout } = workspace({
+    window: {
+      setTimeout, clearTimeout,
+      localStorage: { getItem: () => token, removeItem: () => { token = null } },
+      electronAPI: { invalidatePendingPrints: () => { invalidations++ } }
+    },
+    AbortController,
+    fetch: (_url, options) => {
+      assert.equal(options.headers.Authorization, 'Bearer first-session')
+      return new Promise((resolve) => { finish = resolve })
+    }
+  })
+
+  const pending = logout()
+  assert.equal(token, null)
+  assert.equal(invalidations, 1)
+  finish({ ok: true, status: 200, text: async () => '{}' })
+  await pending
 })

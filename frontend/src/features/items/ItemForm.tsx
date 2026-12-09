@@ -19,18 +19,29 @@ type Props = {
 }
 
 export function ItemForm({ formId, item, errors, disabled = false, unitSuggestions, onSubmit, showStatus = true, showShortcut = true, requireShortcut = false, sellingPriceStation }: Props) {
-  const [itemCode, setItemCode] = useState(item?.item_code ?? '')
-  const [name, setName] = useState(item?.name ?? '')
+  const [itemCode, setItemCode] = useState(item?.item_code.toUpperCase() ?? '')
+  const [name, setName] = useState(item?.name.toUpperCase() ?? '')
   const [posShortcut, setPosShortcut] = useState(item?.pos_shortcut ? String(item.pos_shortcut) : '')
   const [unitsBackup, setUnitsBackup] = useState(item?.units_backup ?? 'pcs')
   const [isActive, setIsActive] = useState(item?.is_active ?? true)
   const [sellingPrice, setSellingPrice] = useState('')
 
+  function normalizeInput(input: HTMLInputElement, setValue: (value: string) => void): void {
+    const { value, selectionStart, selectionEnd, selectionDirection } = input
+    const upper = value.toUpperCase()
+    if (upper !== value && selectionStart !== null && selectionEnd !== null) {
+      input.value = upper
+      input.setSelectionRange(value.slice(0, selectionStart).toUpperCase().length,
+        value.slice(0, selectionEnd).toUpperCase().length, selectionDirection ?? undefined)
+    }
+    setValue(upper)
+  }
+
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     onSubmit({
-      item_code: itemCode.trim(),
-      name: name.trim(),
+      item_code: itemCode.trim().toUpperCase(),
+      name: name.trim().toUpperCase(),
       units_backup: unitsBackup.trim(),
       unit: item?.unit ?? unitsBackup.trim(),
       ...(showShortcut ? { pos_shortcut: posShortcut.trim() ? Number(posShortcut) : null } : {}),
@@ -44,12 +55,18 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
       {!item && showStatus ? <div className="item-form__field"><Label htmlFor={`${formId}-status`}>Status</Label><select id={`${formId}-status`} className="ui-input" value={isActive ? 'active' : 'inactive'} onChange={(event) => setIsActive(event.target.value === 'active')} disabled={disabled}><option value="active">Active</option><option value="inactive">Inactive</option></select></div> : null}
       <div className="item-form__field">
         <Label htmlFor={`${formId}-item-code`} required>Item Code</Label>
-        <Input id={`${formId}-item-code`} value={itemCode} onChange={(event) => setItemCode(event.target.value)} required maxLength={100} disabled={disabled} error={Boolean(errors.item_code)} aria-describedby={errors.item_code ? `${formId}-item-code-error` : undefined} placeholder="ITM-001" />
+        <Input id={`${formId}-item-code`} value={itemCode} onChange={(event) => {
+          if ((event.nativeEvent as InputEvent).isComposing) setItemCode(event.currentTarget.value)
+          else normalizeInput(event.currentTarget, setItemCode)
+        }} onCompositionEnd={(event) => normalizeInput(event.currentTarget, setItemCode)} required maxLength={100} disabled={disabled} error={Boolean(errors.item_code)} aria-describedby={errors.item_code ? `${formId}-item-code-error` : undefined} placeholder="ITM-001" />
         {errors.item_code ? <span id={`${formId}-item-code-error`} className="page__field-error">{errors.item_code}</span> : null}
       </div>
       <div className="item-form__field">
         <Label htmlFor={`${formId}-name`} required>Item Name</Label>
-        <Input id={`${formId}-name`} value={name} onChange={(event) => setName(event.target.value)} required maxLength={255} disabled={disabled} error={Boolean(errors.name)} aria-describedby={errors.name ? `${formId}-name-error` : undefined} />
+        <Input id={`${formId}-name`} value={name} onChange={(event) => {
+          if ((event.nativeEvent as InputEvent).isComposing) setName(event.currentTarget.value)
+          else normalizeInput(event.currentTarget, setName)
+        }} onCompositionEnd={(event) => normalizeInput(event.currentTarget, setName)} required maxLength={255} disabled={disabled} error={Boolean(errors.name)} aria-describedby={errors.name ? `${formId}-name-error` : undefined} />
         {errors.name ? <span id={`${formId}-name-error`} className="page__field-error">{errors.name}</span> : null}
       </div>
       {showShortcut ? <div className="item-form__field">

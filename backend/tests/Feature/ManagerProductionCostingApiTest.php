@@ -23,10 +23,10 @@ class ManagerProductionCostingApiTest extends TestCase
         $foreign = Item::query()->create([...$this->productInput('FOREIGN'), 'approval_status' => 'PENDING', 'requested_by_station_id' => $other->id]);
         Sanctum::actingAs($manager);
 
-        $id = $this->postJson('/api/production-product-requests', $this->productInput('OWN'))
-            ->assertCreated()->assertJsonPath('item.approval_status', 'PENDING')->assertJsonPath('item.can_edit', true)
+        $id = $this->postJson('/api/production-product-requests', [...$this->productInput('OWN'), 'name' => 'Fresh Milk 1L'])
+            ->assertCreated()->assertJsonPath('item.approval_status', 'APPROVED')->assertJsonPath('item.can_edit', true)
             ->assertJsonPath('item.created_by_id', $manager->id)->assertJsonPath('item.requested_by_station_id', $station->id)
-            ->assertJsonPath('item.approved_by_id', null)->json('item.id');
+            ->assertJsonPath('item.name', 'FRESH MILK 1L')->assertJsonPath('item.approved_by_id', $manager->id)->json('item.id');
         $this->getJson('/api/items')->assertOk()->assertJsonPath('meta.total', 3);
         $this->getJson('/api/items?search=FOREIGN')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson("/api/items/{$foreign->id}")->assertNotFound();
@@ -34,7 +34,6 @@ class ManagerProductionCostingApiTest extends TestCase
         $this->getJson('/api/production-options?item_search=OWN')->assertOk()->assertJsonPath('items.0.id', $id);
         $this->getJson('/api/production-options?item_search=PEER')->assertOk()->assertJsonCount(0, 'items');
         $this->putJson("/api/items/{$product->id}", $this->productInput('CHANGED'))->assertOk()->assertJsonPath('item.item_code', 'CHANGED');
-        $this->postJson("/api/items/{$id}/approve")->assertOk()->assertJsonPath('item.approved_by_id', $manager->id);
         $this->postJson("/api/items/{$foreign->id}/approve")->assertNotFound();
         $this->postJson("/api/items/{$pending->id}/approve")->assertOk()
             ->assertJsonPath('item.approval_status', 'APPROVED')->assertJsonPath('item.approved_by_id', $manager->id);
@@ -140,8 +139,9 @@ class ManagerProductionCostingApiTest extends TestCase
     {
         [$station, , $manager] = $this->context();
         Sanctum::actingAs($manager);
-        $item = $this->postJson('/api/production-product-requests', $this->productInput('SOLO'))->assertCreated()->json('item.id');
-        $this->postJson("/api/items/{$item}/approve")->assertOk()->assertJsonPath('item.approved_by_id', $manager->id);
+        $item = $this->postJson('/api/production-product-requests', $this->productInput('solo'))
+            ->assertCreated()->assertJsonPath('item.approval_status', 'APPROVED')
+            ->assertJsonPath('item.item_code', 'SOLO')->json('item.id');
         $this->putJson("/api/items/{$item}", $this->productInput('SOLO-EDITED'))->assertOk();
         $this->postJson('/api/prices', ['item_id' => $item, 'amount' => '15.00'])->assertCreated();
         $draft = $this->postJson('/api/productions', ['items' => [['itemId' => $item, 'quantity' => '10.00']]])

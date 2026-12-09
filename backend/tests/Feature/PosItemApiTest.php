@@ -49,7 +49,7 @@ class PosItemApiTest extends TestCase
             ->assertJsonPath('station.name', 'Main Station')
             ->assertJsonPath('data.0.id', $assigned->id)
             ->assertJsonPath('data.0.item_code', 'DR-001')
-            ->assertJsonPath('data.0.name', 'Water')
+            ->assertJsonPath('data.0.name', 'WATER')
             ->assertJsonPath('data.0.unit', 'BOTTLE')
             ->assertJsonPath('data.0.price', '15.00')
             ->assertJsonPath('data.0.available_quantity', '10.50')
@@ -87,7 +87,7 @@ class PosItemApiTest extends TestCase
         $this->getJson('/api/pos/items?page=1')
             ->assertOk()
             ->assertJsonCount(15, 'data')
-            ->assertJsonPath('data.0.name', 'Item 01')
+            ->assertJsonPath('data.0.name', 'ITEM 01')
             ->assertJsonPath('data.0.available_quantity', '0.00')
             ->assertJsonPath('data.0.is_low_stock', false)
             ->assertJsonPath('meta.total', 16)
@@ -118,9 +118,9 @@ class PosItemApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 12)
             ->assertJsonPath('data.0.item_code', 'COKE')
-            ->assertJsonPath('data.0.name', 'Zulu Drink')
-            ->assertJsonPath('data.1.name', 'Coke')
-            ->assertJsonPath('data.2.name', 'Coke');
+            ->assertJsonPath('data.0.name', 'ZULU DRINK')
+            ->assertJsonPath('data.1.name', 'COKE')
+            ->assertJsonPath('data.2.name', 'COKE');
     }
 
     public function test_station_inventory_modal_endpoint_requires_authentication_and_assigned_station(): void
@@ -171,7 +171,7 @@ class PosItemApiTest extends TestCase
             ->assertJsonPath('meta.total', 16)->assertJsonPath('meta.last_page', 2);
         $this->getJson('/api/pos/station-inventory?page=2')->assertOk()->assertJsonCount(1, 'data');
         $this->getJson('/api/pos/station-inventory?search=INV-04')->assertOk()
-            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Stock 04');
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'STOCK 04');
         $this->getJson('/api/pos/station-inventory?search='.str_repeat('x', 101))
             ->assertUnprocessable()->assertJsonValidationErrors('search');
     }

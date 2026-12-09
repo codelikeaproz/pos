@@ -81,15 +81,15 @@ class ItemController extends Controller
             if ($stationId !== null) {
                 Station::query()->whereKey($stationId)->lockForUpdate()->firstOrFail();
             }
-            $pending = $request->routeIs('production-product-requests.store') && $user->role === UserRole::Manager;
-            $fromProduction = $user->role === UserRole::Production;
+            $fromProduction = $user->role === UserRole::Production || $request->routeIs('production-product-requests.store');
+            $autoApproved = $user->role === UserRole::Production;
             $item = Item::query()->create(array_merge($request->safe()->except(['initial_selling_price', 'pos_shortcut', 'shortcut_station_id']), [
-                'is_active' => $fromProduction || $pending ? true : ($request->validated('is_active') ?? true),
-                'approval_status' => $pending ? Item::APPROVAL_PENDING : Item::APPROVAL_APPROVED,
+                'is_active' => $fromProduction ? true : ($request->validated('is_active') ?? true),
+                'approval_status' => Item::APPROVAL_APPROVED,
                 'created_by_id' => $user->id,
-                'requested_by_station_id' => $fromProduction || $pending ? $user->station_id : null,
-                'approved_by_id' => $fromProduction || $pending ? null : $user->id,
-                'approved_at' => $fromProduction || $pending ? null : now(),
+                'requested_by_station_id' => $fromProduction ? $user->station_id : null,
+                'approved_by_id' => $autoApproved ? null : $user->id,
+                'approved_at' => $autoApproved ? null : now(),
             ]));
             $this->saveShortcut($item, $stationId, $values);
             if ($initialPrice !== null) {
@@ -101,11 +101,7 @@ class ItemController extends Controller
         });
 
         return response()->json([
-            'message' => match (true) {
-                $request->routeIs('production-product-requests.store') && $user->role === UserRole::Manager => 'Product request saved for approval.',
-                $initialPrice !== null => 'Item and Station selling price saved.',
-                default => 'Item added successfully.',
-            },
+            'message' => $initialPrice !== null ? 'Item and Station selling price saved.' : 'Item added successfully.',
             'item' => (new ItemResource($item))->resolve(),
         ], 201);
     }

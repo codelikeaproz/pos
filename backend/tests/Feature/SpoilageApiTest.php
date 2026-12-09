@@ -71,7 +71,7 @@ class SpoilageApiTest extends TestCase
         $this->assertCount(2, $record->items);
         $this->assertSame($beef->id, $record->items->first()->item->id);
         $beef->update(['name' => 'Renamed Beef', 'item_code' => 'NEW-BEEF']);
-        $this->getJson('/api/spoilages/'.$id)->assertOk()->assertJsonPath('spoilage.items.0.itemName', 'Beef')->assertJsonPath('spoilage.items.0.itemCode', 'BEEF');
+        $this->getJson('/api/spoilages/'.$id)->assertOk()->assertJsonPath('spoilage.items.0.itemName', 'BEEF')->assertJsonPath('spoilage.items.0.itemCode', 'BEEF');
     }
 
     public function test_station_scoped_options_allow_inactive_items_with_stock_and_no_price(): void

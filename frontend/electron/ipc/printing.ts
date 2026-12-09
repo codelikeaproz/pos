@@ -1,8 +1,9 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import { CASHIER_REPORT_PRINT, CREDIT_MONITORING_PRINT, DAILY_READING_PRINT, PRINTERS_GET, RECEIPT_PRINT } from './channels'
+import { CASHIER_REPORT_PRINT, CREDIT_MONITORING_PRINT, DAILY_READING_PRINT, PRINTERS_GET, PRINT_INVALIDATE, RECEIPT_PRINT } from './channels'
 import { cashierReportDocument } from './cashierReportDocument'
 import { creditMonitoringDocument } from './creditMonitoringDocument'
 import { dailyReadingDocument } from './dailyReadingDocument'
+import { printFooter } from './printFooter'
 
 export const RECEIPT_COLUMNS = 32
 
@@ -140,18 +141,22 @@ export function formatPrintReceipt(order: ReceiptPrintData): string {
 
 const escapeHtml = (value: string): string => value.replace(/[&<>]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]!)
 
-async function printText(content: string): Promise<PrintResult> {
-  const html = `<!doctype html><meta charset="utf-8"><title>Receipt</title><style>@page{margin:0}body{box-sizing:border-box;width:67mm;margin:2mm 0 0;padding:0;color:#000;background:#fff;font:400 10pt/1.25 "Courier New",monospace;white-space:pre-wrap}pre{margin:0}</style><pre>${escapeHtml(content)}</pre>`
-  return printDocument(html, 'receipt')
+async function printText(content: string, now: Date, signal: AbortSignal): Promise<PrintResult> {
+  const html = `<!doctype html><meta charset="utf-8"><title>Receipt</title><style>${printFooter(now, 'receipt')}body{box-sizing:border-box;width:67mm;margin:2mm 0 0;padding:0;color:#000;background:#fff;font:400 10pt/1.25 "Courier New",monospace;white-space:pre-wrap}pre{margin:0}</style><pre>${escapeHtml(content)}</pre>`
+  return printDocument(html, 'receipt', signal)
 }
 
-async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 'Cashier Report' | 'Credit Monitoring Report'): Promise<PrintResult> {
+const obsoletePrint: PrintResult = { status: 'cancelled', message: 'Printing was cancelled because the session changed.' }
+
+async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 'Cashier Report' | 'Credit Monitoring Report', signal: AbortSignal): Promise<PrintResult> {
   const receipt = title === 'receipt'
   const failure: PrintResult = { status: 'error', message: `${title} could not be sent to the printer. Check the printer and driver in Windows, then try again.` }
   let printWindow: BrowserWindow | undefined
   try {
+    if (signal.aborted) return obsoletePrint
     printWindow = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } })
     await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+    if (signal.aborted) return obsoletePrint
     const contents = printWindow.webContents
     const options = title === 'Credit Monitoring Report'
       ? { pageSize: 'Legal' as const, landscape: true }
@@ -169,38 +174,39 @@ async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 
 }
 
 export function registerPrintingIpc(creditApiBase = ''): void {
-  const reportInFlight = new Set<number>()
+  const jobs = new Map<number, AbortController>()
+  ipcMain.on(PRINT_INVALIDATE, (event) => jobs.get(event.sender.id)?.abort())
   ipcMain.handle(PRINTERS_GET, async (event) => (await event.sender.getPrintersAsync()).map(({ name, displayName, description }) => ({ name, displayName, description })))
-  ipcMain.handle(RECEIPT_PRINT, async (_event, value: unknown): Promise<PrintResult> => {
+
+  function withPrintJob(senderId: number, run: (now: Date, signal: AbortSignal) => Promise<PrintResult>): Promise<PrintResult> {
+    if (jobs.has(senderId)) return Promise.resolve({ status: 'error', message: 'A print request is already in progress.' })
+    const job = new AbortController()
+    jobs.set(senderId, job)
+    return run(new Date(), job.signal).finally(() => jobs.delete(senderId))
+  }
+
+  ipcMain.handle(RECEIPT_PRINT, (event, value: unknown) => withPrintJob(event.sender.id, async (now, signal) => {
     const order = parseReceipt(value)
-    return order ? printText(formatPrintReceipt(order)) : { status: 'error', message: 'Printing failed: invalid receipt data. The completed Order remains saved.' }
-  })
-  const registerReport = (channel: string, title: 'Daily Reading' | 'Cashier Report', render: (value: unknown) => string | null) => {
-    ipcMain.handle(channel, async (event, value: unknown): Promise<PrintResult> => {
-      const senderId = event.sender.id
-      if (reportInFlight.has(senderId)) return { status: 'error', message: 'A report print request is already in progress.' }
-      const html = render(value)
+    return order ? printText(formatPrintReceipt(order), now, signal) : { status: 'error', message: 'Printing failed: invalid receipt data. The completed Order remains saved.' }
+  }))
+  const registerReport = (channel: string, title: 'Daily Reading' | 'Cashier Report', render: (value: unknown, now: Date) => string | null) => {
+    ipcMain.handle(channel, (event, value: unknown) => withPrintJob(event.sender.id, async (now, signal) => {
+      const html = render(value, now)
       if (!html) return { status: 'error', message: `${title} data is invalid. Reload the report and try again.` }
-      reportInFlight.add(senderId)
       try {
         if ((await event.sender.getPrintersAsync()).length === 0) {
           return { status: 'error', message: 'No printer found. Add or reconnect a printer in Windows, then try again.' }
         }
-        return await printDocument(html, title)
+        return await printDocument(html, title, signal)
       } catch {
         return { status: 'error', message: 'Unable to check Windows printers. Check printer setup and try again.' }
-      } finally {
-        reportInFlight.delete(senderId)
       }
-    })
+    }))
   }
-  ipcMain.handle(CREDIT_MONITORING_PRINT, async (event, filters: unknown, token: unknown): Promise<PrintResult> => {
-    const senderId = event.sender.id
-    if (reportInFlight.has(senderId)) return { status: 'error', message: 'A report print request is already in progress.' }
+  ipcMain.handle(CREDIT_MONITORING_PRINT, (event, filters: unknown, token: unknown) => withPrintJob(event.sender.id, async (now, signal) => {
     if (!filters || typeof filters !== 'object' || typeof token !== 'string' || !/^[\w|.-]+$/.test(token)) {
       return { status: 'error', message: 'Sign in to print Credit Monitoring.' }
     }
-    reportInFlight.add(senderId)
     try {
       const url = new URL(`${creditApiBase.trim().replace(/\/+$/, '')}/api/credit-monitoring/print`)
       for (const key of ['search', 'from_date', 'to_date', 'customer_sort', 'status']) {
@@ -210,23 +216,22 @@ export function registerPrintingIpc(creditApiBase = ''): void {
       const response = await fetch(url, {
         headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
         redirect: 'error',
-        signal: AbortSignal.timeout(30_000)
+        signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)])
       })
+      if (signal.aborted) return obsoletePrint
       if (!response.ok) {
         return { status: 'error', message: 'Credit Monitoring could not be loaded for printing. Check your filters and session.' }
       }
       const printers = await event.sender.getPrintersAsync()
       if (printers.length === 0) return { status: 'error', message: 'No printer found. Add or reconnect a printer in Windows, then try again.' }
-      const html = creditMonitoringDocument(await response.json())
+      const html = creditMonitoringDocument(await response.json(), now)
       return html
-        ? await printDocument(html, 'Credit Monitoring Report')
+        ? await printDocument(html, 'Credit Monitoring Report', signal)
         : { status: 'error', message: 'Credit Monitoring print data is invalid.' }
     } catch {
-      return { status: 'error', message: 'Credit Monitoring could not be printed. Check the server and printer connection.' }
-    } finally {
-      reportInFlight.delete(senderId)
+      return signal.aborted ? obsoletePrint : { status: 'error', message: 'Credit Monitoring could not be printed. Check the server and printer connection.' }
     }
-  })
+  }))
   registerReport(DAILY_READING_PRINT, 'Daily Reading', dailyReadingDocument)
   registerReport(CASHIER_REPORT_PRINT, 'Cashier Report', cashierReportDocument)
 }

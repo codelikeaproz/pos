@@ -20,7 +20,7 @@ Phase 10.29L gives Costing read-only Cashier Report access under Reports, separa
 
 Phase 10.29K reconciles Accounting reports, collections, and remittance to the assigned Station while retaining global Customer profile and credit-limit management.
 
-Phase 10.29J enables Admin and Costing to print the displayed Daily Reading, including the Station, business date, categories, totals, operator, and Manila print timestamp.
+Historically, Phase 10.29J introduced Daily Reading printing for Admin and Costing. The current document uses the shared Manila timestamp and page numbering described in O.6.
 
 Phase 10.29I provides Admin and Costing with a Daily Reading for one Station and Manila date, showing counts and net amounts for Cash / Product Sale, Customer Receivable, and MISC.
 
@@ -30,6 +30,13 @@ Phase 10.29E lets Production users record and submit their own Station’s draft
 ---
 
 # University HomeStay POS
+
+## Phase 10.29O.6 — Stakeholder Feedback & Print Standardization
+
+Part C of [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]] requires uppercase Item Codes and Item Names. The shared form uppercases both fields immediately and Laravel normalizes them before validation and on save. The `items:normalize` command updates existing Item master codes and names in place and stops if codes would collide. Historical snapshots and Product identity are preserved.
+
+Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].
+
 
 ## Current Manager policy
 

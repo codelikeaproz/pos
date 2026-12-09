@@ -88,3 +88,7 @@ Current authority and status are maintained in [[Rules]], [[Requirement]], [[PRD
 ## Customer extensions
 
 - Legacy Customer payroll/app/funding/employment codes, sequence, and co-maker
+
+## Phase 10.29O.6
+
+Audit Log Foundation starts in O.7A, with financial, inventory, administration, UI and integrity phases through O.7F. Comprehensive testing, recovery, hardware verification and final acceptance are planned for O.8A–O.8D. BIR 10.30 remains on hold. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].

@@ -4,6 +4,13 @@
 
 # University HomeStay POS
 
+## Phase 10.29O.6 — Stakeholder Feedback & Print Standardization
+
+Part C of [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]] requires uppercase Item Codes and Item Names. The shared form uppercases both fields immediately and Laravel normalizes them before validation and on save. The `items:normalize` command updates existing Item master codes and names in place and stops if codes would collide. Historical snapshots and Product identity are preserved. The legacy `items:normalize-names` command still updates names only.
+
+Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].
+
+
 ## Phase 10.29O.5 — Credit Monitoring Print Report
 
 Credit Monitoring supports Legal Landscape printing of filtered rows. The ten-column report and the on-screen table both use the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].
@@ -15,7 +22,7 @@ Production draft follow-up includes current-revision checking, explicit removal 
 [[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
 
 
-Managers can perform the supported Cashier, Accounting, Production and Costing operations under their own account. Operational and financial records remain scoped to the assigned Station. Global Product and Customer master operations are explicitly authorized. Managers may directly create approved Products in Product Management, create pending Products in Production, approve eligible local requests including their own, and edit or change the active status of global Products. Station Price remains separate.
+Managers can perform the supported Cashier, Accounting, Production and Costing operations under their own account. Operational and financial records remain scoped to the assigned Station. Global Product and Customer master operations are explicitly authorized. Managers may directly create approved Products in Product Management, create approved Products directly in Production, approve eligible legacy local requests including their own, and edit or change the active status of global Products. Station Price remains separate.
 
 Managers can continue another employee’s local draft and confirm their own eligible submission. Continue Draft saves the takeover actor and timestamp on the first successful Manager edit or submission, and keeps the original recorder. Submission records the actual submitter. Draft edits use the draft revision and row lock. Confirmation keeps existing validation for approved active Products, compatible units, exactly one active positive Station Price, and notes for quantity variances. Only confirmed quantities post to stock.
 

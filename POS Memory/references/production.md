@@ -68,3 +68,5 @@ Application models, routes, resources, payloads, and UI use Production terminolo
 ### Removing an unfinished draft
 
 A draft needs at least one product to save. Clearing the selection leaves a saved draft unchanged. Remove Draft explicitly discards an authorized draft after confirmation. The API checks the current revision, actor, Station and draft status under a lock before removing the draft and its lines.
+
+Inline Product creation and Product review uppercase Item Codes and Item Names. Managers can create active Products directly in their assigned Station’s Production draft. The new Product is immediately eligible for the draft. Existing pending requests still use the approval workflow. Stored Production line codes and names retain their recorded values. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6 Part C]].

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\UserRole;
+use App\Models\Item;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreItemRequest extends FormRequest
@@ -10,6 +11,16 @@ class StoreItemRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        foreach (['item_code', 'name'] as $field) {
+            $value = $this->input($field);
+            if (is_string($value)) {
+                $this->merge([$field => Item::uppercase($value)]);
+            }
+        }
     }
 
     /** @return array<string, mixed> */

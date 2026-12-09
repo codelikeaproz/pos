@@ -53,10 +53,14 @@ class DailyReadingController extends Controller
             ->where('status', '!=', 'VOIDED')
             ->select('transaction_type', 'payment_method', 'status')
             ->selectRaw("COUNT(*) AS transaction_count, SUM(ROUND(({$netAmount}) * 100)) AS cents")
+            ->selectRaw('SUM(CASE WHEN discount_amount > 0 THEN 1 ELSE 0 END) AS discount_count')
+            ->selectRaw('SUM(CASE WHEN discount_amount > 0 THEN ROUND(discount_amount * 100) ELSE 0 END) AS discount_cents')
             ->groupBy('transaction_type', 'payment_method', 'status')
             ->toBase()->get();
 
         $counts = $cents = array_fill_keys(array_keys(self::LABELS), 0);
+        $discounts = $cents;
+        $discountCount = 0;
         foreach ($groups as $group) {
             $key = match (true) {
                 $group->transaction_type === 'MISC' && in_array($group->payment_method, ['cash', 'credit'], true) => 'MISC',
@@ -68,6 +72,8 @@ class DailyReadingController extends Controller
                 'Daily Reading contains transactions with an unsupported type, payment method, or status.');
             $counts[$key] += (int) $group->transaction_count;
             $cents[$key] += (int) $group->cents;
+            $discounts[$key] += (int) $group->discount_cents;
+            $discountCount += (int) $group->discount_count;
         }
 
         $categories = [];
@@ -77,6 +83,7 @@ class DailyReadingController extends Controller
                 'label' => $label,
                 'transaction_count' => $counts[$key],
                 'amount' => bcdiv((string) $cents[$key], '100', 2),
+                'pre_discount_amount' => bcdiv((string) ($cents[$key] + $discounts[$key]), '100', 2),
             ];
         }
 
@@ -87,6 +94,14 @@ class DailyReadingController extends Controller
             'timezone' => self::TIMEZONE,
             'station' => $station,
             'categories' => $categories,
+            'subtotal' => [
+                'transaction_count' => array_sum($counts),
+                'amount' => bcdiv((string) (array_sum($cents) + array_sum($discounts)), '100', 2),
+            ],
+            'senior_discounts' => [
+                'transaction_count' => $discountCount,
+                'amount' => bcdiv((string) array_sum($discounts), '100', 2),
+            ],
             'total' => [
                 'transaction_count' => array_sum($counts),
                 'amount' => bcdiv((string) array_sum($cents), '100', 2),

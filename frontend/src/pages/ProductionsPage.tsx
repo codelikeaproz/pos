@@ -50,6 +50,7 @@ export function ProductionsPage() {
   const canReview = currentUser?.role === 'admin' || currentUser?.role === 'costing' || isManager
   const [list, setList] = useState(EMPTY)
   const [options, setOptions] = useState(NO_OPTIONS)
+  const [optionsVersion, setOptionsVersion] = useState(0)
   const [status, setStatus] = useState(currentUser?.role === 'costing' || isManager ? 'PENDING_CONFIRMATION' : '')
   const [stationFilter, setStationFilter] = useState('')
   const [review, setReview] = useState<{ item: Item | null; priceItemId: number | null } | null>(null)
@@ -101,7 +102,18 @@ export function ProductionsPage() {
   useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setSearch(searchInput.trim()) }, 350); return () => window.clearTimeout(timer) }, [searchInput])
   useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort() }, [refresh])
   useEffect(() => { const timer = window.setTimeout(() => setItemSearch(itemSearchInput.trim()), 300); return () => window.clearTimeout(timer) }, [itemSearchInput])
-  useEffect(() => { if (!canSend) return; const controller = new AbortController(); void loadProductionOptions('', itemSearch, controller.signal).then((value) => { setOptions(value); if (isStationRecorder && value.stations[0]) setStationId(String(value.stations[0].id)) }).catch((failure) => { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) }); return () => controller.abort() }, [canSend, isStationRecorder, itemSearch])
+  useEffect(() => {
+    if (!canSend) return
+    const controller = new AbortController()
+    void loadProductionOptions('', itemSearch, controller.signal).then((value) => {
+      if (controller.signal.aborted) return
+      setOptions(value)
+      if (isStationRecorder && value.stations[0]) setStationId(String(value.stations[0].id))
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure))
+    })
+    return () => controller.abort()
+  }, [canSend, isStationRecorder, itemSearch, optionsVersion])
   useEffect(() => {
     const id = Number(searchParams.get('production'))
     if (!Number.isInteger(id) || id < 1) return
@@ -121,8 +133,9 @@ export function ProductionsPage() {
     setSubmitting(true)
     setError(null)
     try {
-      const { item } = await createItem(input, isManager)
+      const { item } = await createItem(input, true)
       setCart((lines) => [...lines, { ...item, quantity: '' }])
+      setOptionsVersion((version) => version + 1)
       setAddingProduct(false)
     } catch (failure) {
       setError(getUserFacingApiMessage(failure))
@@ -339,13 +352,13 @@ export function ProductionsPage() {
           <span className="ui-label">Search Products</span>
           <SearchField value={itemSearchInput} onChange={setItemSearchInput} onClear={() => setItemSearchInput('')} placeholder="Search Product code or name..." label="Search Production Products" />
         </div>
-        {isStationRecorder ? <Button variant="danger" disabled={submitting} onClick={() => { setAddingProduct(true); setError(null) }}>{isManager ? 'Request Product' : 'New Product'}</Button> : null}
+        {isStationRecorder ? <Button variant="danger" disabled={submitting} onClick={() => { setAddingProduct(true); setError(null) }}>New Product</Button> : null}
       </div>
       <div className="production-workspace"><section className="production-workspace__available"><h3>Available Products</h3><Table columns={availableColumns} rows={options.items} rowKey={(row) => String(row.id)} emptyMessage="No available Products." /></section><section className="production-workspace__selected"><h3>Selected Products</h3><Table columns={selectedColumns} rows={cart} rowKey={(row) => String(row.id)} emptyMessage="No Products selected." /></section></div>
       <div className="production-note"><Label htmlFor="production-note">Production Note</Label><Input id="production-note" value={productionNote} onChange={(event) => setProductionNote(event.target.value)} /></div>
     </Modal>
 
-    <Modal open={addingProduct} title={isManager ? 'Request Product' : 'New Product'} onClose={() => !submitting && setAddingProduct(false)} actions={<Button type="submit" form="production-new-product" disabled={submitting}>{isManager ? 'Save Request' : 'Create Product'}</Button>}>
+    <Modal open={addingProduct} title="New Product" onClose={() => !submitting && setAddingProduct(false)} actions={<Button type="submit" form="production-new-product" disabled={submitting}>Create Product</Button>}>
       {error ? <Alert tone="error">{error}</Alert> : null}
       {addingProduct ? <ItemForm formId="production-new-product" errors={{}} unitSuggestions={unitSuggestions} disabled={submitting} showStatus={false} showShortcut={false} onSubmit={(input) => void addProduct(input)} /> : null}
     </Modal>

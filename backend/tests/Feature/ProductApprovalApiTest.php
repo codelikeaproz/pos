@@ -40,7 +40,7 @@ class ProductApprovalApiTest extends TestCase
         $this->postJson("/api/items/{$itemId}/approve")->assertForbidden();
         $this->putJson("/api/items/{$itemId}", [...$this->product(), 'name' => 'Corrected Product', 'is_active' => false])
             ->assertOk()
-            ->assertJsonPath('item.name', 'Corrected Product')
+            ->assertJsonPath('item.name', 'CORRECTED PRODUCT')
             ->assertJsonPath('item.is_active', true)
             ->assertJsonPath('item.can_edit', true);
         $this->putJson("/api/items/{$itemId}", [...$this->product(), 'pos_shortcut' => 14])
@@ -197,7 +197,7 @@ class ProductApprovalApiTest extends TestCase
         $this->getJson("/api/items/{$otherPending->id}")->assertNotFound();
         $this->putJson("/api/items/{$coffee['id']}", $this->product('N-4'))->assertForbidden();
         $this->postJson('/api/productions', ['items' => [['itemId' => $coffee['id'], 'quantity' => '3.00']]])
-            ->assertCreated()->assertJsonPath('production.items.0.itemName', 'Coffee');
+            ->assertCreated()->assertJsonPath('production.items.0.itemName', 'COFFEE');
     }
 
     private function station(string $name): Station

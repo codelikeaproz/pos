@@ -1,5 +1,7 @@
 import type { CreditMonitoringPrintData, CreditMonitoringPrintRow } from '../../src/types/creditMonitoring'
 
+import { printFooter } from './printFooter'
+
 const isDecimal = (value: unknown): value is string => typeof value === 'string' && /^\d+\.\d{2}$/.test(value)
 const escape = (value: string) => value.replace(/[&<>]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]!)
 const manilaDateTime = new Intl.DateTimeFormat('en-PH', {
@@ -58,12 +60,7 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
   return `<!doctype html><html lang="en"><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
     <title>Credit Monitoring Report</title><style>
-      @page {
-        size: legal landscape;
-        margin: 12mm 10mm 16mm;
-        @bottom-left { content: "Date and Time Printed: ${manilaDateTime.format(printedAt)}"; font: italic 8pt "Courier New", monospace; }
-        @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Courier New", monospace; }
-      }
+      ${printFooter(printedAt, 'legal')}
       body { margin: 0; color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; }
       header { text-align: center; font: 400 11pt/1.45 "Courier New", monospace; margin-bottom: 12pt; break-after: avoid; }
       header p { margin: 0; }

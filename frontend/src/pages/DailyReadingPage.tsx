@@ -10,7 +10,7 @@ import { currentManilaDateTimeLocal, formatManilaDate } from '../lib/dateTime'
 import { AppIcons, iconSize } from '../lib/icons'
 import { canAccessWorkspaceRoute } from '../lib/navigation'
 import { apiRequest, getUserFacingApiMessage } from '../services/apiClient'
-import type { DailyReading, ReadingRow, ReadingStation } from '../types/dailyReading'
+import { dailyReadingRows, type DailyReading, type ReadingRow, type ReadingStation } from '../types/dailyReading'
 import type { ElectronAPI } from '../types/electron-api'
 
 const pesos = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
@@ -22,8 +22,8 @@ function mondayOf(date: string): string {
   return day.toISOString().slice(0, 10)
 }
 const columns: TableColumn<ReadingRow>[] = [
-  { key: 'label', header: 'Transaction Category', render: (row) => row.key === 'TOTAL' ? <strong>{row.label}</strong> : row.label },
-  { key: 'count', header: 'Transaction Count', align: 'right', render: (row) => row.key === 'TOTAL' ? <strong>{row.transaction_count}</strong> : row.transaction_count },
+  { key: 'label', header: 'Particulars', render: (row) => row.key === 'TOTAL' ? <strong>{row.label}</strong> : row.label },
+  { key: 'count', header: 'Count', align: 'right', render: (row) => row.key === 'TOTAL' ? <strong>{row.transaction_count}</strong> : row.transaction_count },
   { key: 'amount', header: 'Amount', align: 'right', render: (row) => row.key === 'TOTAL' ? <strong>{pesos.format(Number(row.amount))}</strong> : pesos.format(Number(row.amount)) }
 ]
 
@@ -49,7 +49,7 @@ export function DailyReadingPage() {
   const query = new URLSearchParams({ from, to })
   if (admin) query.set('station_id', stationId)
   const url = `/api/daily-reading?${query}`
-  const requestKey = `${period}:${url}:${refresh}`
+  const requestKey = `${currentUser?.id}:${currentUser?.station?.id}:${period}:${url}:${refresh}`
   const canLoad = Boolean(validRange && (admin ? stationId : currentUser?.station))
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export function DailyReadingPage() {
     try {
       const print = window.electronAPI?.printDailyReading
       if (!print) throw new Error('Printing is available in the desktop app.')
-      const outcome = await print({ report, printedBy: currentUser.name })
+      const outcome = await print({ report })
       setPrintFeedback({ key: requestKey, result: outcome })
     } catch {
       setPrintFeedback({
@@ -147,7 +147,7 @@ export function DailyReadingPage() {
       {report ? (
         <div>
           <p>{formatManilaDate(report.from)} – {formatManilaDate(report.to)}</p>
-          <Table columns={columns} rows={[...report.categories, { key: 'TOTAL', label: 'TOTAL', ...report.total }]} rowKey={(row) => row.key} />
+          <Table columns={columns} rows={dailyReadingRows(report)} rowKey={(row) => row.key} />
         </div>
       ) : null}
     </section>

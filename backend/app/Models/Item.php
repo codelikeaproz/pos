@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
@@ -38,6 +39,21 @@ class Item extends Model
             'is_active' => 'boolean',
             'approved_at' => 'datetime',
         ];
+    }
+
+    public static function uppercase(string $value): string
+    {
+        return mb_strtoupper($value, 'UTF-8');
+    }
+
+    protected function itemCode(): Attribute
+    {
+        return Attribute::make(set: self::uppercase(...));
+    }
+
+    protected function name(): Attribute
+    {
+        return Attribute::make(set: self::uppercase(...));
     }
 
     public function scopeAvailableForProduction(Builder $query, ?User $recorder = null): Builder

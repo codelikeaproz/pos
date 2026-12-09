@@ -37,3 +37,7 @@ Admin and Manager Dashboard cards reconcile with Daily Reading for the same Stat
 # Daily Reading reconciliation
 
 See [[references/daily-reading]] for the separate Station/day report. For the same eligible orders, net amounts reconcile with Sales Report. Sales Report counts fully voided orders in its transaction population. Daily Reading excludes them.
+
+## Phase 10.29O.6
+
+Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].

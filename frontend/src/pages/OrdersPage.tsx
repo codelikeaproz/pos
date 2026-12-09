@@ -23,6 +23,7 @@ import { SeniorDiscountDialog } from '../features/pos/SeniorDiscountDialog'
 import { CashierReportDialog } from '../features/reports/CashierReportDialog'
 import { AppIcons, iconSize, iconStroke } from '../lib/icons'
 import { cartTotalCents, formatPesoCents, formatPosQuantity, formatQuantity, moneyToCents, normalizeQuantity, quantityToHundredths, seniorDiscountCents, validateCartQuantity, validateManualQuantity } from '../lib/posCalculations'
+import { getAuthToken } from '../services/authToken'
 import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
 import { checkoutOrder, loadPosItems, loadPosShortcuts } from '../services/posService'
 import type { CartItem, CheckoutOrder, MiscOrderDetails, PosItem, PosItemList, SeniorDiscount } from '../types/pos'
@@ -312,15 +313,17 @@ export function OrdersPage() {
   }
 
   async function printReceipt(): Promise<void> {
-    if (!completedOrder || printing) return
+    const token = getAuthToken()
+    if (!completedOrder || printing || !token) return
     setPrinting(true)
     try {
       const printers = await window.electronAPI.getPrinters()
+      if (getAuthToken() !== token) return
       if (printers.length === 0) showToast('No installed printers were discovered. Check Windows printer settings.', 'info')
       const result = await window.electronAPI.printReceipt(completedOrder)
-      showToast(result.message, result.status === 'success' ? 'success' : 'info')
+      if (getAuthToken() === token) showToast(result.message, result.status === 'success' ? 'success' : 'info')
     } catch (printError) {
-      showToast(`Printing failed: ${printError instanceof Error ? printError.message : 'Printer service unavailable'}. The completed Order remains saved.`, 'info')
+      if (getAuthToken() === token) showToast(`Printing failed: ${printError instanceof Error ? printError.message : 'Printer service unavailable'}. The completed Order remains saved.`, 'info')
     } finally { setPrinting(false) }
   }
 

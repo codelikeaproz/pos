@@ -29,3 +29,5 @@ Confirmed positive quantities post physical inventory even when the Product lack
 - Do not replace the removed workflow unless a new stakeholder phase explicitly defines the count and adjustment rules.
 - All active quantity inputs, storage, movement records, and report counts use at most two decimal places; a third fractional digit is rejected.
 - Batch inventory writes accept at most 100 rows. The Item reorder point is internal with default `10.00`; Product Management does not expose it, while each Station assignment owns only its quantity.
+
+Station Inventory shows the uppercase Item master name. Existing stock, Prices and historical snapshots are preserved. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6 Part C]].

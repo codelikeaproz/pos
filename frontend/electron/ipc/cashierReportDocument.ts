@@ -1,3 +1,5 @@
+import { printFooter } from './printFooter'
+
 const record = (value: unknown) => value && typeof value === 'object' ? value as Record<string, unknown> : undefined
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255
 const isDecimal = (value: unknown): value is string => typeof value === 'string' && /^-?\d{1,17}\.\d{2}$/.test(value)
@@ -8,7 +10,7 @@ const isDate = (value: unknown): value is string => {
 }
 const escape = (value: string) => value.replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]!)
 
-export function cashierReportDocument(value: unknown): string | null {
+export function cashierReportDocument(value: unknown, now = new Date()): string | null {
   const report = record(value)
   const filters = record(report?.filters)
   if (!filters || !isDate(filters.from) || !isDate(filters.to) || filters.from > filters.to
@@ -42,13 +44,11 @@ export function cashierReportDocument(value: unknown): string | null {
     timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric'
   })
   const formatDate = (date: string) => businessDate.format(new Date(`${date}T00:00:00+08:00`))
-  const printedAt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short', hour12: true
-  }).format(new Date())
 
   return `<!doctype html><html lang="en"><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
     <title>Cashier Report</title><style>
+      ${printFooter(now)}
       body { color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; margin: 0; overflow-wrap: anywhere; }
       header { text-align: center; } h1 { font-size: 13pt; } p, h1 { margin: 0 0 4pt; }
       h2 { font-size: inherit; margin: 8pt 0 4pt; break-after: avoid; }
@@ -59,9 +59,9 @@ export function cashierReportDocument(value: unknown): string | null {
       thead, tfoot { border-block: 1px solid; } tr { break-inside: avoid; }
       tfoot th { text-align: right; }
       tfoot tr:not(:last-child) th { font-weight: normal; } tfoot tr:last-child { font-weight: bold; }
-      footer { margin-top: 8pt; text-align: left; }
+      thead { display: table-header-group; } tfoot { display: table-row-group; }
     </style><header><strong>CENTRAL MINDANAO UNIVERSITY</strong><p>University HomeStay</p><h1>CASHIER REPORT</h1></header>
     <p>Station: ${escape(station.name)}</p><p>Business Period: ${formatDate(filters.from)} to ${formatDate(filters.to)}</p>
     ${sections.join('') || '<p>No cashier activity found for this period.</p>'}
-    <footer><p>Printed on ${printedAt} (Manila)</p></footer></html>`
+    </html>`
 }

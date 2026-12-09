@@ -79,17 +79,19 @@ export async function updateProfile(input: ProfileInput): Promise<CurrentUser> {
 }
 
 export async function logout(): Promise<void> {
+  // apiRequest captures the token for server revocation before local sign-out.
+  const request = apiRequest<{ message?: string }>('/api/logout', {
+    method: 'POST',
+    invalidateSessionOnUnauthorized: false
+  })
+  clearAuthToken()
+
   try {
-    await apiRequest<{ message?: string }>('/api/logout', {
-      method: 'POST',
-      invalidateSessionOnUnauthorized: false
-    })
+    await request
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) {
       throw error
     }
-  } finally {
-    clearAuthToken()
   }
 }
 

@@ -7,4 +7,6 @@ export const CASHIER_REPORT_PRINT = 'cashierReport:print' as const
 
 export const CREDIT_MONITORING_PRINT = 'creditMonitoring:print' as const
 
-export type AppIpcChannel = typeof APP_GET_INFO | typeof CASH_DRAWER_OPEN | typeof PRINTERS_GET | typeof RECEIPT_PRINT | typeof DAILY_READING_PRINT | typeof CASHIER_REPORT_PRINT | typeof CREDIT_MONITORING_PRINT
+export const PRINT_INVALIDATE = 'printing:invalidate' as const
+
+export type AppIpcChannel = typeof APP_GET_INFO | typeof CASH_DRAWER_OPEN | typeof PRINTERS_GET | typeof RECEIPT_PRINT | typeof DAILY_READING_PRINT | typeof CASHIER_REPORT_PRINT | typeof CREDIT_MONITORING_PRINT | typeof PRINT_INVALIDATE

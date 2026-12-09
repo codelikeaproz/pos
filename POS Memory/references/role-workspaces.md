@@ -48,3 +48,7 @@ API paths below are relative to `/api`. “A” is Admin, “M” Manager, “C�
 | Profile and logout | `/current-user`, `/logout` all authenticated roles | Own profile/password and session | Account menu; Cashier Home/POS use established flow |
 
 Delivery storage, historical `DEL-*` references and the `DELIVERY` movement type are compatibility records. Delivery, Privilege Assignment, and Monthly End have no active workspace routes.
+
+## Phase 10.29O.6
+
+Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].

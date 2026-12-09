@@ -150,12 +150,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
+    setStatus('authenticating')
     setAuthNotice(null)
 
     try {
       await logoutRequest()
     } catch {
-      clearAuthToken()
       setAuthNotice({
         tone: 'warning',
         title: 'Signed out locally',

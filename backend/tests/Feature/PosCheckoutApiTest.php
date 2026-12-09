@@ -13,6 +13,7 @@ use App\Models\StationItem;
 use App\Models\TaxSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -94,7 +95,7 @@ class PosCheckoutApiTest extends TestCase
             ->assertJsonPath('order.cashReceived', '100.00')
             ->assertJsonPath('order.changeAmount', '62.50')
             ->assertJsonPath('order.items.0.itemCode', 'ITM-001')
-            ->assertJsonPath('order.items.0.itemName', 'Test Item')
+            ->assertJsonPath('order.items.0.itemName', 'TEST ITEM')
             ->assertJsonPath('order.items.0.unit', 'PACK')
             ->assertJsonPath('order.items.0.quantity', '1.50')
             ->assertJsonPath('order.items.0.unitPrice', '25.00')
@@ -105,6 +106,41 @@ class PosCheckoutApiTest extends TestCase
         $this->assertNotNull($order->ordered_at);
         $this->assertSame('3.50', $stock->fresh()->quantity);
         $response->assertJsonMissingPath('order.cashier.password')->assertJsonMissingPath('order.cashier.remember_token');
+    }
+
+    public function test_item_name_backfill_preserves_identity_and_existing_checkout_snapshots(): void
+    {
+        [$user, $station, $item, $stock] = $this->context();
+        Sanctum::actingAs($user);
+        DB::table('items')->where('id', $item->id)->update(['name' => 'Apple Cider 8oz', 'item_code' => 'legacy-code']);
+        $first = $this->postJson('/api/pos/checkout', $this->payload($item->id))
+            ->assertCreated()->assertJsonPath('order.items.0.itemName', 'Apple Cider 8oz')->json('order.id');
+        $duplicate = Item::query()->create(['item_code' => 'duplicate', 'name' => 'APPLE CIDER 8OZ', 'units_backup' => 'bottle', 'unit' => 'bottle']);
+        $second = Item::query()->create(['item_code' => 'chicken', 'name' => 'Fried Chicken', 'units_backup' => 'pc', 'unit' => 'pc']);
+        DB::table('items')->where('id', $second->id)->update(['name' => 'fried chicken', 'item_code' => 'chicken']);
+        $third = Item::query()->create(['item_code' => 'adobo', 'name' => 'PORK ADOBO', 'units_backup' => 'pc', 'unit' => 'pc']);
+        $ids = Item::query()->orderBy('id')->pluck('id')->all();
+        $beforeStock = $stock->fresh()->quantity;
+        $beforePrice = $item->activePriceAmountForStation($station->id);
+        $beforeUpdatedAt = $item->fresh()->getRawOriginal('updated_at');
+
+        $this->artisan('items:normalize')->assertSuccessful();
+        $this->artisan('items:normalize')->assertSuccessful();
+
+        $this->assertSame($ids, Item::query()->orderBy('id')->pluck('id')->all());
+        $this->assertSame('APPLE CIDER 8OZ', $item->fresh()->name);
+        $this->assertSame('LEGACY-CODE', $item->fresh()->item_code);
+        $this->assertSame('APPLE CIDER 8OZ', $duplicate->fresh()->name);
+        $this->assertSame('FRIED CHICKEN', $second->fresh()->name);
+        $this->assertSame('CHICKEN', $second->fresh()->item_code);
+        $this->assertSame('PORK ADOBO', $third->fresh()->name);
+        $this->assertSame($beforeUpdatedAt, $item->fresh()->getRawOriginal('updated_at'));
+        $this->assertSame($beforeStock, $stock->fresh()->quantity);
+        $this->assertSame($beforePrice, $item->activePriceAmountForStation($station->id));
+        $this->assertDatabaseHas('order_items', ['order_id' => $first, 'item_name' => 'Apple Cider 8oz', 'item_code' => 'legacy-code']);
+
+        $this->postJson('/api/pos/checkout', $this->payload($item->id))
+            ->assertCreated()->assertJsonPath('order.items.0.itemName', 'APPLE CIDER 8OZ');
     }
 
     public function test_exact_cash_and_exact_remaining_stock_are_accepted(): void

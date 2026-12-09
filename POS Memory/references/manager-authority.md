@@ -5,7 +5,7 @@
 [[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.
 
 
-Managers can perform the supported Cashier, Accounting, Production and Costing operations under their own account. Operational and financial records remain scoped to the assigned Station. Global Product and Customer master operations are explicitly authorized. Managers may directly create approved Products in Product Management, create pending Products in Production, approve eligible local requests including their own, and edit or change the active status of global Products. Station Price remains separate.
+Managers can perform the supported Cashier, Accounting, Production and Costing operations under their own account. Operational and financial records remain scoped to the assigned Station. Global Product and Customer master operations are explicitly authorized. Managers may directly create approved Products in Product Management, create approved Products directly in Production, approve eligible local requests including their own, and edit or change the active status of global Products. Station Price remains separate.
 
 Managers can continue another employee’s local draft and confirm their own eligible submission. Continue Draft saves the takeover actor and timestamp on the first successful Manager edit or submission, and keeps the original recorder. Submission records the actual submitter. Draft edits use the draft revision and row lock. Confirmation keeps existing validation for approved active Products, compatible units, exactly one active positive Station Price, and notes for quantity variances. Only confirmed quantities post to stock.
 
@@ -45,7 +45,7 @@ The subordinate allowlist is explicitly defined in `UserRole::managerSubordinate
 
 ## Product master, Price and Production
 
-Items are shared master data. Managers can create approved Products in Product Management and pending Products in Production. They may edit shared Products and change their activation status. Approval still verifies the pending request Station.
+Items are shared master data. Managers can create approved Products in Product Management and directly in Production drafts. They may edit shared Products and change their activation status. Approval still verifies the pending request Station.
 
 Submission freezes the report and notifies active Costing users and Managers at the Station. Confirmation checks the pending state, Product approval and unit, exactly one active positive Station Price, quantity limits and line variance notes. The original recorder and active local Managers receive the outcome once each.
 
@@ -71,3 +71,5 @@ See [[references/manager-authority-verification]] for the approved capability re
 - **O.4F** End-to-end authority and security verification.
 
 Phase 10.30 BIR remains on hold. The security invariants are six stored roles, Admin-only global scope, server-derived operational Station, real actor attribution, and preserved historical and financial validation.
+
+Product creation, editing and pending requests follow the uppercase Item Name standard. Approval metadata and Manager Station authorization are preserved. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6 Part C]].

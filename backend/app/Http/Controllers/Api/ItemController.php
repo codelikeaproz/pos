@@ -58,6 +58,8 @@ class ItemController extends Controller
             ->distinct()
             ->orderByRaw('lower(units_backup)')
             ->pluck('units_backup')
+            ->map(Item::uppercase(...))
+            ->uniqueStrict()
             ->values()
             ->all();
 

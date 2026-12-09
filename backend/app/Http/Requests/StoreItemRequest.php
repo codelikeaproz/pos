@@ -15,7 +15,7 @@ class StoreItemRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        foreach (['item_code', 'name'] as $field) {
+        foreach (['item_code', 'name', 'units_backup'] as $field) {
             $value = $this->input($field);
             if (is_string($value)) {
                 $this->merge([$field => Item::uppercase($value)]);

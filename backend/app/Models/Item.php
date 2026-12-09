@@ -56,6 +56,11 @@ class Item extends Model
         return Attribute::make(set: self::uppercase(...));
     }
 
+    protected function unitsBackup(): Attribute
+    {
+        return Attribute::make(set: self::uppercase(...));
+    }
+
     public function scopeAvailableForProduction(Builder $query, ?User $recorder = null): Builder
     {
         return $query->where('is_active', true)->where(function (Builder $eligible) use ($recorder) {

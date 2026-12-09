@@ -58,8 +58,8 @@ class CashierReportApiTest extends TestCase
         $url = '/api/reports/cashiers?period=today';
         Sanctum::actingAs(User::factory()->accounting()->create(['station_id' => $station->id]));
         $report = $this->getJson($url)->assertOk()->assertJsonCount(1, 'cashiers')->assertJsonCount(2, 'cashiers.0.items')
-            ->assertJsonPath('cashiers.0.items.0', ['itemCode' => 'N-2', 'itemName' => 'GRAIN', 'quantity' => '2.00', 'unit' => 'kg', 'unitPrice' => '0.01', 'amount' => '0.04'])
-            ->assertJsonPath('cashiers.0.items.1', ['itemCode' => 'N-1', 'itemName' => 'RICE', 'quantity' => '15.00', 'unit' => 'cup', 'unitPrice' => '15.00', 'amount' => '225.00'])
+            ->assertJsonPath('cashiers.0.items.0', ['itemCode' => 'N-2', 'itemName' => 'GRAIN', 'quantity' => '2.00', 'unit' => 'KG', 'unitPrice' => '0.01', 'amount' => '0.04'])
+            ->assertJsonPath('cashiers.0.items.1', ['itemCode' => 'N-1', 'itemName' => 'RICE', 'quantity' => '15.00', 'unit' => 'CUP', 'unitPrice' => '15.00', 'amount' => '225.00'])
             ->assertJsonPath('cashiers.0.subtotal', '225.04')
             ->assertJsonPath('cashiers.0.seniorDiscountTotal', '9.00')
             ->assertJsonPath('cashiers.0.total', '216.04')->json();

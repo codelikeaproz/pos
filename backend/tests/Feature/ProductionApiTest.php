@@ -210,6 +210,7 @@ class ProductionApiTest extends TestCase
     public function test_unit_change_and_inactive_product_block_confirmation(): void
     {
         [$station, $item, $recorder] = $this->context();
+        DB::table('items')->where('id', $item->id)->update(['units_backup' => 'pcs']);
         $production = $this->submitted($station, $item, $recorder, '10.00');
         $path = "/api/productions/{$production->id}";
         $payload = ['items' => [['id' => $production->items()->firstOrFail()->id, 'quantityConfirmed' => '10.00']]];
@@ -223,7 +224,7 @@ class ProductionApiTest extends TestCase
         $this->postJson("$path/confirm", $payload)->assertUnprocessable()->assertJsonValidationErrors('items');
         $this->assertDatabaseCount('station_items', 0);
         $item->update(['is_active' => true]);
-        $this->postJson("$path/confirm", $payload)->assertOk();
+        $this->postJson("$path/confirm", $payload)->assertOk()->assertJsonPath('production.items.0.unit', 'pcs');
         $this->assertDatabaseCount('inventory_movements', 1);
     }
 

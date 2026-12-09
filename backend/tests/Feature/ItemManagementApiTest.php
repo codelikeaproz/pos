@@ -58,14 +58,15 @@ class ItemManagementApiTest extends TestCase
         $this->assertDatabaseMissing('prices', ['item_id' => $itemId]);
     }
 
-    public function test_item_code_and_name_are_normalized_before_validation_and_search_remains_case_insensitive(): void
+    public function test_item_code_name_and_unit_label_are_normalized_before_validation(): void
     {
         Sanctum::actingAs(User::factory()->admin()->create());
 
         $input = ['item_code' => 'mixed-01', 'name' => 'Apple Cider 8oz', 'units_backup' => 'bottle', 'unit' => 'bottle'];
         $id = $this->postJson('/api/items', $input)->assertCreated()
             ->assertJsonPath('item.item_code', 'MIXED-01')
-            ->assertJsonPath('item.name', 'APPLE CIDER 8OZ')->json('item.id');
+            ->assertJsonPath('item.name', 'APPLE CIDER 8OZ')
+            ->assertJsonPath('item.units_backup', 'BOTTLE')->json('item.id');
         $this->postJson('/api/items', [...$input, 'item_code' => 'MiXeD-01'])
             ->assertUnprocessable()->assertJsonValidationErrors('item_code');
 
@@ -73,16 +74,19 @@ class ItemManagementApiTest extends TestCase
             $this->getJson('/api/items?search='.urlencode($search))->assertOk()->assertJsonPath('data.0.id', $id);
         }
 
-        $updated = [...$input, 'item_code' => 'edited-01', 'name' => "Caf\u{00E9} (3-in-1) / 1.5L"];
+        $updated = [...$input, 'item_code' => 'edited-01', 'name' => "Caf\u{00E9} (3-in-1) / 1.5L", 'units_backup' => 'pack'];
         $this->putJson("/api/items/{$id}", $updated)->assertOk()
-            ->assertJsonPath('item.name', "CAF\u{00C9} (3-IN-1) / 1.5L");
-        $this->assertDatabaseHas('items', ['id' => $id, 'item_code' => 'EDITED-01', 'units_backup' => 'bottle', 'unit' => 'bottle']);
+            ->assertJsonPath('item.name', "CAF\u{00C9} (3-IN-1) / 1.5L")
+            ->assertJsonPath('item.units_backup', 'PACK');
+        $this->assertDatabaseHas('items', ['id' => $id, 'item_code' => 'EDITED-01', 'units_backup' => 'PACK', 'unit' => 'bottle']);
 
         $expanding = str_repeat("\u{00DF}", 128);
         $this->postJson('/api/items', [...$input, 'item_code' => 'too-long', 'name' => $expanding])
             ->assertUnprocessable()->assertJsonValidationErrors('name');
         $this->putJson("/api/items/{$id}", [...$input, 'name' => $expanding])
             ->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->putJson("/api/items/{$id}", [...$input, 'units_backup' => str_repeat("\u{00DF}", 26)])
+            ->assertUnprocessable()->assertJsonValidationErrors('units_backup');
     }
 
     public function test_item_name_backfill_preflights_expansion_before_updating_any_record(): void
@@ -259,11 +263,12 @@ class ItemManagementApiTest extends TestCase
             'name' => 'Tray Item',
             'units_backup' => 'TRAY',
         ]))->assertCreated();
+        DB::table('items')->insert($this->validItem(['item_code' => 'LEGACY-TRAY', 'units_backup' => 'tray']));
 
         $this->getJson('/api/items?search=missing')
             ->assertOk()
             ->assertJsonCount(0, 'data')
-            ->assertJsonPath('meta.used_units', ['pieces', 'TRAY']);
+            ->assertJsonPath('meta.used_units', ['PIECES', 'TRAY']);
     }
 
     /** @param array<string, mixed> $overrides */

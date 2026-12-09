@@ -22,7 +22,7 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
   const [itemCode, setItemCode] = useState(item?.item_code.toUpperCase() ?? '')
   const [name, setName] = useState(item?.name.toUpperCase() ?? '')
   const [posShortcut, setPosShortcut] = useState(item?.pos_shortcut ? String(item.pos_shortcut) : '')
-  const [unitsBackup, setUnitsBackup] = useState(item?.units_backup ?? 'pcs')
+  const [unitsBackup, setUnitsBackup] = useState(item?.units_backup.toUpperCase() ?? 'PCS')
   const [isActive, setIsActive] = useState(item?.is_active ?? true)
   const [sellingPrice, setSellingPrice] = useState('')
 
@@ -39,11 +39,12 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    const unitLabel = unitsBackup.trim().toUpperCase()
     onSubmit({
       item_code: itemCode.trim().toUpperCase(),
       name: name.trim().toUpperCase(),
-      units_backup: unitsBackup.trim(),
-      unit: item?.unit ?? unitsBackup.trim(),
+      units_backup: unitLabel,
+      unit: item?.unit ?? unitLabel,
       ...(showShortcut ? { pos_shortcut: posShortcut.trim() ? Number(posShortcut) : null } : {}),
       ...(showStatus ? { is_active: isActive } : {}),
       ...(sellingPriceStation && sellingPrice.trim() ? { initial_selling_price: sellingPrice.trim() } : {})
@@ -77,9 +78,12 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
       </div> : null}
       <div className="item-form__field">
         <Label htmlFor={`${formId}-units-backup`} required>Unit</Label>
-        <Input id={`${formId}-units-backup`} list={`${formId}-unit-suggestions`} value={unitsBackup} onChange={(event) => setUnitsBackup(event.target.value)} required maxLength={50} disabled={disabled} error={Boolean(errors.units_backup)} aria-describedby={errors.units_backup ? `${formId}-units-backup-error` : undefined} placeholder="Select or type a unit" />
+        <Input id={`${formId}-units-backup`} list={`${formId}-unit-suggestions`} value={unitsBackup} onChange={(event) => {
+          if ((event.nativeEvent as InputEvent).isComposing) setUnitsBackup(event.currentTarget.value)
+          else normalizeInput(event.currentTarget, setUnitsBackup)
+        }} onCompositionEnd={(event) => normalizeInput(event.currentTarget, setUnitsBackup)} required maxLength={50} disabled={disabled} error={Boolean(errors.units_backup)} aria-describedby={errors.units_backup ? `${formId}-units-backup-error` : undefined} placeholder="Select or type a unit" />
         <datalist id={`${formId}-unit-suggestions`}>
-          {unitSuggestions.map((option) => <option key={option.toLowerCase()} value={option} />)}
+          {unitSuggestions.map((option) => <option key={option} value={option} />)}
         </datalist>
         {errors.units_backup ? <span id={`${formId}-units-backup-error`} className="page__field-error">{errors.units_backup}</span> : null}
       </div>

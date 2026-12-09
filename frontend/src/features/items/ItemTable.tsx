@@ -12,7 +12,7 @@ export function ItemTable({ items, onEdit, onDeactivate, onActivate, onApprove, 
     ...(role === 'costing' ? [{ key: 'shortcut', header: 'Shortcut Code', render: (item: Item) => item.pos_shortcut ?? '—' }] : []),
     { key: 'itemCode', header: 'Item Code', render: (item) => item.item_code },
     { key: 'name', header: 'Item Name', render: (item) => item.name },
-    { key: 'unit', header: 'Unit', render: (item) => item.units_backup },
+    { key: 'unit', header: 'Unit', render: (item) => item.units_backup.toUpperCase() },
     ...(role === 'manager' ? [{ key: 'approval', header: 'Approval', render: (item: Item) => <Badge tone={item.approval_status === 'PENDING' ? 'warning' : 'success'}>{item.approval_status === 'PENDING' ? 'Pending Approval' : 'Approved'}</Badge> }] : []),
     { key: 'status', header: <StatusSortHeader value={statusSort} onChange={onStatusSortChange} ascendingLabel="Show Active first" descendingLabel="Show Inactive first" />, render: (item) => <Badge tone={item.is_active ? 'success' : 'error'}>{item.is_active ? 'Active' : 'Inactive'}</Badge> },
     {

@@ -1,5 +1,7 @@
 # University HomeStay POS
 
+Product Add and Edit save readable Unit labels in uppercase. The shared Unit field suggests default and previously saved labels and accepts a new unit. Production compares reported and current Unit labels without regard to case, while keeping the recorded label in the historical snapshot.
+
 ## Phase 10.29O.6 — Stakeholder Feedback & Print Standardization
 
 Part C of [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]] requires uppercase Item Codes and Item Names. The shared form uppercases both fields immediately and Laravel normalizes them before validation and on save. The `items:normalize` command updates existing Item master codes and names in place and stops if codes would collide. Historical snapshots and Product identity are preserved.

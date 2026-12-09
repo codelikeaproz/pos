@@ -243,7 +243,7 @@ export function ProductionsPage() {
     const input = confirmation.find((entry) => entry.id === line.id)
     return { line, input, preview: confirmationPreview(line.quantityReported, input?.quantityConfirmed ?? '') }
   })
-  const blockedProducts = verification.filter(({ line }) => line.approvalStatus !== 'APPROVED' || !line.productActive || line.currentUnit !== line.unit)
+  const blockedProducts = verification.filter(({ line }) => line.approvalStatus !== 'APPROVED' || !line.productActive || line.currentUnit?.toUpperCase() !== line.unit.toUpperCase())
   const incompleteVerification = verification.some(({ input, preview }) => !preview || (preview.result !== 'MATCH' && !input?.confirmationNote.trim()))
   const hasPriceIssues = verification.some(({ line }) => line.priceConflict || !line.currentSellingPrice)
   const canFinalize = !submitting && blockedProducts.length === 0 && !incompleteVerification && !hasPriceIssues && verification.length > 0
@@ -369,7 +369,7 @@ export function ProductionsPage() {
           {hasPriceIssues ? <Alert tone="warning">Each Product needs one active selling price above zero at this Station before you can confirm.</Alert> : null}
           <Table rows={detail.items ?? []} rowKey={(line) => String(line.id)} emptyMessage="No Products." columns={[
             { key: 'product', header: 'Product', render: (line) => line.itemName },
-            { key: 'approval', header: 'Product Status', render: (line) => <>{!line.productActive ? 'Inactive Product' : line.approvalStatus === 'PENDING' ? 'Pending Approval' : 'Approved Product'}{line.currentUnit !== line.unit ? <div>Unit mismatch: reported {line.unit}, current {line.currentUnit ?? 'unavailable'}</div> : null}</> },
+            { key: 'approval', header: 'Product Status', render: (line) => <>{!line.productActive ? 'Inactive Product' : line.approvalStatus === 'PENDING' ? 'Pending Approval' : 'Approved Product'}{line.currentUnit?.toUpperCase() !== line.unit.toUpperCase() ? <div>Unit mismatch: reported {line.unit}, current {line.currentUnit ?? 'unavailable'}</div> : null}</> },
             { key: 'price', header: 'Current Station Selling Price', render: (line) => line.priceConflict ? 'Conflicting prices' : line.currentSellingPrice ? `₱${line.currentSellingPrice} / ${line.currentUnit}` : 'No Selling Price' },
             { key: 'actions', header: 'Actions', render: (line) => <><Button variant="ghost" disabled={submitting} onClick={() => void openProductReview(line.itemId)}>Review Product</Button>{line.productActive && line.approvalStatus === 'APPROVED' && !line.priceConflict && line.currentSellingPrice == null ? <Button variant="ghost" disabled={submitting} onClick={() => setReview({ item: null, priceItemId: line.itemId })}>Set Selling Price</Button> : null}</> }
           ]} />

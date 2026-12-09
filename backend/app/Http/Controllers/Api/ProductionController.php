@@ -249,7 +249,7 @@ class ProductionController extends Controller
             $prices = Price::query()->where('station_id', $station->id)->whereIn('item_id', $products->keys())
                 ->where('is_active', true)->orderBy('item_id')->lockForUpdate()->get()->groupBy('item_id');
             foreach ($lines as $line) {
-                if ($products[$line->item_id]->units_backup !== $line->unit) {
+                if (Item::uppercase($products[$line->item_id]->units_backup) !== Item::uppercase($line->unit)) {
                     throw ValidationException::withMessages(['items' => ["{$line->item_name} was reported in {$line->unit}. Resolve the unit mismatch before confirming."]]);
                 }
                 $activePrices = $prices->get($line->item_id, collect());

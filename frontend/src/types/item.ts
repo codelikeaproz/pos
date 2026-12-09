@@ -11,7 +11,7 @@ export type Item = {
   approval_status: 'PENDING' | 'APPROVED'
 }
 
-export const ITEM_UNITS = ['pcs', 'pack', 'box', 'bottle', 'can', 'cup', 'serving', 'kg', 'g', 'L', 'mL'] as const
+export const ITEM_UNITS = ['PCS', 'PACK', 'BOX', 'BOTTLE', 'CAN', 'CUP', 'SERVING', 'KG', 'G', 'L', 'ML'] as const
 
 export type ItemInput = Pick<Item, 'item_code' | 'name' | 'units_backup' | 'unit'> & Partial<Pick<Item, 'pos_shortcut' | 'is_active'>> & { initial_selling_price?: string; shortcut_station_id?: number }
 
@@ -23,19 +23,17 @@ export type ItemList = {
   usedUnits: string[]
 }
 
-/** Merge default and saved unit labels with case-insensitive dedupe (first-seen casing wins). */
+/** Merge default and saved unit labels into one uppercase list. */
 export function mergeUnitSuggestions(...groups: readonly (readonly string[])[]): string[] {
   const seen = new Set<string>()
   const merged: string[] = []
 
   for (const group of groups) {
     for (const value of group) {
-      const trimmed = value.trim()
-      if (!trimmed) continue
-      const key = trimmed.toLowerCase()
-      if (seen.has(key)) continue
-      seen.add(key)
-      merged.push(trimmed)
+      const unit = value.trim().toUpperCase()
+      if (!unit || seen.has(unit)) continue
+      seen.add(unit)
+      merged.push(unit)
     }
   }
 

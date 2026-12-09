@@ -5,6 +5,8 @@ import { registerAppIpc } from './ipc/app'
 import { registerCashDrawerIpc } from './ipc/cashDrawer'
 import { registerPrintingIpc } from './ipc/printing'
 
+declare const CREDIT_REPORT_API_BASE: string
+
 const isDev = !app.isPackaged
 const rendererScheme = 'pos'
 const rendererHost = 'app'
@@ -99,7 +101,7 @@ app.whenReady().then(() => {
   registerRendererProtocol()
   registerAppIpc()
   registerCashDrawerIpc()
-  registerPrintingIpc()
+  registerPrintingIpc(CREDIT_REPORT_API_BASE)
   createWindow()
 
   app.on('activate', () => {

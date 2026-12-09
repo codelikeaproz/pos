@@ -4,6 +4,10 @@
 
 # University HomeStay POS
 
+## Phase 10.29O.5 — Credit Monitoring Print Report
+
+Credit Monitoring supports A4 Landscape printing of filtered rows. The ten-column report and the on-screen table both use the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].
+
 ## Phase 10.29O.4G — Full Manager Operational Authority
 
 Production draft follow-up includes current-revision checking, explicit removal of unfinished drafts, protection against empty saves and duplicate clicks, and a solid red confirmation action. The draft columns now live in the original item_deliveries migration. The requested local clean rebuild and seed succeeded. The isolated Electron walkthrough verified editing quantity 20 to 10, submission, empty-save protection and draft removal.

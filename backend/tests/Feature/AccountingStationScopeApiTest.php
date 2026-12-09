@@ -139,6 +139,38 @@ class AccountingStationScopeApiTest extends TestCase
             ->assertJsonPath('data.0.outstandingBalance', '325.00')->assertJsonPath('data.0.availableCredit', '175.00');
     }
 
+    public function test_credit_print_uses_recorded_stations_and_authorized_filters(): void
+    {
+        [$station, $other, $cashier, $accounting] = $this->context();
+        $customer = Customer::query()->create(['name' => 'Print Customer', 'address' => 'CMU', 'credit_limit' => '500.00']);
+        $own = $this->order($station, $cashier, 'PRINT-LOCAL', '300.00', $customer);
+        $own->update(['or_number' => 'OR#20261209000001']);
+        $this->order($other, $cashier, 'PRINT-FOREIGN', '100.00', $customer);
+        $cashier->update(['station_id' => $other->id]);
+        $endpoint = '/api/credit-monitoring/print';
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $admin = $this->getJson($endpoint.'?per_page=1')->assertOk()->assertJsonCount(2, 'rows')
+            ->assertJsonPath('totalOutstanding', '400.00');
+        $this->assertEqualsCanonicalizing([$station->name, $other->name], array_column($admin->json('rows'), 'stationName'));
+        $this->getJson($endpoint.'?search=PRINT-LOCAL')->assertOk()->assertJsonCount(1, 'rows')
+            ->assertJsonPath('rows.0.orNumber', 'OR#20261209000001')->assertJsonMissingPath('rows.0.orderNumber');
+
+        foreach ([$accounting, User::factory()->manager()->create(['station_id' => $station->id])] as $actor) {
+            Sanctum::actingAs($actor);
+            $this->getJson($endpoint.'?station_id='.$other->id.'&stationName=Spoofed')
+                ->assertOk()->assertJsonCount(1, 'rows')
+                ->assertJsonPath('rows.0.stationName', $station->name)
+                ->assertJsonPath('rows.0.totalAmount', '300.00')
+                ->assertJsonPath('rows.0.totalPaid', '0.00')
+                ->assertJsonPath('rows.0.outstandingBalance', '300.00')
+                ->assertJsonPath('totalOutstanding', '300.00');
+        }
+
+        Sanctum::actingAs($cashier);
+        $this->getJson($endpoint)->assertForbidden();
+    }
+
     public function test_financial_lists_details_remittance_and_export_use_own_station(): void
     {
         [$station, $other, $cashier, $accounting] = $this->context();

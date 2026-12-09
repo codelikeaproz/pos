@@ -58,12 +58,35 @@ class CreditMonitoringController extends Controller
             $totalCents += $effectiveCents - min($this->cents($order->credit_payments_sum_amount ?? '0.00'), $effectiveCents);
         }
         $totalAmount = intdiv($totalCents, 100).'.'.str_pad((string) ($totalCents % 100), 2, '0', STR_PAD_LEFT);
-        $page = $orders->with(['customer', 'station', 'cashier'])
+        $orders->with(['customer', 'station', 'cashier'])
             ->when(isset($validated['customer_sort']), fn ($query) => $query->orderBy(
                 Customer::query()->select('first_name')->whereColumn('customers.id', 'orders.customer_id'),
                 $validated['customer_sort']
             ))
-            ->orderByDesc('ordered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+            ->orderByDesc('ordered_at')->orderByDesc('id');
+
+        if ($request->routeIs('credit-monitoring.print')) {
+            $rows = $orders->get()->map(function (Order $order) use ($request): array {
+                $data = (new CreditMonitoringResource($order))->resolve($request);
+
+                return [
+                    'orNumber' => $data['orNumber'],
+                    'stationName' => $data['station']['name'],
+                    'transactionType' => $data['transactionType'],
+                    'orderedAt' => $data['orderedAt'],
+                    'customerName' => $data['customer']['name'] ?? null,
+                    'totalAmount' => $data['totalAmount'],
+                    'totalPaid' => $data['totalPaid'],
+                    'outstandingBalance' => $data['outstandingBalance'],
+                    'ageDays' => $data['ageDays'],
+                    'status' => $data['status'],
+                ];
+            });
+
+            return response()->json(['rows' => $rows, 'totalOutstanding' => $totalAmount]);
+        }
+
+        $page = $orders->paginate($this->pageSize($request))->withQueryString();
 
         return CreditMonitoringResource::collection($page)->additional(['totalOutstanding' => $totalAmount, 'totalAmount' => $totalAmount])->response();
     }

@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import { CASHIER_REPORT_PRINT, DAILY_READING_PRINT, PRINTERS_GET, RECEIPT_PRINT } from './channels'
+import { CASHIER_REPORT_PRINT, CREDIT_MONITORING_PRINT, DAILY_READING_PRINT, PRINTERS_GET, RECEIPT_PRINT } from './channels'
 import { cashierReportDocument } from './cashierReportDocument'
+import { creditMonitoringDocument } from './creditMonitoringDocument'
 import { dailyReadingDocument } from './dailyReadingDocument'
 
 export const RECEIPT_COLUMNS = 32
@@ -144,7 +145,7 @@ async function printText(content: string): Promise<PrintResult> {
   return printDocument(html, 'receipt')
 }
 
-async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 'Cashier Report'): Promise<PrintResult> {
+async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 'Cashier Report' | 'Credit Monitoring Report'): Promise<PrintResult> {
   const receipt = title === 'receipt'
   const failure: PrintResult = { status: 'error', message: `${title} could not be sent to the printer. Check the printer and driver in Windows, then try again.` }
   let printWindow: BrowserWindow | undefined
@@ -152,7 +153,10 @@ async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 
     printWindow = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } })
     await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
     const contents = printWindow.webContents
-    return await new Promise((resolve) => contents.print({ silent: false, printBackground: false, usePrinterDefaultPageSize: true, margins: { marginType: 'printableArea' } }, (success, failureReason) => {
+    const options = title === 'Credit Monitoring Report'
+      ? { pageSize: 'A4' as const, landscape: true }
+      : { usePrinterDefaultPageSize: true, margins: { marginType: 'printableArea' as const } }
+    return await new Promise((resolve) => contents.print({ silent: false, printBackground: false, ...options }, (success, failureReason) => {
       if (success) resolve({ status: 'success', message: receipt ? 'Receipt was sent to the selected printer.' : `${title} sent to printer.` })
       else if (/cancel/i.test(failureReason)) resolve({ status: 'cancelled', message: receipt ? 'Printing was cancelled. The completed Order remains saved.' : `${title} printing was cancelled.` })
       else resolve(receipt ? { status: 'error', message: `Printing failed${failureReason ? `: ${failureReason}` : '.'} The completed Order remains saved.` } : failure)
@@ -164,7 +168,7 @@ async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 
   }
 }
 
-export function registerPrintingIpc(): void {
+export function registerPrintingIpc(creditApiBase = ''): void {
   const reportInFlight = new Set<number>()
   ipcMain.handle(PRINTERS_GET, async (event) => (await event.sender.getPrintersAsync()).map(({ name, displayName, description }) => ({ name, displayName, description })))
   ipcMain.handle(RECEIPT_PRINT, async (_event, value: unknown): Promise<PrintResult> => {
@@ -190,6 +194,39 @@ export function registerPrintingIpc(): void {
       }
     })
   }
+  ipcMain.handle(CREDIT_MONITORING_PRINT, async (event, filters: unknown, token: unknown): Promise<PrintResult> => {
+    const senderId = event.sender.id
+    if (reportInFlight.has(senderId)) return { status: 'error', message: 'A report print request is already in progress.' }
+    if (!filters || typeof filters !== 'object' || typeof token !== 'string' || !/^[\w|.-]+$/.test(token)) {
+      return { status: 'error', message: 'Sign in to print Credit Monitoring.' }
+    }
+    reportInFlight.add(senderId)
+    try {
+      const url = new URL(`${creditApiBase.trim().replace(/\/+$/, '')}/api/credit-monitoring/print`)
+      for (const key of ['search', 'from_date', 'to_date', 'customer_sort', 'status']) {
+        const value = (filters as Record<string, unknown>)[key]
+        if (typeof value === 'string' && value) url.searchParams.set(key, value)
+      }
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(30_000)
+      })
+      if (!response.ok) {
+        return { status: 'error', message: 'Credit Monitoring could not be loaded for printing. Check your filters and session.' }
+      }
+      const printers = await event.sender.getPrintersAsync()
+      if (printers.length === 0) return { status: 'error', message: 'No printer found. Add or reconnect a printer in Windows, then try again.' }
+      const html = creditMonitoringDocument(await response.json())
+      return html
+        ? await printDocument(html, 'Credit Monitoring Report')
+        : { status: 'error', message: 'Credit Monitoring print data is invalid.' }
+    } catch {
+      return { status: 'error', message: 'Credit Monitoring could not be printed. Check the server and printer connection.' }
+    } finally {
+      reportInFlight.delete(senderId)
+    }
+  })
   registerReport(DAILY_READING_PRINT, 'Daily Reading', dailyReadingDocument)
   registerReport(CASHIER_REPORT_PRINT, 'Cashier Report', cashierReportDocument)
 }

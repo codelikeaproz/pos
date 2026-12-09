@@ -21,3 +21,7 @@ Daily Reading has a separate typed preload method, `printDailyReading`. It share
 - PDFx is removed. Raw ESC/P, silent printing, saved printer choice, and further hardware-specific control remain deferred unless physical validation requires a new phase.
 - Receipt preview and physical output lead with the sale O.R Number (`OR#YYYYMMDD######`) and retain the dash-free internal Order Number as secondary metadata.
 - MISC Orders use the same O.R format and item lines as normal checkout, but the receipt title is `MISC Receipt`, required Reference/Payer/Description are printed, and the grand-total label is `Miscellaneous`.
+
+## Credit Monitoring report
+
+Credit Monitoring supports A4 Landscape printing of filtered rows. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].

@@ -89,6 +89,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/customers', [CustomerController::class, 'store'])->middleware('role:admin,accounting,manager');
     Route::put('/customers/{customer}', [CustomerController::class, 'update'])->middleware('role:admin,accounting,manager');
     Route::patch('/customers/{customer}/status', [CustomerController::class, 'updateStatus'])->middleware('role:admin,accounting,manager');
+    Route::get('/credit-monitoring/print', [CreditMonitoringController::class, 'index'])->name('credit-monitoring.print')->middleware('role:admin,accounting,manager');
     Route::get('/credit-monitoring', [CreditMonitoringController::class, 'index'])->middleware('role:admin,accounting,manager');
     Route::get('/credit-orders/{order}', [CreditMonitoringController::class, 'show'])->middleware('role:admin,accounting,manager');
     Route::post('/credit-orders/{order}/payments', [CreditPaymentController::class, 'store'])->middleware('role:admin,accounting,manager');

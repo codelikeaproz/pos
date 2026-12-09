@@ -12,7 +12,7 @@ const source = buildSync({
   write: false
 }).outputFiles[0].text
 
-function harness({ printers = ['Test printer'], reason = '', loadFails = false } = {}) {
+function harness({ printers = ['Test printer'], reason = '', loadFails = false, fetch } = {}) {
   const handlers = new Map()
   const windows = []
   class BrowserWindow {
@@ -35,10 +35,10 @@ function harness({ printers = ['Test printer'], reason = '', loadFails = false }
   }
   const module = { exports: {} }
   runInNewContext(source, {
-    module,
+    module, fetch, URL, AbortSignal,
     require: () => ({ BrowserWindow, ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) } })
   })
-  module.exports.registerPrintingIpc()
+  module.exports.registerPrintingIpc('http://pos.test')
   return { handlers, windows, event: { sender: { id: 1, getPrintersAsync: async () => printers } } }
 }
 
@@ -138,4 +138,40 @@ test('Cashier Report prints the selected Station snapshot and escapes historical
   assert.doesNotMatch(windows[0].html, /Currency: PHP/)
   assert.match(windows[0].html, /<footer><em>Printed on .*\b(?:AM|PM) \(Manila\)<\/em><\/footer>/)
   assert.equal(windows[0].printOptions.silent, false)
+})
+
+test('Credit Monitoring fetches authorized rows and prints exactly ten columns on A4 landscape', async () => {
+  const orNumber = 'OR#20261209000001-legacy-complete'
+  const { handlers, windows, event } = harness({
+    fetch: async (url, options) => {
+      assert.equal(url.href, 'http://pos.test/api/credit-monitoring/print?search=ORDER')
+      assert.equal(options.headers.Authorization, 'Bearer 1|print-test')
+      assert.equal(options.redirect, 'error')
+      return { ok: true, json: async () => ({
+        rows: ['Main Gate', 'Homestay & Annex'].map((stationName) => ({
+          orNumber, stationName, transactionType: 'SALE', orderedAt: '2026-12-09T00:30:00Z', customerName: '<Customer>',
+          totalAmount: '300.00', totalPaid: '100.00', outstandingBalance: '200.00', ageDays: 3, status: 'PARTIALLY_PAID'
+        })),
+        totalOutstanding: '400.00'
+      }) }
+    }
+  })
+  const result = await handlers.get('creditMonitoring:print')(event, { search: 'ORDER', stationName: 'Spoofed' }, '1|print-test')
+  assert.equal(result.status, 'success')
+  const { html, printOptions } = windows[0]
+  assert.deepEqual([...html.matchAll(/<th scope="col">([^<]+)/g)].map(([, label]) => label),
+    ['O.R Number', 'Station', 'Type', 'Date', 'Customer', 'Credit Amount', 'Total Paid', 'Outstanding', 'Age', 'Status'])
+  for (const value of [orNumber, 'Main Gate', 'Homestay &amp; Annex', '&lt;Customer&gt;', '₱400.00']) assert.ok(html.includes(value), value)
+  assert.doesNotMatch(html, /Order No\.|Printed by|Spoofed|Actions/i)
+  assert.match(html, /font: 400 11pt/)
+  assert.match(html, /@bottom-left[^}]+Date and Time Printed:[^}]+italic 8pt/)
+  assert.match(html, /@bottom-right[^}]+counter\(page\)/)
+  assert.equal(printOptions.pageSize, 'A4')
+  assert.equal(printOptions.landscape, true)
+})
+
+test('Credit Monitoring does not print a rejected backend request', async () => {
+  const { handlers, windows, event } = harness({ fetch: async () => ({ ok: false }) })
+  assert.equal((await handlers.get('creditMonitoring:print')(event, {}, '1|print-test')).status, 'error')
+  assert.equal(windows.length, 0)
 })

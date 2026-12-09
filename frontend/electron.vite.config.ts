@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
-import type { Plugin } from 'vite'
+import { loadEnv, type Plugin } from 'vite'
 
 function apiConnectionPolicy(): Plugin {
   let apiOrigin = ''
@@ -24,8 +24,9 @@ function apiConnectionPolicy(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   main: {
+    define: { CREDIT_REPORT_API_BASE: JSON.stringify(loadEnv(mode, process.cwd()).VITE_API_BASE_URL ?? '') },
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {
@@ -61,4 +62,4 @@ export default defineConfig({
     },
     plugins: [react(), apiConnectionPolicy()]
   }
-})
+}))

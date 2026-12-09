@@ -14,6 +14,7 @@ import { CustomerSortHeader, type CustomerSort } from '../components/ui/Customer
 import { currentManilaDateTimeLocal, formatManilaDateTime } from '../lib/dateTime'
 import { AppIcons, iconSize, iconStroke } from '../lib/icons'
 import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
+import { getAuthToken } from '../services/authToken'
 import { loadCreditMonitoring, loadCreditOrder, recordCreditPayment } from '../services/creditMonitoringService'
 import type { CreditMonitoringList, CreditOrder } from '../types/creditMonitoring'
 import './credit-monitoring-page.css'
@@ -29,6 +30,7 @@ function canRecordPayment(order: CreditOrder): boolean {
 export function CreditMonitoringPage() {
   const { currentUser } = useAuth()
   const { showToast } = useToast()
+  const [printing, setPrinting] = useState(false)
   const [list, setList] = useState(EMPTY)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -60,7 +62,7 @@ export function CreditMonitoringPage() {
 
   const columns: TableColumn<CreditOrder>[] = [
     { key: 'or', header: 'O.R Number', render: (row) => row.orNumber ?? '—' },
-    { key: 'order', header: 'Order No.', render: (row) => row.orderNumber },
+    { key: 'station', header: 'Station', render: (row) => row.station.name },
     { key: 'type', header: 'Type', render: (row) => row.transactionType === 'MISC' ? 'MISC' : 'Sale' },
     { key: 'date', header: 'Date', render: (row) => formatManilaDateTime(row.orderedAt) },
     { key: 'customer', header: <CustomerSortHeader value={customerSort} onChange={(value) => { setCustomerSort(value); setPage(1) }} />, render: (row) => row.customer?.name ?? '—' },
@@ -71,6 +73,24 @@ export function CreditMonitoringPage() {
     { key: 'status', header: 'Status', render: (row) => <Badge tone={row.status === 'PAID' ? 'success' : row.status === 'VOIDED' || row.status === 'UNPAID' ? 'error' : 'warning'}>{row.status.replace('_', ' ')}</Badge> },
     { key: 'action', header: 'Actions', align: 'right', render: (row) => !canRecordPayment(row) ? <Button className="table-icon-action" variant="outline" aria-label={`View payment history for ${row.orNumber ?? row.orderNumber}`} title="View payment history" onClick={() => void openPayment(row)} icon={<AppIcons.view size={iconSize} strokeWidth={iconStroke} />} /> : <Button variant="outline" onClick={() => void openPayment(row)}>Record Payment</Button> }
   ]
+
+  async function printCreditMonitoring() {
+    const token = getAuthToken()
+    const print = window.electronAPI?.printCreditMonitoring
+    if (!token || !print) {
+      showToast('Credit Monitoring printing requires an active desktop session.', 'error')
+      return
+    }
+    setPrinting(true)
+    try {
+      const result = await print({ search: searchInput.trim(), from_date: fromDate, to_date: toDate, customer_sort: customerSort, status }, token)
+      showToast(result.message, result.status === 'error' ? 'error' : 'info')
+    } catch (failure) {
+      showToast(getUserFacingApiMessage(failure), 'error')
+    } finally {
+      setPrinting(false)
+    }
+  }
 
   async function openPayment(row: CreditOrder) {
     if (paymentBusy.current) return
@@ -138,7 +158,7 @@ export function CreditMonitoringPage() {
   const canRecordSelected = selected !== null && canRecordPayment(selected)
 
   return <section className="page credit-monitoring-page">
-    <header className="page__header"><div><h1 className="page__title">Credit Monitoring</h1><p className="page__description">{currentUser?.station && currentUser.role !== 'admin' ? 'Monitor balances and record Credit payments for ' + currentUser.station.name + '.' : 'Monitor balances and record Credit payments.'}</p></div></header>
+    <header className="page__header"><div><h1 className="page__title">Credit Monitoring</h1><p className="page__description">{currentUser?.station && currentUser.role !== 'admin' ? 'Monitor balances and record Credit payments for ' + currentUser.station.name + '.' : 'Monitor balances and record Credit payments.'}</p></div><Button disabled={printing || loading} icon={<AppIcons.print size={iconSize} />} onClick={() => void printCreditMonitoring()}>{printing ? 'Printing…' : 'Print Credit Monitoring'}</Button></header>
     <div className="credit-monitoring-page__filters page-filter-bar"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search O.R, order, Customer, or employee number..." label="Search Credit transactions" /><div><Label htmlFor="credit-status">Status</Label><select id="credit-status" className="ui-input" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}><option value="">All</option><option value="unpaid">Unpaid</option><option value="partially_paid">Partially Paid</option><option value="paid">Paid</option></select></div><div><Label htmlFor="credit-from">From</Label><Input id="credit-from" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div><div><Label htmlFor="credit-to">To</Label><Input id="credit-to" type="date" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} /></div></div>
     {error ? <Alert tone="error">{error}</Alert> : null}
     {loading ? <LoadingState label="Loading Credit transactions…" /> : <><Table columns={columns} rows={list.orders} rowKey={(row) => String(row.id)} emptyMessage="No Credit transactions found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Credit transaction" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /><div className="credit-monitoring-page__total"><span>Total Outstanding:</span><strong>{money.format(Number(list.totalOutstanding))}</strong></div></>}

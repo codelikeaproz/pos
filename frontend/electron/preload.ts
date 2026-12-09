@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { APP_GET_INFO, CASH_DRAWER_OPEN, CASHIER_REPORT_PRINT, DAILY_READING_PRINT, PRINTERS_GET, RECEIPT_PRINT } from './ipc/channels'
+import { APP_GET_INFO, CASH_DRAWER_OPEN, CASHIER_REPORT_PRINT, CREDIT_MONITORING_PRINT, DAILY_READING_PRINT, PRINTERS_GET, RECEIPT_PRINT } from './ipc/channels'
 import type { CashierReportData } from '../src/types/cashierReport'
 import type { DailyReadingPrintData } from '../src/types/dailyReading'
+import type { CreditMonitoringPrintFilters } from '../src/types/creditMonitoring'
 import type { AppInfo } from './ipc/app'
 import type { CashDrawerResult } from './ipc/cashDrawer'
 import type { PrintResult, ReceiptPrintData } from './ipc/printing'
@@ -13,6 +14,7 @@ export type ElectronAPI = {
   printReceipt: (receipt: ReceiptPrintData) => Promise<PrintResult>
   printDailyReading: (data: DailyReadingPrintData) => Promise<PrintResult>
   printCashierReport: (data: CashierReportData) => Promise<PrintResult>
+  printCreditMonitoring: (filters: CreditMonitoringPrintFilters, token: string) => Promise<PrintResult>
 }
 
 const electronAPI: ElectronAPI = {
@@ -21,7 +23,8 @@ const electronAPI: ElectronAPI = {
   getPrinters: () => ipcRenderer.invoke(PRINTERS_GET),
   printReceipt: (receipt) => ipcRenderer.invoke(RECEIPT_PRINT, receipt),
   printDailyReading: (data) => ipcRenderer.invoke(DAILY_READING_PRINT, data),
-  printCashierReport: (data) => ipcRenderer.invoke(CASHIER_REPORT_PRINT, data)
+  printCashierReport: (data) => ipcRenderer.invoke(CASHIER_REPORT_PRINT, data),
+  printCreditMonitoring: (filters, token) => ipcRenderer.invoke(CREDIT_MONITORING_PRINT, filters, token)
 }
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI)

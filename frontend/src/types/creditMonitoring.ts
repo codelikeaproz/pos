@@ -24,3 +24,20 @@ export type CreditMonitoringList = {
   total: number
   totalOutstanding: string
 }
+
+export type CreditMonitoringPrintFilters = {
+  search: string
+  from_date: string
+  to_date: string
+  customer_sort: 'asc' | 'desc' | ''
+  status: string
+}
+
+export type CreditMonitoringPrintRow = Pick<CreditOrder,
+  'orNumber' | 'transactionType' | 'orderedAt' | 'totalAmount' | 'totalPaid' | 'outstandingBalance' | 'ageDays' | 'status'
+> & { stationName: string; customerName: string | null }
+
+export type CreditMonitoringPrintData = {
+  rows: CreditMonitoringPrintRow[]
+  totalOutstanding: string
+}

@@ -55,3 +55,7 @@ These three tools remain connected through routing links, while POS Memory stays
 Do not promote Graphify output or historical notes above confirmed stakeholder requirements and current accepted rules. Do not copy full canonical sections into reference or phase files; link to their owner and inspect current source/tests before editing.
 
 Canonical documents: [[Architecture]], [[Rules]], [[Requirement]], [[PRD]], [[Database Schema]], and [[HandOff]].
+
+## Phase 10.29O.5 — Credit Monitoring Print Report
+
+Credit Monitoring supports A4 Landscape printing of filtered rows. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].

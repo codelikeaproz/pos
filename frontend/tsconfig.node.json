@@ -15,6 +15,7 @@
     "electron.vite.config.ts",
     "electron/**/*",
     "src/types/dailyReading.ts",
-    "src/types/cashierReport.ts"
+    "src/types/cashierReport.ts",
+    "src/types/creditMonitoring.ts"
   ]
 }

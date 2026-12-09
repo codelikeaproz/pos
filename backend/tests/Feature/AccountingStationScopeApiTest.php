@@ -150,7 +150,8 @@ class AccountingStationScopeApiTest extends TestCase
         $endpoint = '/api/credit-monitoring/print';
 
         Sanctum::actingAs(User::factory()->admin()->create());
-        $admin = $this->getJson($endpoint.'?per_page=1')->assertOk()->assertJsonCount(2, 'rows')
+        $admin = $this->getJson($endpoint.'?per_page=1&from_date=2026-01-01&to_date=2026-12-31')->assertOk()->assertJsonCount(2, 'rows')
+            ->assertJsonPath('stationName', 'All Stations')->assertJsonPath('fromDate', '2026-01-01')->assertJsonPath('toDate', '2026-12-31')
             ->assertJsonPath('totalOutstanding', '400.00');
         $this->assertEqualsCanonicalizing([$station->name, $other->name], array_column($admin->json('rows'), 'stationName'));
         $this->getJson($endpoint.'?search=PRINT-LOCAL')->assertOk()->assertJsonCount(1, 'rows')
@@ -160,6 +161,8 @@ class AccountingStationScopeApiTest extends TestCase
             Sanctum::actingAs($actor);
             $this->getJson($endpoint.'?station_id='.$other->id.'&stationName=Spoofed')
                 ->assertOk()->assertJsonCount(1, 'rows')
+                ->assertJsonPath('stationName', $station->name)
+                ->assertJsonPath('fromDate', null)->assertJsonPath('toDate', null)
                 ->assertJsonPath('rows.0.stationName', $station->name)
                 ->assertJsonPath('rows.0.totalAmount', '300.00')
                 ->assertJsonPath('rows.0.totalPaid', '0.00')

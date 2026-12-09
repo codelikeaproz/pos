@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\CreditMonitoringResource;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Station;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -83,7 +84,13 @@ class CreditMonitoringController extends Controller
                 ];
             });
 
-            return response()->json(['rows' => $rows, 'totalOutstanding' => $totalAmount]);
+            return response()->json([
+                'rows' => $rows,
+                'totalOutstanding' => $totalAmount,
+                'stationName' => $stationId === null ? 'All Stations' : Station::query()->findOrFail($stationId)->name,
+                'fromDate' => $validated['from_date'] ?? null,
+                'toDate' => $validated['to_date'] ?? null,
+            ]);
         }
 
         $page = $orders->paginate($this->pageSize($request))->withQueryString();

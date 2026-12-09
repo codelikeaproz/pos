@@ -161,7 +161,7 @@ test('Credit Monitoring fetches authorized rows and prints exactly ten columns o
           orNumber, stationName, transactionType: 'SALE', orderedAt: '2026-12-09T00:30:00Z', customerName: '<Customer>',
           totalAmount: '300.00', totalPaid: '100.00', outstandingBalance: '200.00', ageDays: 3, status: 'PARTIALLY_PAID'
         })),
-        totalOutstanding: '400.00'
+        totalOutstanding: '400.00', stationName: 'All Stations', fromDate: '2026-12-01', toDate: '2026-12-09'
       }) }
     }
   })
@@ -171,6 +171,10 @@ test('Credit Monitoring fetches authorized rows and prints exactly ten columns o
   assert.deepEqual([...html.matchAll(/<th scope="col">([^<]+)/g)].map(([, label]) => label),
     ['O.R Number', 'Station', 'Type', 'Date', 'Customer', 'Credit Amount', 'Total Paid', 'Outstanding', 'Age', 'Status'])
   for (const value of [orNumber, 'Main Gate', 'Homestay &amp; Annex', '&lt;Customer&gt;', '₱400.00']) assert.ok(html.includes(value), value)
+  assert.match(html, /<strong>CENTRAL MINDANAO UNIVERSITY<\/strong>/)
+  assert.match(html, /<strong>CREDIT MONITORING REPORT<\/strong>/)
+  assert.match(html, /<p>Station: All Stations<\/p>/)
+  assert.match(html, /<p>Business Period: Dec 1, 2026 to Dec 9, 2026<\/p>/)
   assert.doesNotMatch(html, /Order No\.|Printed by|Spoofed|Actions/i)
   assert.match(html, /font: 10pt\/1\.35 "Courier New", monospace/)
   assert.match(html, /font: 400 11pt\/1\.45 "Courier New", monospace/)

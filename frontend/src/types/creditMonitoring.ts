@@ -38,6 +38,9 @@ export type CreditMonitoringPrintRow = Pick<CreditOrder,
 > & { stationName: string; customerName: string | null }
 
 export type CreditMonitoringPrintData = {
+  stationName: string
+  fromDate: string | null
+  toDate: string | null
   rows: CreditMonitoringPrintRow[]
   totalOutstanding: string
 }

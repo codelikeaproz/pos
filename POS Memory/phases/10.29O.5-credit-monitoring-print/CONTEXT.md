@@ -10,7 +10,7 @@ Electron fetches filtered rows from the authenticated Credit Monitoring print en
 
 ## Layout
 
-Legal Landscape (14 × 8.5 in) with a centered four-line Courier New 11 pt regular header and 10 pt body. Table headings repeat on subsequent pages. The footer shows the actual Asia/Manila print timestamp in italic Courier New 8 pt on the bottom-left and page numbering on the bottom-right. The document contains no Printed-by field.
+Legal Landscape (14 × 8.5 in) with a centered four-line Courier New 11 pt header and 10 pt body. The university name and report title are bold. Above the table, Station shows the authorized Station name or All Stations for Admin, and Business Period uses the applied Manila date filters, including one-sided ranges and All dates. Table headings repeat on subsequent pages. The footer shows the actual Asia/Manila print timestamp in italic Courier New 8 pt on the bottom-left and page numbering on the bottom-right. The document contains no Printed-by field.
 
 ## Verification
 

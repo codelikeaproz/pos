@@ -6,6 +6,25 @@ const manilaDateTime = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short'
 })
 
+const businessDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric'
+})
+
+function isDateFilter(value: unknown): value is string | null {
+  if (value === null) return true
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+function formatPeriod(from: string | null, to: string | null): string {
+  const format = (date: string) => businessDate.format(new Date(`${date}T00:00:00+08:00`))
+  if (from && to) return from === to ? format(from) : `${format(from)} to ${format(to)}`
+  if (from) return `From ${format(from)}`
+  if (to) return `Through ${format(to)}`
+  return 'All dates'
+}
+
 function isPrintRow(value: unknown): value is CreditMonitoringPrintRow {
   if (!value || typeof value !== 'object') return false
   const row = value as Record<string, unknown>
@@ -22,7 +41,9 @@ function isPrintRow(value: unknown): value is CreditMonitoringPrintRow {
 export function creditMonitoringDocument(value: unknown, printedAt = new Date()): string | null {
   if (!value || typeof value !== 'object') return null
   const report = value as Partial<CreditMonitoringPrintData>
-  if (!Array.isArray(report.rows) || !report.rows.every(isPrintRow) || !isDecimal(report.totalOutstanding)) return null
+  if (!Array.isArray(report.rows) || !report.rows.every(isPrintRow) || !isDecimal(report.totalOutstanding)
+    || typeof report.stationName !== 'string' || !report.stationName.trim()
+    || !isDateFilter(report.fromDate) || !isDateFilter(report.toDate)) return null
 
   const headers = ['O.R Number', 'Station', 'Type', 'Date', 'Customer', 'Credit Amount', 'Total Paid', 'Outstanding', 'Age', 'Status']
   const rows = report.rows.map((row) => {
@@ -47,6 +68,8 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
       header { text-align: center; font: 400 11pt/1.45 "Courier New", monospace; margin-bottom: 12pt; break-after: avoid; }
       header p { margin: 0; }
       header p:last-child { margin-top: 9pt; }
+      .report-context { margin: 0 0 8pt; overflow-wrap: anywhere; break-after: avoid; }
+      .report-context p { margin: 0 0 3pt; }
       table { width: 100%; border-collapse: collapse; table-layout: fixed; }
       thead { display: table-header-group; }
       tr { break-inside: avoid; }
@@ -55,8 +78,10 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
       th:nth-child(4) { width: 13%; } th:nth-child(5) { width: 15%; } th:nth-child(8) { width: 10%; } th:nth-child(9) { width: 4%; }
       th:nth-child(n+6):nth-child(-n+9), td:nth-child(n+6):nth-child(-n+9) { text-align: right; }
       .total { margin-top: 8pt; text-align: right; break-inside: avoid; }
-    </style><header><p>CENTRAL MINDANAO UNIVERSITY</p><p>UNIVERSITY HOMESTAY</p>
-    <p>Musuan, Maramag, Bukidnon</p><p>CREDIT MONITORING REPORT</p></header>
+    </style><header><p><strong>CENTRAL MINDANAO UNIVERSITY</strong></p><p>UNIVERSITY HOMESTAY</p>
+    <p>Musuan, Maramag, Bukidnon</p><p><strong>CREDIT MONITORING REPORT</strong></p></header>
+    <div class="report-context"><p>Station: ${escape(report.stationName)}</p>
+    <p>Business Period: ${formatPeriod(report.fromDate, report.toDate)}</p></div>
     <table><thead><tr>${headers.map((header) => `<th scope="col">${header}</th>`).join('')}</tr></thead>
     <tbody>${rows || '<tr><td colspan="10">No Credit transactions found.</td></tr>'}</tbody></table>
     <p class="total">Total Outstanding: ₱${report.totalOutstanding}</p></html>`

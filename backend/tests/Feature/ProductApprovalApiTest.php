@@ -59,7 +59,7 @@ class ProductApprovalApiTest extends TestCase
         $this->assertDatabaseHas('station_items', ['item_id' => $itemId, 'station_id' => $station->id, 'quantity' => '2.00']);
     }
 
-    public function test_costing_sees_station_shortcuts_and_only_the_production_recorder_can_edit(): void
+    public function test_costing_and_manager_see_station_shortcuts_and_only_the_production_recorder_can_edit(): void
     {
         $first = $this->station('First');
         $second = $this->station('Second');
@@ -73,10 +73,19 @@ class ProductApprovalApiTest extends TestCase
             $this->putJson($path, [...$this->product(), 'pos_shortcut' => $shortcut])->assertOk();
             $this->getJson('/api/items')->assertOk()->assertJsonPath('data.0.pos_shortcut', $shortcut);
             $this->getJson($path)->assertOk()->assertJsonPath('item.pos_shortcut', $shortcut);
+
+            Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+            $this->getJson('/api/items')->assertOk()->assertJsonPath('data.0.pos_shortcut', $shortcut);
+            $this->getJson($path)->assertOk()->assertJsonPath('item.pos_shortcut', $shortcut);
         }
 
+        $unassigned = Item::query()->create($this->product('UNASSIGNED'));
+        $this->getJson('/api/items?search=UNASSIGNED')->assertOk()
+            ->assertJsonPath('data.0.id', $unassigned->id)->assertJsonPath('data.0.pos_shortcut', null);
+
         Sanctum::actingAs($recorder);
-        $this->getJson('/api/items')->assertOk()->assertJsonPath('data.0.pos_shortcut', null)->assertJsonPath('data.0.can_edit', true);
+        $this->getJson('/api/items?search='.$this->product()['item_code'])->assertOk()
+            ->assertJsonPath('data.0.pos_shortcut', null)->assertJsonPath('data.0.can_edit', true);
         $this->getJson($path)->assertOk()->assertJsonPath('item.pos_shortcut', null);
         $this->getJson("$path?shortcut_station_id={$second->id}")->assertForbidden();
         $this->putJson($path, [...$this->product(), 'name' => 'Typo corrected'])->assertOk();

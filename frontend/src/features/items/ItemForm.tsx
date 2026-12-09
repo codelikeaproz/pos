@@ -71,7 +71,7 @@ export function ItemForm({ formId, item, errors, disabled = false, unitSuggestio
       </div>
       {showShortcut ? <div className="item-form__field">
         <Label htmlFor={`${formId}-pos-shortcut`} required={requireShortcut}>POS Shortcut</Label>
-        <Input id={`${formId}-pos-shortcut`} type="number" inputMode="numeric" min="1" max="4294967295" step="1" required={requireShortcut} value={posShortcut} onChange={(event) => setPosShortcut(event.target.value)} disabled={disabled} error={Boolean(errors.pos_shortcut)} aria-describedby={`${formId}-pos-shortcut-help${errors.pos_shortcut ? ` ${formId}-pos-shortcut-error` : ''}`} placeholder="1" />
+        <Input id={`${formId}-pos-shortcut`} type="number" inputMode="numeric" min="1" max="4294967295" step="1" required={requireShortcut} value={posShortcut} onChange={(event) => setPosShortcut(event.target.value)} disabled={disabled} error={Boolean(errors.pos_shortcut)} aria-describedby={`${formId}-pos-shortcut-help${errors.pos_shortcut ? ` ${formId}-pos-shortcut-error` : ''}`} />
         <span id={`${formId}-pos-shortcut-help`} className="page__field-help">Used for fast POS entry such as 1*3: shortcut 1, quantity 3.</span>
         {errors.pos_shortcut ? <span id={`${formId}-pos-shortcut-error`} className="page__field-error">{errors.pos_shortcut}</span> : null}
       </div> : null}

@@ -28,8 +28,9 @@ class ItemController extends Controller
         $searchTerm = $request->string('search')->trim()->toString();
         $statusSort = $request->validate(['status_sort' => ['nullable', 'in:asc,desc']])['status_sort'] ?? null;
 
+        $shortcutStationId = in_array($user->role, [UserRole::Costing, UserRole::Manager], true) ? $user->station_id : null;
         $items = Item::query()->addSelect(['station_shortcut' => DB::table('station_item_shortcuts')->select('shortcut')
-            ->whereColumn('item_id', 'items.id')->where('station_id', $user->role === UserRole::Costing ? $user->station_id : null)])
+            ->whereColumn('item_id', 'items.id')->where('station_id', $shortcutStationId)])
             ->when($user->role === UserRole::Production, fn ($query) => $query->availableForProduction($user))
             ->when(in_array($user->role, [UserRole::Costing, UserRole::Manager], true), fn ($query) => $query->where(fn ($scope) => $scope
                 ->where('approval_status', Item::APPROVAL_APPROVED)

@@ -1,5 +1,27 @@
 # Database Schema — legacy field notes
 
+[[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]] adds no schema or data changes. The signed preview exposes the authoritative remaining economic amount for review.
+
+O.6G.2 adds no migration or backfill. Credit adjustment values remain historical data. New Cash Refunds record zero receivable reduction. See [[phases/10.29O.6G.2-cash-only-refund-backend/CONTEXT|Phase 10.29O.6G.2]].
+
+O.6G.1 calls for no schema migration. Keep historical Credit amount fields, payout funding values, relationships, request identities and stock movement references. The upcoming Cash-only restriction is a new-operation backend rule. See [[phases/10.29O.6G.1-cash-only-refund-architecture/CONTEXT|Phase 10.29O.6G.1]].
+
+## Refund foundation
+
+| Table | Columns and constraints |
+| --- | --- |
+| `refunds` | ID, unique `refund_number` (19 chars), restrictive `order_id`, `station_id` and `processed_by_id`, processor role and scope snapshots, DECIMAL(12,2) `refund_amount`, `receivable_adjustment_amount`, `cash_refund_amount`, reason (500 chars), `refunded_at`, globally unique `idempotency_key` UUID, 64-character `request_fingerprint`, and `created_at`. Nonnegative components must sum to the economic adjustment. |
+| `refund_items` | ID, restrictive `refund_id` and `order_item_id`, original item code/name/unit snapshots, DECIMAL(12,2) refunded and restock quantities, historical unit price, gross, allocated discount, and net amounts, and `created_at`. Unique Refund/Order Item pair. Quantity is positive, restock defaults to zero and is capped at refunded quantity, and gross less discount equals net. |
+| `refund_sequences` | Manila `sequence_date` primary key and unsigned `last_number`, separate from official receipts. |
+
+History indexes cover Order/date, Station/date, date, and processor. Refund Items use the unique parent/line index and a separate original Order Item index. MySQL uses CHECK constraints for amount and quantity invariants, with equivalent write checks via SQLite triggers. The original Order and O.R. are retained. Refund records have no ordinary application edit or delete workflow. See [[references/refunds]].
+
+Phase 10.29O.6C.1 stores the full debt reduction in `receivable_adjustment_amount` with zero cash and restock. O.6C.2 adds `refund_payouts` with one restrictive unique `refund_id`, funding source, nullable confirmer and confirmation timestamp, nullable handover reference, globally unique nullable confirmation UUID, and creation timestamp. Four confirmation fields are populated together. The cash amount remains on the immutable Refund header, so it cannot diverge between obligation and confirmation. Existing debt-only Refunds have no payout row. See [[references/refunds]].
+
+O.6C.3 reuses the existing `funding_source` string for `ACCOUNTING_REFUND_FUNDS`. It adds no table, migration, or data backfill. The marker does not store or guarantee a fund balance.
+
+O.6C.4 reuses `refund_items.restock_quantity` and existing Station inventory. Positive restoration writes a `REFUND_RESTOCK` movement with `reference_type = refund_item`, the Refund Item ID as `reference_id`, and the original Order Item ID. The Station Item resolves the original Station. No schema or data migration is required.
+
 ## Production draft attribution
 
 The original create migration defines draft attribution on `item_deliveries` with nullable `taken_over_by_id`, `taken_over_at` and `submitted_by_id`, plus `draft_revision` defaulting to zero. Actor IDs reference Users. The original `delivered_by_id` and actual `received_by_id` remain the recorder and confirmer.

@@ -8,8 +8,8 @@ export async function loadCreditMonitoring(search: string, fromDate: string, toD
   if (toDate) params.set('to_date', toDate)
   if (customerSort) params.set('customer_sort', customerSort)
   if (status) params.set('status', status)
-  const response = await apiRequest<{ data: CreditOrder[]; meta: { current_page: number; last_page: number; total: number }; totalOutstanding: string }>(`/api/credit-monitoring?${params}`, { signal })
-  return { orders: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total, totalOutstanding: response.totalOutstanding }
+  const response = await apiRequest<{ data: CreditOrder[]; meta: { current_page: number; last_page: number; total: number }; totalOutstanding: string; reconciliation: CreditMonitoringList['reconciliation'] }>(`/api/credit-monitoring?${params}`, { signal })
+  return { orders: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total, totalOutstanding: response.totalOutstanding, reconciliation: response.reconciliation }
 }
 
 export async function loadCreditOrder(id: number, signal?: AbortSignal): Promise<CreditOrder> { return (await apiRequest<{ order: CreditOrder }>(`/api/credit-orders/${id}`, { signal })).order }

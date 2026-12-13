@@ -34,11 +34,21 @@ export function cashierReportDocument(value: unknown, now = new Date()): string 
         || !isDecimal(item.quantity) || !isDecimal(item.unitPrice) || !isDecimal(item.amount)) return null
       rows.push(`<tr><td>${escape(item.itemCode)}</td><td>${escape(item.itemName)}</td><td>${item.quantity} ${escape(item.unit)}</td><td>${item.unitPrice}</td><td>${item.amount}</td></tr>`)
     }
+    let adjustmentTotals = ''
+    if (group.salesBeforeRefunds !== undefined || group.refundTotal !== undefined || group.refundCount !== undefined) {
+      if (typeof group.refundCount !== 'number' || !Number.isSafeInteger(group.refundCount) || group.refundCount < 0
+        || !isDecimal(group.salesBeforeRefunds) || !isDecimal(group.refundTotal) || group.refundTotal.startsWith('-')) return null
+      const cents = (decimal: string) => BigInt(decimal.replace('.', ''))
+      if (cents(group.salesBeforeRefunds) - cents(group.refundTotal) !== cents(group.total)) return null
+      const refundPrefix = cents(group.refundTotal) > BigInt(0) ? '−' : ''
+      adjustmentTotals = `<tr><th colspan="4" scope="row">Sales Before Refunds</th><td>PHP ${group.salesBeforeRefunds}</td></tr>
+        <tr><th colspan="4" scope="row">Refunds (${group.refundCount})</th><td>${refundPrefix}PHP ${group.refundTotal}</td></tr>`
+    }
     sections.push(`<section><h2>${escape(cashier.name)}</h2><table><thead><tr><th>Item Code</th><th>Item Name</th><th>Qty with Unit</th><th>Price</th><th>Amount</th></tr></thead>
-      <tbody>${rows.join('')}</tbody><tfoot>
+      <tbody>${rows.join('') || '<tr><td colspan="5">No Product sales.</td></tr>'}</tbody><tfoot>
       <tr><th colspan="4" scope="row">Subtotal</th><td>PHP ${group.subtotal}</td></tr>
       <tr><th colspan="4" scope="row">Senior Discounts</th><td>${discountPrefix}PHP ${group.seniorDiscountTotal}</td></tr>
-      <tr><th colspan="4" scope="row">Total</th><td>PHP ${group.total}</td></tr></tfoot></table></section>`)
+      ${adjustmentTotals}<tr><th colspan="4" scope="row">Total</th><td>PHP ${group.total}</td></tr></tfoot></table></section>`)
   }
   const businessDate = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric'
@@ -60,7 +70,7 @@ export function cashierReportDocument(value: unknown, now = new Date()): string 
       tfoot th { text-align: right; }
       tfoot tr:not(:last-child) th { font-weight: normal; } tfoot tr:last-child { font-weight: bold; }
       thead { display: table-header-group; } tfoot { display: table-row-group; }
-    </style><header><strong>CENTRAL MINDANAO UNIVERSITY</strong><p>University HomeStay</p><h1>CASHIER REPORT</h1></header>
+    </style><header><strong>CENTRAL MINDANAO UNIVERSITY</strong><p>UNIVERSITY HOMESTAY</p><p>Musuan, Maramag, Bukidnon</p><h1>CASHIER REPORT</h1></header>
     <p>Station: ${escape(station.name)}</p><p>Business Period: ${formatDate(filters.from)} to ${formatDate(filters.to)}</p>
     ${sections.join('') || '<p>No cashier activity found for this period.</p>'}
     </html>`

@@ -38,6 +38,31 @@ class StationItemController extends Controller
         return StationItemResource::collection($stationItems)->response();
     }
 
+    public function refundRestocks(Request $request, StationItem $stationItem): JsonResponse
+    {
+        $this->stationAccess->authorize($request->user(), $stationItem->station_id);
+        $stationItem->load(['station:id,name', 'item:id,name']);
+        $movements = $stationItem->movements()->where('inventory_movements.type', 'REFUND_RESTOCK')
+            ->where('inventory_movements.reference_type', 'refund_item')
+            ->join('refund_items', 'refund_items.id', '=', 'inventory_movements.reference_id')
+            ->join('refunds', 'refunds.id', '=', 'refund_items.refund_id')
+            ->where('refunds.station_id', $stationItem->station_id)
+            ->select('inventory_movements.*', 'refunds.refund_number', 'refund_items.item_name_snapshot')
+            ->with('actor:id,name')->latest('inventory_movements.created_at')->orderByDesc('inventory_movements.id')
+            ->paginate($this->pageSize($request))
+            ->through(fn (InventoryMovement $movement) => [
+                'id' => $movement->id,
+                'station' => $stationItem->station->name,
+                'product' => $movement->item_name_snapshot,
+                'quantity' => $movement->quantity_change,
+                'actor' => $movement->actor?->name,
+                'createdAt' => $movement->created_at->toISOString(),
+                'refundNumber' => $movement->refund_number,
+            ]);
+
+        return response()->json($movements);
+    }
+
     public function options(Request $request): JsonResponse
     {
         $stationId = $this->stationAccess->stationId($request->user());

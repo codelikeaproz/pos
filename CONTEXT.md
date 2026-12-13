@@ -1,5 +1,23 @@
 # University HomeStay POS Context Router
 
+For unremitted-only Cash Refunds, the Cashier Report summary, Sales Report Refund Transactions, and Sale Remittance columns, start with `POS Memory/phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT.md`.
+
+For the seven sales KPIs, six-card Accounting Dashboard, Cash Ready for Remittance, conditional pending Refund notice, compact Sales Report, and Cash-only manual lab, start with `POS Memory/phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT.md`.
+
+For Cash-only Refund reporting, conditional historical Credit reconciliation and Sale Remittance presentation, start with `POS Memory/phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT.md`.
+
+For the shared Cash Refund dialog, cash handover, and Refund Record and Receipt development lab, start with `POS Memory/phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT.md`.
+
+For the enforced Cash-only Refund backend and preserved Credit history, start with `POS Memory/phases/10.29O.6G.2-cash-only-refund-backend/CONTEXT.md`.
+
+For the approved Cash-only Refund revision and staged implementation, start with `POS Memory/phases/10.29O.6G.1-cash-only-refund-architecture/CONTEXT.md`. The posting boundary is implemented in O.6G.2. Historical Credit balances and records are retained.
+
+For the final Refund review, signed previews, transaction authorization and reconciliation evidence, start with `POS Memory/phases/10.29O.6F-refund-security-final-verification/CONTEXT.md`.
+
+For Refund-aware sales, collections, remittance, prints, Excel, and Station restock reports, start with `POS Memory/phases/10.29O.6E-refund-financial-reporting-reconciliation/CONTEXT.md`.
+
+For Refund UI, authorized reprints, and backend capability controls, start with `POS Memory/phases/10.29O.6D-refund-ui-receipt-printing/CONTEXT.md` and `POS Memory/references/refunds.md`.
+
 For the final Manager authorization review, start with POS Memory/phases/10.29O.4F-manager-security-verification/CONTEXT.md and POS Memory/references/manager-authority-verification.md.
 
 For the Manager’s 16-module sidebar, Dashboard, and scoped Daily Reading and printing, start with POS Memory/phases/10.29O.4E-manager-navigation-dashboard/CONTEXT.md and POS Memory/references/role-workspaces.md.

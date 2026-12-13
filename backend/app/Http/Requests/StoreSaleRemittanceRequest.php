@@ -13,6 +13,10 @@ class StoreSaleRemittanceRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['order_ids' => ['required', 'array', 'min:1', 'max:100'], 'order_ids.*' => ['required', 'integer', 'distinct']];
+        return [
+            'order_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'order_ids.*' => ['required', 'integer', 'distinct'],
+            'expected_total' => ['sometimes', 'required', 'string', 'regex:/^\d{1,12}\.\d{2}$/D'],
+        ];
     }
 }

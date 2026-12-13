@@ -84,8 +84,9 @@ export function formatPesoCents(cents: bigint): string {
 }
 
 export function formatPrice(price: string): string {
-  const cents = parseFixedDecimal(price, PRICE_SCALE) ?? 0n
-  return formatPesoCents(cents)
+  const negative = price.startsWith('-')
+  const cents = parseFixedDecimal(negative ? price.slice(1) : price, PRICE_SCALE) ?? 0n
+  return (negative && cents > 0n ? '-' : '') + formatPesoCents(cents)
 }
 
 export function moneyToCents(value: string): bigint | null {

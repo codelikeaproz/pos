@@ -7,6 +7,7 @@ export type StationItem = {
   recorded_delivered_quantity: string
   recorded_sold_quantity: string
   recorded_spoilage_quantity: string
+  recorded_refund_restock_quantity: string
   reconciled_quantity: string
   is_low_stock: boolean
   stock_status: 'in_stock' | 'out_of_stock'

@@ -2,3 +2,16 @@
 .credit-monitoring-page__total { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem; color: var(--color-brand-green); font-size: var(--font-size-section); }
 .credit-monitoring-page__note { text-align: right; color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
 @media (max-width: 760px) { .credit-monitoring-page__filters { grid-template-columns: 1fr; } }
+
+.credit-monitoring__totals { display: grid; gap: var(--space-2); width: min(100%, 24rem); margin: var(--space-3) 0 0 auto; }
+.credit-monitoring__totals .cashier-report__summary { width: 100%; padding-inline: 0; }
+.credit-monitoring__totals dd { white-space: nowrap; }
+.credit-monitoring__totals .cashier-report__total { margin-top: var(--space-1); }
+.credit-monitoring__totals details { text-align: left; }
+.credit-monitoring__totals summary { cursor: pointer; color: var(--color-brand-green); }
+.credit-monitoring-page .ui-table td:nth-child(1),
+.credit-monitoring-page .ui-table td:nth-child(4),
+.credit-monitoring-page .ui-table td:nth-child(n+6) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}

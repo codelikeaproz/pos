@@ -21,6 +21,7 @@ class StationItem extends Model
             'recorded_delivered_quantity' => 'decimal:2',
             'recorded_sold_quantity' => 'decimal:2',
             'recorded_spoilage_quantity' => 'decimal:2',
+            'recorded_refund_restock_quantity' => 'decimal:2',
             'reconciled_quantity' => 'decimal:2',
         ];
     }
@@ -32,6 +33,7 @@ class StationItem extends Model
             ->selectRaw("SUM(CASE WHEN type IN ('DELIVERY', 'PRODUCTION') AND quantity_change > 0 THEN quantity_change ELSE 0 END) AS recorded_delivered_quantity")
             ->selectRaw("SUM(CASE WHEN type = 'SALE' THEN ABS(quantity_change) ELSE 0 END) AS recorded_sold_quantity")
             ->selectRaw("SUM(CASE WHEN type = 'SPOILAGE' THEN ABS(quantity_change) ELSE 0 END) AS recorded_spoilage_quantity")
+            ->selectRaw("SUM(CASE WHEN type = 'REFUND_RESTOCK' THEN quantity_change ELSE 0 END) AS recorded_refund_restock_quantity")
             ->groupBy('station_item_id');
 
         return $query
@@ -40,7 +42,8 @@ class StationItem extends Model
                 DB::raw('COALESCE(movement_summary.recorded_delivered_quantity, 0) AS recorded_delivered_quantity'),
                 DB::raw('COALESCE(movement_summary.recorded_sold_quantity, 0) AS recorded_sold_quantity'),
                 DB::raw('COALESCE(movement_summary.recorded_spoilage_quantity, 0) AS recorded_spoilage_quantity'),
-                DB::raw('(station_items.quantity + COALESCE(movement_summary.recorded_sold_quantity, 0) + COALESCE(movement_summary.recorded_spoilage_quantity, 0)) AS reconciled_quantity'),
+                DB::raw('COALESCE(movement_summary.recorded_refund_restock_quantity, 0) AS recorded_refund_restock_quantity'),
+                DB::raw('(station_items.quantity + COALESCE(movement_summary.recorded_sold_quantity, 0) + COALESCE(movement_summary.recorded_spoilage_quantity, 0) - COALESCE(movement_summary.recorded_refund_restock_quantity, 0)) AS reconciled_quantity'),
             ]);
     }
 

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\PosCheckoutController;
 use App\Http\Controllers\Api\PosItemController;
 use App\Http\Controllers\Api\PriceController;
 use App\Http\Controllers\Api\ProductionController;
+use App\Http\Controllers\Api\RefundController;
 use App\Http\Controllers\Api\SaleRemittanceController;
 use App\Http\Controllers\Api\SalesReportController;
 use App\Http\Controllers\Api\SpoilageController;
@@ -62,6 +63,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{order}/void', [OrderVoidController::class, 'full'])->middleware('role:admin,cashier,manager');
     Route::post('/orders/{order}/items/void', [OrderVoidController::class, 'items'])->middleware('role:admin,cashier,manager');
     Route::post('/orders/{order}/items/{orderItem}/void', [OrderVoidController::class, 'item'])->middleware('role:admin,cashier,manager');
+    Route::get('/orders/{order}/refund-eligibility', [RefundController::class, 'eligibility'])->middleware('role:admin,accounting,manager');
+    Route::get('/refunds/pending-payouts', [RefundController::class, 'pendingPayouts'])->middleware('role:admin,accounting,manager');
+    Route::middleware('role:admin,accounting,manager,cashier')->group(function () {
+        Route::get('/orders/{order}/refunds', [RefundController::class, 'index']);
+        Route::get('/refunds/{refund}', [RefundController::class, 'show']);
+    });
+    Route::post('/orders/{order}/refunds', [RefundController::class, 'store'])->middleware('role:admin,manager');
+    Route::post('/orders/{order}/refund-preview', [RefundController::class, 'preview'])->middleware('role:admin,manager')->name('refunds.preview');
+    Route::post('/refunds/{refund}/confirm-payout', [RefundController::class, 'confirmPayout'])->middleware('role:admin,manager');
     Route::get('/pos/or-transactions', [OrderController::class, 'posOrTransactions'])->middleware('role:admin,cashier,manager');
     Route::get('/pos/or-transactions/{order}', [OrderController::class, 'posOrTransaction'])->middleware('role:admin,cashier,manager');
     Route::get('/or-transactions', [OrderController::class, 'orTransactions'])->middleware('role:admin,accounting,manager');
@@ -116,6 +126,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/sale-remittances', [SaleRemittanceController::class, 'store'])->middleware('role:admin,accounting,manager');
 
     Route::get('/station-items', [StationItemController::class, 'index'])->middleware('role:admin,manager');
+    Route::get('/station-items/{stationItem}/refund-restocks', [StationItemController::class, 'refundRestocks'])->middleware('role:admin,manager');
     Route::get('/station-item-options', [StationItemController::class, 'options'])->middleware('role:admin,manager');
     Route::apiResource('station-items', StationItemController::class)->except('index')->middleware('admin');
     Route::get('/notifications', [OperationalNotificationController::class, 'index'])->middleware('role:costing,production,manager');

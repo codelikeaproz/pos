@@ -1,6 +1,12 @@
 # Accounting Context
 
-Accounting Dashboard displays four cards. Outstanding Receivables sums positive net Credit balances after payments, including Credit MISC. Customers With Balance counts distinct Customers represented by those balances. Collections Today sums actual Credit Payments by Manila business date and displays the current month-to-date total beneath it. Unremitted Cash Sales includes all eligible Cash Product and MISC Orders at net value, across all dates.
+[[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] replaces the standalone historical credit section with six standard cards and a contextual pending Refund alert. Historical financial fields remain authoritative in the scoped report APIs and details.
+
+[[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] shows gross historical Credit Payments as Collections and reconciles actual historical Credit payouts separately when present. Sale Remittance shows Cash Sales After Voids, applicable confirmed Cash Refunds, and Total Remittable Amount.
+
+Accounting Dashboard displays six cards: Outstanding Receivables, Collections Today, Monthly Collections, Cash Ready for Remittance, Customers With Balance, and Cash Refunds This Month. Cash Ready for Remittance includes eligible Cash Product and Cash MISC Orders across all dates at their remaining remittable value. Cash Refunds This Month follows confirmed cash handovers in the Manila month. The conditional pending notice shows the customer obligation and the value excluded from remittance separately. Pending payouts outside current remittance have a separate amount. Sale Remittance displays applicable confirmed Refund deductions for selected eligible Orders.
+
+Sale Remittance lists the confirmed payout for the original Order in the Refund column. The Cash Amount column shows the existing remaining, held, or historical remitted amount. Pending Refund is derived from the existing remittance hold and excludes the Order from individual and Select All selection. The confirmation compares Cash Sales After Voids and confirmed deductions against the authoritative remittable total.
 
 ## Current Station authority
 

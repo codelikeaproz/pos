@@ -1,5 +1,35 @@
 # University HomeStay POS
 
+Collections remain gross Credit payments. Accounting displays confirmed Cash Refunds once on their Manila confirmation date. Sales uses Refund posting dates and subtracts economic Refunds once from sales already adjusted for Senior Discounts and Voids. See [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]].
+
+Normal Credit Monitoring shows only Credit Amount, Payments Received, and Outstanding. Actual historical Credit Refunds still govern balances. Cash remittance deducts only applicable confirmed handovers and holds the affected Order while a payout is pending. See [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]].
+
+On Dashboards, Cash Ready for Remittance uses the existing eligible Order total. Pending obligations show separately from the cash excluded from remittance. Count each held Order once at its remaining remittable value. Pending payouts for completed remittances stay visible to Accounting as separate obligations. See [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]].
+
+New Refunds must be against the original eligible Cash or Cash MISC Order before Sale Remittance. The server assigns the unremitted Cash funding classification. Preserve historical payouts, exact authorized replays, and completed remittances. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].
+
+Closing the handover dialog leaves the cash payout pending. Authorized users can reopen it through Refund History and View Details.
+
+Show a Refund badge only after a partial or full Refund has been recorded. Posting still follows backend eligibility. Refund Qty cannot exceed the remaining refundable quantity. Restock Qty cannot exceed the selected Refund Qty.
+
+New eligible Cash Refunds are recorded before handover. Pending obligations can be resumed from Refund History and print as a Refund Record. A Cash Refund Receipt requires confirmed handover. See [[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]].
+
+New eligible Cash Refunds post the full net amount to a pending payout with zero debt reduction. Previously committed Credit Refunds remain authoritative for history and balances. See [[phases/10.29O.6G.2-cash-only-refund-backend/CONTEXT|Phase 10.29O.6G.2]].
+
+## Revised Refund business rules
+
+New Refunds are limited to eligible Cash and Cash MISC. Existing Void rules continue. New Credit and Credit MISC Refunds, receivable reductions, and Refund-driven restoration of available Credit are excluded. Historical Credit adjustments continue to affect the original balances. O.6G.2 enforces the Credit posting restriction. See [[phases/10.29O.6G.1-cash-only-refund-architecture/CONTEXT|Phase 10.29O.6G.1]].
+
+## Retained Refund safeguards
+
+New Refunds require a current signed preview. A completed same-key replay remains subject to current authorization; after a renderer or session restart, reconcile uncertain results in authorized Refund History. See [[references/refund-security-verification]].
+
+Recognize economic Refunds by recorded Manila posting date and cash payouts by recorded Manila confirmation date. Current receivable and remittance reports use their established current-state calculations. See [[phases/10.29O.6E-refund-financial-reporting-reconciliation/CONTEXT]].
+
+The Refund UI uses backend availability and preview values. Retry ambiguous submissions with the same session-bound identity. Reconcile uncertain physical handover before handling cash again. Print pending obligations as Refund Records and settled or debt-only entries as Refund Receipts.
+
+Admin has global Refund scope. Active Managers and Accounting users use the original Order's Station for review. Cashiers can read history for their own Orders at their assigned Station. Admin and assigned-Station Managers are the actors used for isolated Refund mutation verification. Expanded eligibility, payouts, and restock default to disabled and require the testing environment. Restock defaults to zero. Positive stock restoration needs an explicit quantity for an active approved Product in the original Unit at the original Station. Recorded historical receivable reductions continue to affect available Credit. Ordinary Void cannot overlap a posted Refund. See [[references/refunds]].
+
 Product Add and Edit save readable Unit labels in uppercase. The shared Unit field suggests default and previously saved labels and accepts a new unit. Production compares reported and current Unit labels without regard to case, while keeping the recorded label in the historical snapshot.
 
 ## Phase 10.29O.6 — Stakeholder Feedback & Print Standardization

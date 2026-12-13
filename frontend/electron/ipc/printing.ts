@@ -1,9 +1,10 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import { CASHIER_REPORT_PRINT, CREDIT_MONITORING_PRINT, DAILY_READING_PRINT, PRINTERS_GET, PRINT_INVALIDATE, RECEIPT_PRINT } from './channels'
+import { CASHIER_REPORT_PRINT, CREDIT_MONITORING_PRINT, DAILY_READING_PRINT, PRINTERS_GET, PRINT_INVALIDATE, RECEIPT_PRINT, REFUND_PRINT } from './channels'
 import { cashierReportDocument } from './cashierReportDocument'
 import { creditMonitoringDocument } from './creditMonitoringDocument'
 import { dailyReadingDocument } from './dailyReadingDocument'
 import { printFooter } from './printFooter'
+import { refundDocument } from './refundDocument'
 
 export const RECEIPT_COLUMNS = 32
 
@@ -148,7 +149,7 @@ async function printText(content: string, now: Date, signal: AbortSignal): Promi
 
 const obsoletePrint: PrintResult = { status: 'cancelled', message: 'Printing was cancelled because the session changed.' }
 
-async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 'Cashier Report' | 'Credit Monitoring Report', signal: AbortSignal): Promise<PrintResult> {
+async function printDocument(html: string, title: 'receipt' | 'Refund Document' | 'Daily Reading' | 'Cashier Report' | 'Credit Monitoring Report', signal: AbortSignal): Promise<PrintResult> {
   const receipt = title === 'receipt'
   const failure: PrintResult = { status: 'error', message: `${title} could not be sent to the printer. Check the printer and driver in Windows, then try again.` }
   let printWindow: BrowserWindow | undefined
@@ -159,13 +160,20 @@ async function printDocument(html: string, title: 'receipt' | 'Daily Reading' | 
     if (signal.aborted) return obsoletePrint
     const contents = printWindow.webContents
     const options = title === 'Credit Monitoring Report'
-      ? { pageSize: 'Legal' as const, landscape: true }
+      ? { pageSize: 'A4' as const, landscape: true }
       : { usePrinterDefaultPageSize: true, margins: { marginType: 'printableArea' as const } }
-    return await new Promise((resolve) => contents.print({ silent: false, printBackground: false, ...options }, (success, failureReason) => {
-      if (success) resolve({ status: 'success', message: receipt ? 'Receipt was sent to the selected printer.' : `${title} sent to printer.` })
-      else if (/cancel/i.test(failureReason)) resolve({ status: 'cancelled', message: receipt ? 'Printing was cancelled. The completed Order remains saved.' : `${title} printing was cancelled.` })
-      else resolve(receipt ? { status: 'error', message: `Printing failed${failureReason ? `: ${failureReason}` : '.'} The completed Order remains saved.` } : failure)
-    }))
+    const result = await new Promise<PrintResult>((resolve) => {
+      const cancel = () => resolve(obsoletePrint)
+      signal.addEventListener('abort', cancel, { once: true })
+      contents.print({ silent: false, printBackground: false, ...options }, (success, failureReason) => {
+        signal.removeEventListener('abort', cancel)
+        if (signal.aborted) { resolve(obsoletePrint); return }
+        if (success) resolve({ status: 'success', message: receipt ? 'Receipt was sent to the selected printer.' : `${title} sent to printer.` })
+        else if (/cancel/i.test(failureReason)) resolve({ status: 'cancelled', message: receipt ? 'Printing was cancelled. The completed Order remains saved.' : `${title} printing was cancelled.` })
+        else resolve(receipt ? { status: 'error', message: `Printing failed${failureReason ? `: ${failureReason}` : '.'} The completed Order remains saved.` } : failure)
+      })
+    })
+    return result
   } catch (error) {
     return receipt ? { status: 'error', message: `Printing failed: ${error instanceof Error ? error.message : 'Unable to load print document'}. The completed Order remains saved.` } : failure
   } finally {
@@ -188,6 +196,31 @@ export function registerPrintingIpc(creditApiBase = ''): void {
   ipcMain.handle(RECEIPT_PRINT, (event, value: unknown) => withPrintJob(event.sender.id, async (now, signal) => {
     const order = parseReceipt(value)
     return order ? printText(formatPrintReceipt(order), now, signal) : { status: 'error', message: 'Printing failed: invalid receipt data. The completed Order remains saved.' }
+  }))
+  ipcMain.handle(REFUND_PRINT, (event, refundId: unknown, token: unknown) => withPrintJob(event.sender.id, async (now, signal) => {
+    if (typeof refundId !== 'number' || !Number.isSafeInteger(refundId) || refundId <= 0
+      || typeof token !== 'string' || !/^[\w|.-]{1,512}$/.test(token)) {
+      return { status: 'error', message: 'An authorized Refund and current session are required for printing.' }
+    }
+    try {
+      const url = new URL(creditApiBase.trim().replace(/\/+$/, '') + '/api/refunds/' + refundId)
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', Authorization: 'Bearer ' + token },
+        redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+      })
+      if (signal.aborted) return obsoletePrint
+      if (!response.ok) return { status: 'error', message: 'This Refund is unavailable for printing in the current session.' }
+      const html = refundDocument(await response.json(), now)
+      if (signal.aborted) return obsoletePrint
+      if (!html) return { status: 'error', message: 'The Refund document data could not be verified. Reload the Refund and try again.' }
+      if (!(await event.sender.getPrintersAsync()).length) {
+        return { status: 'error', message: 'No printer found. Add or reconnect a printer in Windows, then try again.' }
+      }
+      return await printDocument(html, 'Refund Document', signal)
+    } catch {
+      return signal.aborted ? obsoletePrint : { status: 'error', message: 'The Refund document could not be printed. The Refund remains recorded.' }
+    }
   }))
   const registerReport = (channel: string, title: 'Daily Reading' | 'Cashier Report', render: (value: unknown, now: Date) => string | null) => {
     ipcMain.handle(channel, (event, value: unknown) => withPrintJob(event.sender.id, async (now, signal) => {

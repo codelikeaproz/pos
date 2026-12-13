@@ -34,7 +34,7 @@ class CreditPaymentController extends Controller
             abort_unless($locked->payment_method === 'credit', 404);
             abort_if($locked->status === 'VOIDED', 409, 'A voided Credit Order has no collectible balance.');
             $locked->loadSum('itemVoids', 'amount');
-            $outstanding = $this->cents($locked->netAmount()) - $this->cents((string) $locked->creditPayments()->sum('amount'));
+            $outstanding = $this->cents($locked->creditCharge()) - $this->cents((string) $locked->creditPayments()->sum('amount'));
             $amount = $this->cents($request->validated('amount'));
             if ($amount > $outstanding) {
                 abort(409, 'Payment exceeds the outstanding balance of ₱'.number_format($outstanding / 100, 2).'.');
@@ -53,7 +53,8 @@ class CreditPaymentController extends Controller
             return $locked;
         });
 
-        $order->load(['customer', 'station', 'cashier', 'creditPayments.recordedBy'])->loadSum('creditPayments', 'amount')->loadSum('itemVoids', 'amount');
+        $order->load(['customer', 'station', 'cashier', 'creditPayments.recordedBy'])->loadSum('creditPayments', 'amount')->loadSum('itemVoids', 'amount')
+            ->loadSum('refunds as receivable_adjustment', 'receivable_adjustment_amount');
 
         return response()->json(['message' => 'Credit payment recorded successfully.', 'order' => (new CreditMonitoringResource($order))->resolve($request)], 201);
     }

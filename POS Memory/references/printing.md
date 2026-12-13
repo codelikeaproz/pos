@@ -1,5 +1,15 @@
 # Printing and Hardware Context
 
+[[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] uses the same normal and conditional Credit reconciliation presentation in the app and A4 print. Cashier print includes the handover confirmer and Manila confirmation time where applicable.
+
+[[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]] uses a Refund Record for pending Cash handover and a Refund Receipt after confirmation. Cash documents omit receivable fields. Legacy Credit document semantics and the authorized read-only Electron print contract are preserved.
+
+Refund documents also reconcile exact monetary components, historical lines and payout status before dispatch. Contradictory detail is rejected. See [[references/refund-security-verification]].
+
+O.6E prints authorized Refund-aware Daily Reading, Cashier Report and Credit Monitoring snapshots with the institutional header and existing Manila footer. Cashier Report detail is paginated; totals cover the selected period. See [[phases/10.29O.6E-refund-financial-reporting-reconciliation/CONTEXT]].
+
+Refund printing uses a narrow `refund:print` bridge. Electron fetches authoritative, Station-scoped Refund detail. The native driver-default receipt dialog prints Refund Records for pending cash and Refund Receipts after recorded handover or for debt-only refunds. Both use the shared Manila time and actual Chromium page counters. See [[phases/10.29O.6D-refund-ui-receipt-printing/CONTEXT]].
+
 Managers can print Daily Reading for their assigned Station and continue to print the Station Cashier Report. Daily Reading uses the displayed report response for the authenticated operator’s authorized Station. The print action is disabled while a different report is loading.
 
 Cashier Report uses the typed `cashierReport:print` bridge and the shared Windows print dialog. Its 10 pt Courier New body, 13 pt title, centered university heading and table rules follow Daily Reading. The grouped item tables and print timestamp remain part of the Cashier Report. The monochrome output carries the displayed Station, Manila date range, Cashier groups, historical regular and MISC item values, and each group's Subtotal, Senior Discounts, and Total. The renderer passes the displayed response through without recalculation. F11 hides the print action for Cashier accounts.
@@ -24,7 +34,7 @@ Daily Reading has a separate typed preload method, `printDailyReading`. It share
 
 ## Credit Monitoring report
 
-Credit Monitoring supports Legal Landscape printing of filtered rows and uses 10 pt Courier New body text to match Daily Reading. The four-line heading remains 11 pt regular and the Manila timestamp uses 8 pt italic. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].
+Credit Monitoring supports A4 landscape printing of filtered rows and uses 10 pt Courier New body text to match Daily Reading. The four-line heading remains 11 pt regular and the Manila timestamp uses 8 pt italic. The ten-column report uses the Order’s recorded Station in place of Order No. Electron fetches authorized data from Laravel. The print footer uses Manila time and page numbers. See [[phases/10.29O.5-credit-monitoring-print/CONTEXT|Phase 10.29O.5]].
 
 ## Phase 10.29O.6
 

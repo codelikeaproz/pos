@@ -1,5 +1,21 @@
 # Deferred Work Register
 
+[[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]] awaits developer acceptance before O.6G.5. Historical Accounting-funded obligations remain visible and separately gated. Operational activation, Audit Logs, System Error Logs, and BIR 10.30 remain on hold.
+
+[[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] records the dashboard, pending Refund notice, and remittance terminology refinement reviewed before O.6G.4.2.
+
+[[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] records the completed financial reporting reconciliation that preceded the additional O.6G.4.1 and O.6G.4.2 refinements.
+
+[[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]] records the Cash Refund workspace and document presentation.
+
+O.6G.2 established the Cash-only backend boundary.
+
+The Refund revision is staged in [[phases/10.29O.6G.1-cash-only-refund-architecture/CONTEXT|Phase 10.29O.6G.1]]. O.6G.2 implements backend Cash-only enforcement. Keep O.7A and subsequent Audit Log work on hold. Operational payout authority and funding, historical pending Credit reconciliation, and BIR 10.30 remain deferred.
+
+O.6F verification is recorded in [[phases/10.29O.6F-refund-security-final-verification/CONTEXT]]. O.7A Audit Log Foundation requires explicit direction. Stakeholder payout approval, physical Epson verification and deployment acceptance remain pending.
+
+The isolated Refund backend, O.R./MISC workspace, and Refund Document printing are implemented through O.6D. Operational activation remains gated. O.6E reporting and reconciliation are documented in [[phases/10.29O.6E-refund-financial-reporting-reconciliation/CONTEXT]]. O.6F records the final technical verification. See [[references/refunds]]. Audit Logs (O.7A–O.7F), Error Handling and System Logs (O.7G–O.7K), and release verification (O.8A–O.8D) remain scheduled. BIR 10.30 remains on hold.
+
 ## Current Manager policy
 
 [[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.

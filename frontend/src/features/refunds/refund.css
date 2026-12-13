@@ -1,0 +1,188 @@
+.refund-workspace,
+.refund-dialog {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.refund-heading,
+.refund-actions,
+.refund-toolbar,
+.refund-quantity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.refund-heading,
+.refund-actions,
+.refund-toolbar {
+  flex-wrap: wrap;
+}
+
+.refund-actions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.refund-toolbar {
+  justify-content: space-between;
+}
+
+.refund-restock-toggle {
+  width: fit-content;
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.refund-dialog h3,
+.refund-dialog p {
+  margin: 0;
+}
+
+.refund-cash-amount {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.refund-history-table .ui-table td {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.refund-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  overflow: hidden;
+}
+
+.refund-facts > div {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+@media (max-width: 680px) {
+  .refund-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .refund-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+.refund-dialog .refund-facts dd {
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.refund-record-details > summary {
+  cursor: pointer;
+  margin-bottom: var(--space-2);
+}
+
+.refund-summary,
+.refund-cash-amount {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+}
+
+.refund-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.refund-summary > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.refund-workspace .refund-summary dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.refund-summary dd,
+.refund-dialog td {
+  overflow-wrap: anywhere;
+}
+
+.refund-cash-amount {
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-brand-green);
+}
+
+.refund-cash-amount strong {
+  font-size: 1.45rem;
+  overflow-wrap: anywhere;
+}
+
+.refund-handover-fields {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.refund-dialog textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+.refund-dialog small {
+  display: block;
+  color: var(--color-text-secondary);
+}
+
+.refund-dialog td .ui-input {
+  width: 5.5rem;
+}
+
+.refund-dialog .refund-quantity-field .ui-input.ui-input--error {
+  border-color: var(--color-danger);
+}
+
+.refund-dialog .refund-quantity-field small {
+  max-width: 10rem;
+  margin-top: var(--space-1);
+  color: var(--color-danger);
+}
+
+.refund-quantity-field--inline {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(13.5rem, max-content);
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.refund-dialog .refund-quantity-field--inline small {
+  max-width: none;
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.refund-reason {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

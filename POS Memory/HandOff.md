@@ -1,8 +1,80 @@
+## Phase 10.29O.6G.4.2 — Unremitted Cash Refunds and Cashier Report
 
+New Cash Refunds require unremitted regular Cash or Cash MISC. Historical Accounting-funded payouts and exact authorized replays remain available under the existing policy. Cashier Report, POS F11, and printed output retain the item sales table and financial summary. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]] for the revised rules, verification, and existing Refund Lab. O.6G.5 awaits the developer’s manual acceptance.
+
+Sales Report shows eight Refund Transactions columns and the filtered Total Refunds across all pages. Sale Remittance shows confirmed Refunds beside Cash Amount. Pending Refund orders remain outside selection. Detailed authorized Excel data and backend financial calculations are preserved.
+
+O.6G.4.1 now shows seven Admin and Manager Sales Overview cards, including Refunds Today, Sales Before Refunds, and Senior Discounts. All three Dashboards use Cash Ready for Remittance. A conditional warning distinguishes cash due to customers from the remaining value of held Orders. Accounting also shows separate pending payouts outside current remittance. The clean manual lab was reused.
+
+## Phase 10.29O.6G.4.1 — Financial UI and clean testing lab
+
+[[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] supersedes the earlier KPI and sales summary presentation and both old manual labs. Developer financial UI review remains pending before O.6G.5.
+
+## Phase 10.29O.6G.4 — Cash-only Refund reporting
+
+O.6G.3 manual UI acceptance was reported by the developer. Read [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] for the financial presentation changes, scope, and isolated verification. O.6G.5 awaits developer review and direction.
+
+Refund History rows stay on one line. View Details opens the authorized pending handover directly. Closing leaves the payout pending.
+
+Manual feedback applied in O.6G.3. The Refund summary is aligned, the green Refund History and red Process Refund buttons are right-aligned in the header, and each invalid quantity shows its own limit. The dialog puts Full Refund at the right in red and Restock Qty feedback inline. O.6G.4 remains pending.
+
+## Phase 10.29O.6G.3 — Simplified Cash Refund UI and Receipt
+
+The shared Cash-only workflow records the Refund and confirms cash handover in two explicit stages of one dialog. Pending payouts can resume from Refund History. The isolation procedure and verification evidence are in [[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]]. O.6G.4 awaits developer feedback and explicit direction.
+
+## Phase 10.29O.6G.2 — Cash-only Refund backend
+
+New Refunds are restricted to eligible Cash and Cash MISC. Legacy Credit history, payout obligations and balances are preserved. See [[phases/10.29O.6G.2-cash-only-refund-backend/CONTEXT|Phase 10.29O.6G.2]] for the backend contract and isolated verification. The subsequent UI work is recorded above.
+
+## Phase 10.29O.6G.1 — Cash-only Refund architecture
+
+The revised scope allows new Refunds for eligible Cash and Cash MISC and preserves historical Credit data and ordinary Void rules. The read-only local audit found zero Refund records. Runtime behavior and operational gates are unchanged at this design checkpoint. See [[phases/10.29O.6G.1-cash-only-refund-architecture/CONTEXT|Phase 10.29O.6G.1]] for rules, source impact, and regression boundaries. O.6G.2 is next and requires explicit direction. Audit Logs and BIR remain on hold.
+
+## Phase 10.29O.6F — Refund security and final verification
+
+New Refunds require a signed, current settlement preview. Sensitive writes recheck current authorization and bearer session in the transaction. See [[phases/10.29O.6F-refund-security-final-verification/CONTEXT]] and [[references/refund-security-verification]] for evidence and limitations. O.7A remains pending explicit direction.
 
 ---
 
 # University HomeStay POS
+
+## Phase 10.29O.6E — Refund financial reporting and reconciliation
+
+Period reports recognize posted Refunds separately from confirmed cash payouts. Current balances, remittance and pending obligations retain the recorded Station. See [[phases/10.29O.6E-refund-financial-reporting-reconciliation/CONTEXT]] for the report basis, release boundaries and verification. O.6F records the final technical verification.
+
+## Phase 10.29O.6D — Refund UI and receipt printing
+
+O.R. and MISC transaction details share a Refund workspace with backend-calculated previews, authorized history, optional restock, and separate payout confirmation. Refund documents print through the existing Electron dialog using the current authorized record. Operational capability gates remain in place. Next is O.6E reporting and reconciliation. See [[phases/10.29O.6D-refund-ui-receipt-printing/CONTEXT]].
+
+## Phase 10.29O.6C.4 — Complete Refund eligibility and inventory restoration
+
+The test-only backend adds deterministic historical discounts, Cash/Credit MISC, remaining eligibility after a valid Partial Void, and atomic explicit restock. Full Void, inconsistent discounted Partial Void history, incompatible Units, and inactive/unapproved Product restock are denied. Existing financial-only refunds can proceed with zero restock when otherwise eligible. Next is O.6D Refund UI and receipt printing. See [[phases/10.29O.6C.4-complete-refund-eligibility-inventory/CONTEXT]].
+
+## Phase 10.29O.6C.3 — Collected Credit and remitted Cash
+
+The isolated accounting-funded path reuses Cash Refund obligations and handover confirmation. It preserves original payments and completed remittances. Credit balances deduct debt reductions, and confirmed payouts are separate from pending obligations and historical collections. Operational funding and authority remain gated. Next is O.6C.4 complete eligibility. See [[phases/10.29O.6C.3-collected-credit-remitted-cash-refunds/CONTEXT]].
+
+## Phase 10.29O.6C.2 — Cash Refunds before remittance
+
+The test-only Cash Refund workflow records a separate pending payout obligation. The actual operator confirms handover with a separate request UUID and accountability reference. Pending payouts hold the affected remittance, and confirmed payouts reduce its amount. Operational Cash mutations remain disabled pending stakeholder approval. See [[phases/10.29O.6C.2-cash-refunds-before-remittance/CONTEXT]].
+
+## Phase 10.29O.6C.1 — Debt-only Credit Refunds
+
+Admin and assigned-Station Managers can post eligible debt-only Credit Refunds when explicitly enabled for isolated verification. The mutation defaults to disabled. Global Credit limits, payment limits, Credit Monitoring and Void account for the adjustment. Cashiers can view their own in-Station Refund history. The O.6C.1 restrictions are temporary. Continue with Cash before remittance after payout rules are confirmed. See [[phases/10.29O.6C.1-debt-only-credit-refunds/CONTEXT]].
+
+## Phase 10.29O.6C — Refund review and posting hold
+
+Refund eligibility and history now have Station-scoped GET endpoints. The internal draft calculator supports proposed full and partial amounts, including default-zero restock quantities. The user directed that all posting stay disabled, including debt-only Credit refunds. Resume the approved processing slice in O.6C before starting Refund UI and receipt printing. See [[phases/10.29O.6C-refund-processing-inventory-integration/CONTEXT]].
+
+## Phase 10.29O.6B — Refund database and backend foundation
+
+The additive Refund tables and internal eligibility and preview services are in place. Review uses the original Order Station, historical line amounts, recorded Void adjustments, previous Refunds, and retained Credit Payments. No Refund route or financial posting is active. Next is O.6C — Refund Processing & Inventory Integration, subject to the decisions and verification recorded in [[phases/10.29O.6B-refund-database-backend-foundation/CONTEXT]] and [[references/refunds]].
+
+SQLite passed 293 Feature tests. Isolated MySQL 8.0.46 passed 292, with one existing SQLite-specific test skipped. The populated upgrade preserved the historical fixtures, and four concurrent connections received distinct Refund numbers.
+
+## Phase 10.29O.6A — Refund planning
+
+The Refund design and acceptance matrix were prepared for policy review. The O.6A baseline Laravel Feature suite passed with 285 tests and 3,080 assertions. See [[phases/10.29O.6A-refund-business-rules-architecture/CONTEXT]] and [[references/refunds]].
 
 ## Product Unit labels
 

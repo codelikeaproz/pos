@@ -1,5 +1,17 @@
 
 
+The employee Accounting Dashboard uses six standard KPIs and shows pending Refunds contextually. Sales Adjustments shows three indicators and a compact Total Net Sales reconciliation. See [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]].
+
+The developer accepted the O.6G.3 Cash Refund workflow after manual testing. [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] preserves that workflow and simplifies Credit, remittance, and Cash Refund reporting.
+
+Authorized employees can process eligible Cash Refunds in a single dialog, defer pending handover, resume it from history, and print the applicable document. Ordinary Credit sales without Refund history omit the workspace. See [[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]].
+
+The Cash-only backend is implemented in [[phases/10.29O.6G.2-cash-only-refund-backend/CONTEXT|Phase 10.29O.6G.2]]. New Credit preview and posting are denied, and legacy balances, records and documents continue to reconcile.
+New Refunds require an eligible unremitted regular Cash or Cash MISC Order. Preserve historical Credit and Accounting-funded records, signed previews, existing Void eligibility, and separate cash handover. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].
+
+
+Final Refund verification and remaining stakeholder and hardware requirements are in [[phases/10.29O.6F-refund-security-final-verification/CONTEXT]]. Default-disabled capability gates remain in effect.
+
 Phase 10.29O.4F verifies the implemented Station authority, protected User records, historical actors, authorized reporting, and only the operational permissions approved in O.4A–O.4E. The verification matrix records evidence and separates implementation acceptance from full substitution and deployment readiness.
 
 Phase 10.29O.4E requires the 16 Manager modules, eight Dashboard cards, and assigned-Station Daily Reading with date selection, Refresh and Print. Pending Production counts records awaiting confirmation regardless of Production Date. Active Cashiers counts enabled Cashier accounts.
@@ -29,6 +41,8 @@ Phase 10.29H gives Production and Costing persistent notices with links to their
 Phase 10.29E lets Production users record and submit their own Station’s drafts, including their own Pending Products. Submission freezes reported data without posting inventory. Products must be active and approved before confirmation.
 ---
 # University HomeStay POS
+
+O.6C.4 verifies comprehensive Refund eligibility in isolation, including stored Senior Discounts, eligible MISC and partially voided Orders, and positive restock only when explicitly recorded. Historical Credit Payments and completed remittances remain intact. Operational funding, disbursing roles, handover evidence, reconciliation and returned Product disposition still require approval. Do not deploy interim Refund functionality to operational workstations. See [[references/refunds]].
 
 ## Phase 10.29O.6 — Stakeholder Feedback & Print Standardization
 

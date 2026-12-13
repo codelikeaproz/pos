@@ -1,5 +1,23 @@
 # POS Memory Context Router
 
+For the current unremitted Cash Refund restriction and refinements to Cashier Report, Sales Report Refund Transactions, and Sale Remittance, see [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].
+
+Start with [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] for the seven sales KPIs, six-card Accounting Dashboard, Cash Ready for Remittance, the pending Cash Refund notice, and the current isolated manual lab.
+
+For ordinary and historical Credit reporting, gross collections, Cash Refund deductions, and the current economic/physical-cash distinction, see [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]].
+
+The Cash Refund workspace and development-only verification are documented in [[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]].
+
+Cash-only Refund enforcement and historical Credit compatibility are documented in [[phases/10.29O.6G.2-cash-only-refund-backend/CONTEXT|Phase 10.29O.6G.2]].
+
+The approved Refund scope is eligible Cash and Cash MISC for new operations. [[phases/10.29O.6G.1-cash-only-refund-architecture/CONTEXT|Phase 10.29O.6G.1]] records the design and historical compatibility. Backend enforcement is implemented in O.6G.2.
+
+Refund security, final verification and remaining release gates are routed through [[phases/10.29O.6F-refund-security-final-verification/CONTEXT|Phase 10.29O.6F]].
+
+Refund financial reporting and reconciliation are documented in [[phases/10.29O.6E-refund-financial-reporting-reconciliation/CONTEXT|Phase 10.29O.6E]].
+
+Refund Management includes the isolated backend, shared O.R./MISC dialogs, and authorized Refund Record and Receipt printing. Operational rollout remains gated. Start with [[phases/10.29O.6D-refund-ui-receipt-printing/CONTEXT|Phase 10.29O.6D]] and [[references/refunds|Refund Management design and policy register]].
+
 ## Phase 10.29O.6 — Stakeholder Feedback & Print Standardization
 
 Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].

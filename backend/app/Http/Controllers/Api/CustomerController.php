@@ -82,10 +82,14 @@ class CustomerController extends Controller
     private function withBalances(?int $stationId): Builder
     {
         return Customer::query()->select('customers.*')->selectSub(function ($query) use ($stationId) {
-            $query->from('orders')->selectRaw('COALESCE(SUM('.Order::effectiveAmountSql().'), 0)')
+            $query->from('orders')->selectRaw('COALESCE(SUM('.Order::creditChargeSql().'), 0)')
                 ->whereColumn('orders.customer_id', 'customers.id')->where('payment_method', 'credit')
                 ->when($stationId !== null, fn ($order) => $order->where('orders.station_id', $stationId));
-        }, 'credit_orders_sum_total_amount')->withSum([
+        }, 'credit_orders_sum_total_amount')->selectSub(function ($query) use ($stationId) {
+            $query->from('orders')->selectRaw('COALESCE(SUM('.Order::receivableAdjustmentSql().'), 0)')
+                ->whereColumn('orders.customer_id', 'customers.id')->where('payment_method', 'credit')
+                ->when($stationId !== null, fn ($order) => $order->where('orders.station_id', $stationId));
+        }, 'credit_refund_reductions')->withSum([
             'creditPayments' => fn ($query) => $query->when($stationId !== null, fn ($payment) => $payment->where('orders.station_id', $stationId)),
         ], 'amount');
     }

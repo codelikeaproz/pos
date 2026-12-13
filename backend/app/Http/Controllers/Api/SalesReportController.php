@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderDetailResource;
 use App\Http\Resources\OrderHistoryResource;
+use App\Http\Resources\RefundResource;
 use App\Models\Order;
 use App\Models\Station;
+use App\Services\RefundReportingService;
 use App\Services\ReportExportService;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
@@ -22,12 +24,22 @@ class SalesReportController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        return RefundReportingService::snapshot(fn () => $this->report($request));
+    }
+
+    private function report(Request $request): JsonResponse
+    {
         $filters = $this->filters($request);
 
         $period = $filters['period'] ?? 'this_month';
         [$from, $to] = $this->dateRange($period, $filters);
         $query = $this->filteredOrders($filters, $from, $to);
-        $summary = $this->summary($query);
+        $refunds = $this->filteredRefunds($filters, $from, $to);
+        $summary = $this->summary($query) + $this->refundSummary($refunds, $to);
+        $summary['netEconomicSales'] = bcsub($summary['totalSales'], $summary['economicRefunds'], 2);
+        $summary['payoutsConfirmedInPeriod'] = RefundReportingService::money(array_sum(RefundReportingService::confirmedPayouts(
+            $from->toDateTimeString(), $to->toDateTimeString(), $filters['station_id'] ?? null, $this->filteredOrders($filters)
+        )));
         $orders = (clone $query)->with(['station', 'cashier', 'customer'])->withSum('itemVoids', 'amount')
             ->orderByDesc('ordered_at')->orderByDesc('id')
             ->paginate((int) ($filters['per_page'] ?? 10))->withQueryString();
@@ -39,16 +51,29 @@ class SalesReportController extends Controller
                 : Station::query()->orderBy('name')->get(['id', 'name']),
             'summary' => $summary,
             'orders' => OrderHistoryResource::collection($orders)->response()->getData(true),
+            'refunds' => RefundResource::collection($refunds->paginate((int) ($filters['per_page'] ?? 10), ['*'], 'refund_page')->withQueryString()
+                ->through(fn ($refund) => $refund->setAttribute('report_as_of', $to)))
+                ->response()->getData(true),
         ]);
     }
 
     public function export(Request $request, ReportExportService $exporter): BinaryFileResponse
     {
+        return RefundReportingService::snapshot(fn () => $this->workbook($request, $exporter));
+    }
+
+    private function workbook(Request $request, ReportExportService $exporter): BinaryFileResponse
+    {
         $filters = $this->filters($request);
         $period = $filters['period'] ?? 'this_month';
         [$from, $to] = $this->dateRange($period, $filters);
         $query = $this->filteredOrders($filters, $from, $to);
-        $summary = $this->summary($query);
+        $refunds = $this->filteredRefunds($filters, $from, $to);
+        $summary = $this->summary($query) + $this->refundSummary($refunds, $to);
+        $summary['netEconomicSales'] = bcsub($summary['totalSales'], $summary['economicRefunds'], 2);
+        $summary['payoutsConfirmedInPeriod'] = RefundReportingService::money(array_sum(RefundReportingService::confirmedPayouts(
+            $from->toDateTimeString(), $to->toDateTimeString(), $filters['station_id'] ?? null, $this->filteredOrders($filters)
+        )));
         $orders = (clone $query)->with(['station', 'cashier', 'customer'])->withSum('itemVoids', 'amount')
             ->orderByDesc('ordered_at')->orderByDesc('id')->lazy(500);
         $fromDate = $from->setTimezone('Asia/Manila')->toDateString();
@@ -59,7 +84,8 @@ class SalesReportController extends Controller
             'station' => isset($filters['station_id']) ? Station::query()->findOrFail($filters['station_id'])->name : 'All Stations',
             'payment' => ($filters['payment_method'] ?? null) === 'cash' ? 'Cash' : (($filters['payment_method'] ?? null) === 'credit' ? 'Credit / Utang' : 'All'),
             'search' => trim($filters['search'] ?? ''),
-        ]);
+            'asOf' => $to,
+        ], $refunds->lazy(500));
 
         return response()->download($path, "sales-report-{$fromDate}-to-{$toDate}.xlsx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }
@@ -74,14 +100,14 @@ class SalesReportController extends Controller
     }
 
     /** @param array<string, mixed> $filters */
-    private function filteredOrders(array $filters, CarbonImmutable $from, CarbonImmutable $to): Builder
+    private function filteredOrders(array $filters, ?CarbonImmutable $from = null, ?CarbonImmutable $to = null): Builder
     {
         $search = trim($filters['search'] ?? '');
 
         return Order::query()
             ->whereIn('transaction_type', ['SALE', 'MISC'])
-            ->where('ordered_at', '>=', $from->toDateTimeString())
-            ->where('ordered_at', '<', $to->toDateTimeString())
+            ->when($from !== null, fn ($query) => $query->where('ordered_at', '>=', $from->toDateTimeString()))
+            ->when($to !== null, fn ($query) => $query->where('ordered_at', '<', $to->toDateTimeString()))
             ->when(isset($filters['station_id']), fn ($query) => $query->where('station_id', $filters['station_id']))
             ->when(isset($filters['payment_method']), fn ($query) => $query->where('payment_method', $filters['payment_method']))
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
@@ -93,6 +119,28 @@ class SalesReportController extends Controller
                 ->orWhereHas('customer', fn ($customer) => $customer->where('employee_number', 'like', "%{$search}%")->orWhere('first_name', 'like', "%{$search}%")->orWhere('middle_name', 'like', "%{$search}%")->orWhere('last_name', 'like', "%{$search}%"))
                 ->orWhereHas('cashier', fn ($cashier) => $cashier->where('name', 'like', "%{$search}%"))
                 ->orWhereHas('station', fn ($station) => $station->where('name', 'like', "%{$search}%"))));
+    }
+
+    private function filteredRefunds(array $filters, CarbonImmutable $from, CarbonImmutable $to): Builder
+    {
+        return RefundReportingService::period($from->toDateTimeString(), $to->toDateTimeString(), $filters['station_id'] ?? null,
+            $this->filteredOrders($filters))
+            ->with(['order.cashier:id,name', 'station:id,name', 'processor:id,name', 'payout.paidBy:id,name'])
+            ->orderByDesc('refunds.refunded_at')->orderByDesc('refunds.id');
+    }
+
+    private function refundSummary(Builder $refunds, CarbonImmutable $to): array
+    {
+        $totals = RefundReportingService::summary((clone $refunds)->reorder(), $to->toDateTimeString());
+
+        return [
+            'refundCount' => $totals['refund_count'],
+            'economicRefunds' => $this->money($totals['economic']),
+            'refundReceivableReductions' => $this->money($totals['debt_reduction']),
+            'refundCashObligations' => $this->money($totals['cash_obligation']),
+            'refundCashConfirmed' => $this->money($totals['confirmed']),
+            'refundCashPending' => $this->money($totals['pending']),
+        ];
     }
 
     private function filters(Request $request): array

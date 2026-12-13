@@ -1,3 +1,5 @@
+import { clearRefundIntents } from '../features/refunds/refundIntents'
+
 const TOKEN_STORAGE_KEY = 'pos.auth.token'
 
 export const AUTH_SESSION_INVALIDATED_EVENT = 'pos:auth-session-invalidated'
@@ -15,7 +17,10 @@ export function getAuthToken(): string | null {
 }
 
 export function setAuthToken(token: string): void {
-  if (getAuthToken() !== token) window.electronAPI?.invalidatePendingPrints?.()
+  if (getAuthToken() !== token) {
+    clearRefundIntents()
+    window.electronAPI?.invalidatePendingPrints?.()
+  }
   window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
 }
 
@@ -25,6 +30,7 @@ export function clearAuthToken(): void {
   } catch {
     // ignore storage errors
   } finally {
+    clearRefundIntents()
     window.electronAPI?.invalidatePendingPrints?.()
   }
 }

@@ -10,15 +10,17 @@ class CustomerResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $outstanding = max((float) ($this->credit_orders_sum_total_amount ?? 0) - (float) ($this->credit_payments_sum_amount ?? 0), 0);
-        $available = max((float) $this->credit_limit - $outstanding, 0);
+        $outstanding = bcsub((string) ($this->credit_orders_sum_total_amount ?? 0), (string) ($this->credit_payments_sum_amount ?? 0), 2);
+        $outstanding = bccomp($outstanding, '0', 2) > 0 ? $outstanding : '0.00';
+        $available = bcsub($this->credit_limit, $outstanding, 2);
+        $available = bccomp($available, '0', 2) > 0 ? $available : '0.00';
 
         if ($request->routeIs('pos.customers')) {
             return [
                 'id' => $this->id,
                 'name' => $this->display_name,
                 'creditLimit' => $this->credit_limit,
-                'availableCredit' => number_format($available, 2, '.', ''),
+                'availableCredit' => $available,
             ];
         }
 
@@ -33,8 +35,9 @@ class CustomerResource extends JsonResource
             'birthDate' => $this->birth_date?->toDateString(),
             'address' => $this->address,
             'creditLimit' => $this->credit_limit,
-            'outstandingBalance' => number_format($outstanding, 2, '.', ''),
-            'availableCredit' => in_array($request->user()?->role, [UserRole::Accounting, UserRole::Manager], true) ? null : number_format($available, 2, '.', ''),
+            'refundDebtReduction' => bcadd((string) ($this->credit_refund_reductions ?? 0), '0', 2),
+            'outstandingBalance' => $outstanding,
+            'availableCredit' => in_array($request->user()?->role, [UserRole::Accounting, UserRole::Manager], true) ? null : $available,
             'isActive' => $this->is_active,
         ];
     }

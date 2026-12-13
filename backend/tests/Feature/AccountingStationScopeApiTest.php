@@ -217,7 +217,7 @@ class AccountingStationScopeApiTest extends TestCase
                     $rows[] = array_map(fn ($cell) => $cell->getValue(), $row->getCells());
                 }
             }
-            $this->assertContains(['Total Sales', 80], $rows);
+            $this->assertContains(['Sales Before Refunds', 80], $rows);
             $this->assertContains(['Transactions', 1], $rows);
             $this->assertStringNotContainsString('FOREIGN-ORDER', json_encode($rows));
             $this->assertStringNotContainsString('Foreign Station', json_encode($rows));

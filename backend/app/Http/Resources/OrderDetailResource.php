@@ -9,6 +9,14 @@ class OrderDetailResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $refundAmount = bcadd((string) $this->refunds()->sum('refund_amount'), '0', 2);
+        $hasRefunds = bccomp($refundAmount, '0', 2) > 0;
+        $netAmount = $this->netAmount();
+        $remainingRefundQuantity = $hasRefunds && $this->orderItems()->whereRaw(
+            'ROUND(quantity * 100) > ROUND((SELECT COALESCE(SUM(quantity), 0) FROM order_item_voids WHERE order_item_id = order_items.id) * 100)
+                + ROUND((SELECT COALESCE(SUM(refunded_quantity), 0) FROM refund_items WHERE order_item_id = order_items.id) * 100)'
+        )->exists();
+
         return [
             'id' => $this->id,
             'orderNumber' => $this->order_number,
@@ -40,7 +48,11 @@ class OrderDetailResource extends JsonResource
             'voidedBy' => $this->voidedBy ? ['id' => $this->voidedBy->id, 'name' => $this->voidedBy->name] : null,
             'voidReason' => $this->void_reason,
             'voidAmount' => $this->voidAmount(),
-            'netAmount' => $this->netAmount(),
+            'hasRefunds' => $hasRefunds,
+            'refundStatus' => ! $hasRefunds ? 'NOT_REFUNDED' : ($remainingRefundQuantity ? 'PARTIALLY_REFUNDED' : 'FULLY_REFUNDED'),
+            'netAmount' => $netAmount,
+            'refundAmount' => $refundAmount,
+            'remainingEconomicAmount' => bcsub($netAmount, $refundAmount, 2),
             'items' => $this->orderItems->map(fn ($item) => [
                 'orderItemId' => $item->id,
                 'itemId' => $item->item_id,

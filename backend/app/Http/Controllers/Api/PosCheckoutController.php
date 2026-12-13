@@ -131,9 +131,8 @@ class PosCheckoutController extends Controller
             $finalTotalCents = $subtotalCents - $discountCents;
 
             if ($paymentMethod === 'credit') {
-                $voids = '(SELECT COALESCE(SUM(amount), 0) FROM order_item_voids WHERE order_item_voids.order_id = orders.id)';
                 $creditSales = $this->parseFixed((string) $customer->orders()->where('payment_method', 'credit')
-                    ->selectRaw("COALESCE(SUM(CASE WHEN status = 'VOIDED' THEN 0 ELSE total_amount - {$voids} END), 0) AS amount")->value('amount'), 2);
+                    ->selectRaw('COALESCE(SUM('.Order::creditChargeSql().'), 0) AS amount')->value('amount'), 2);
                 $payments = $this->parseFixed((string) $customer->creditPayments()->sum('amount'), 2);
                 $available = max($this->parseFixed($customer->credit_limit, 2) - max($creditSales - $payments, 0), 0);
                 if ($finalTotalCents > $available) {

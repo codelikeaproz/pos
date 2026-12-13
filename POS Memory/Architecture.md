@@ -1,5 +1,33 @@
 # University HomeStay POS
 
+Admin and Manager share the seven-card Sales Overview. Refunds Today, Sales Before Refunds, and Senior Discounts use the existing Station-scoped dashboard snapshot.
+
+The Accounting Dashboard derives confirmed monthly Cash Refunds from the existing two Cash funding aggregates. Pending Cash and historical obligations remain scoped. The sales workbook keeps payout reconciliation in a supporting sheet. See [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]].
+
+Credit Monitoring shares summary labels and historical visibility rules between renderer and Electron print. Sale Remittance presents server-calculated Cash after Voids, confirmed deductions, and remittable values. See [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]].
+
+The Refund details grid groups each label over its value. History routes pending payouts to the same authorized handover step.
+
+The shared Refund UI separates recorded history from posting eligibility. The header groups the Refund actions on the right, and Cash totals use aligned label/value pairs below it, and Refund and Restock Qty reuse the shared accessible input error and shake behavior. Restock Qty reserves room for its inline error beside the fixed-width input.
+
+Orders, POS O.R. History, and MISC share one Cash Refund workspace. It moves from signed review and recording to authorized handover in the same dialog. Electron fetches the currently authorized Refund before preparing its document. See [[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]].
+
+The active Refund backend accepts eligible unremitted Cash and Cash MISC and creates pending payouts funded from the original Order’s unremitted Cash. Posting validates remittance under the same Order lock used by Sale Remittance. Exact authorized replay runs before new-posting eligibility. Previous Accounting-funded and Credit records retain historical reconciliation and confirmation gates. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].
+
+## Cash-only Refund revision
+
+New Refunds will use the existing Refund ledger, Cash obligation, and separately confirmed handover. Persisted Credit adjustments, reports, and historical documents remain authoritative. O.6G.1 defines the architecture, and O.6G.2 enforces it in the backend. Use [[phases/10.29O.6G.1-cash-only-refund-architecture/CONTEXT|Phase 10.29O.6G.1]] for the workflow, compatibility, and reporting plan.
+
+## Existing O.6A–F implementation
+
+The Refund write boundary requires a server-signed settlement preview bound to the actor and Order. Current bearer sessions and Station assignment are checked under the mutation lock. See [[references/refund-security-verification]].
+
+Refund financial reports share Station-scoped economic Refund and confirmation-date payout queries. Multi-query financial reports use consistent read snapshots. See [[phases/10.29O.6E-refund-financial-reporting-reconciliation/CONTEXT]] for each report basis.
+
+O.6D adds shared Refund dialogs inside O.R. and MISC transaction details. A cancellable server preview uses the same calculation as posting. Electron accepts a Refund ID and fetches authorized Laravel detail before rendering. See [[phases/10.29O.6D-refund-ui-receipt-printing/CONTEXT]].
+
+Refund records remain separate from the original Order and use a dedicated Manila-date sequence. `RefundPostingService` shares historical calculation, authorization, and idempotency across Cash, Credit, MISC, and eligible partially voided sales. A positive cash component creates a separate pending payout obligation. Positive restock uses the original Station stock balance and creates a linked `REFUND_RESTOCK` movement in the same transaction. Credit balances subtract receivable reductions and Sale Remittance subtracts applicable confirmed payouts. See [[references/refunds]].
+
 ## Phase 10.29O.6 — Stakeholder Feedback & Print Standardization
 
 Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].
@@ -256,6 +284,8 @@ O.R Transactions never create or alter Orders, inventory, Inventory Movements, p
 Completed Cash Orders are the Sale Remittance source of truth. `orders.remitted_at` derives Not Remitted/Remitted status and nullable `orders.remitted_by_id` records the Admin who performed the irreversible administrative action. The list excludes Credit Orders and loads Customer, Station, Cashier, and remitting User without per-row requests.
 
 Batch remittance validates IDs, sorts and locks Order rows inside one database transaction, recalculates the authoritative total from stored Order amounts, rejects stale or ineligible batches atomically, and changes only remittance metadata. It does not modify Order financial snapshots, Station inventory, or Inventory Movements. Sale Remittance is separate from Checkout and from external Credit settlement.
+
+Dashboard snapshots reuse Order-level remittance eligibility. The pending Cash Refund notice consumes the distinct held Order count and the associated pending Cash payout amount from the reporting service. It presents the held amount as the remaining remittable value of those Orders and links to the existing Station-scoped O.R. payout queue. The Accounting Dashboard separately displays pending cash obligations outside current remittance.
 
 ### Historical Phase 10.17 Privilege and Privilege Assignment (2026-10-01; retired by Phase 10.26A)
 

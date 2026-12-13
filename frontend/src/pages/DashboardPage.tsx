@@ -8,6 +8,7 @@ import { SearchField } from '../components/ui/SearchField'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { Table, type TableColumn } from '../components/ui/Table'
 import { OrderDetailView } from '../features/orders/OrderDetailView'
+import { PendingCashRefundNotice } from '../features/refunds/PendingCashRefundNotice'
 import { useAuth } from '../features/auth/AuthContext'
 import { AppIcons, iconStroke } from '../lib/icons'
 import { formatPrice as peso } from '../lib/posCalculations'
@@ -81,10 +82,13 @@ export function DashboardPage() {
   const selectedStation = stationScoped ? currentUser?.station?.name ?? 'Not assigned' : stations.find((station) => String(station.id) === stationId)?.name ?? 'All Stations'
   const date = data?.date ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(`${data.date}T12:00:00+08:00`)) : 'Today'
   const primaryKpis: Kpi[] = summary ? [
-    { label: 'Today’s Sales', value: peso(summary.sales), context: `${summary.transactions} transaction${summary.transactions === 1 ? '' : 's'} today` },
+    { label: 'Today’s Net Sales', value: peso(summary.sales), context: `${summary.transactions} transaction${summary.transactions === 1 ? '' : 's'} today` },
     { label: 'Cash / Product Sale', value: peso(summary.cash), context: 'Regular Cash sales today' },
     { label: 'Customer Receivable', value: peso(summary.credit), context: 'Regular Credit sales today' },
-    { label: 'MISC', value: peso(summary.misc), context: 'Miscellaneous sales today' }
+    { label: 'MISC', value: peso(summary.misc), context: 'Miscellaneous sales before Refunds' },
+    { label: 'Refunds Today', value: peso(summary.economicRefunds), context: `${summary.refundCount} Refund${summary.refundCount === 1 ? '' : 's'} today` },
+    { label: 'Sales Before Refunds', value: peso(summary.salesBeforeRefunds), context: 'After Discounts and Voids' },
+    { label: 'Senior Discounts', value: peso(summary.seniorDiscounts), context: 'Total discounts today' }
   ] : []
   const columns: TableColumn<OrderHistoryRow>[] = [
     { key: 'number', header: 'Order Number', render: (row) => <div className="dashboard-sales-table__order">{row.orderNumber}{row.status === 'VOIDED' ? <Badge tone="error">Voided</Badge> : row.status === 'PARTIALLY_VOIDED' ? <Badge tone="warning">Partially voided</Badge> : null}</div> },
@@ -121,7 +125,7 @@ export function DashboardPage() {
         <section className="dashboard-page__operations" aria-labelledby="operational-attention-title">
           <h2 id="operational-attention-title">Operational Attention</h2>
           <div className={stationScoped ? 'dashboard-page__secondary dashboard-page__secondary--manager' : 'dashboard-page__secondary'}>
-            <KpiCard kpi={{ label: 'Unremitted Cash', value: peso(summary.unremittedCash), context: 'Awaiting remittance', tone: summary.unremittedCash !== '0.00' ? 'warning' : undefined }} />
+            <KpiCard kpi={{ label: 'Cash Ready for Remittance', value: peso(summary.unremittedCash), context: 'Awaiting turnover to Accounting', tone: summary.unremittedCash !== '0.00' ? 'warning' : undefined }} />
             <article className={`dashboard-page__kpi${summary.lowStock || summary.outOfStock ? ' dashboard-page__kpi--warning' : ''}`}>
               <span className="dashboard-page__kpi-label">Stock Alerts</span>
               <div className="dashboard-page__stock-counts">
@@ -132,6 +136,7 @@ export function DashboardPage() {
             {stationScoped ? <KpiCard kpi={{ label: 'Active Cashiers', value: summary.activeCashiers ?? 0, context: 'Active Cashier accounts at this Station' }} /> : null}
             <KpiCard kpi={{ label: 'Pending Production', value: summary.pendingProduction, context: 'Awaiting confirmation', tone: summary.pendingProduction ? 'warning' : undefined }} />
           </div>
+          <PendingCashRefundNotice summary={summary} stationId={stationId} />
         </section>
       </> : null}
 

@@ -1,10 +1,16 @@
 import { apiRequest } from './apiClient'
 import type { OrderHistoryRow } from '../types/order'
 
+export type HeldCashRefundSummary = {
+  heldCashOrderCount: number
+  pendingHeldCashPayout: string
+  cashHeldForPayout: string
+}
+
 export type DashboardData = {
   date: string
   stations: { id: number; name: string }[]
-  summary: { sales: string; transactions: number; cash: string; credit: string; misc: string; activeCashiers?: number; pendingProduction: number; unremittedCash: string; lowStock: number; outOfStock: number }
+  summary: HeldCashRefundSummary & { salesBeforeRefunds: string; economicRefunds: string; refundCount: number; seniorDiscounts: string; unremittedCashPayouts: string; sales: string; transactions: number; cash: string; credit: string; misc: string; activeCashiers?: number; pendingProduction: number; unremittedCash: string; lowStock: number; outOfStock: number }
   orders: { data: OrderHistoryRow[]; meta: { current_page: number; last_page: number; total: number } }
 }
 

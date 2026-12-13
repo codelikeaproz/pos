@@ -44,7 +44,7 @@ class ReportExcelExportApiTest extends TestCase
 
         $this->assertSame('Sales Report', $sheet);
         $this->assertSame(25, count($rows) - $header - 1);
-        $this->assertContains(['Total Sales', 250], $rows);
+        $this->assertContains(['Sales Before Refunds', 250], $rows);
         $this->assertContains(['Transactions', 25], $rows);
         $this->assertContains(['Product Sales', 250], $rows);
         $this->assertContains(['Cash / Product Sale', 250], $rows);
@@ -81,7 +81,7 @@ class ReportExcelExportApiTest extends TestCase
             try {
                 [, $rows] = $this->workbook($path);
                 $this->assertContains(['Station', 'Assigned Station'], $rows);
-                $this->assertContains(['Total Sales', 28.28], $rows);
+                $this->assertContains(['Sales Before Refunds', 28.28], $rows);
                 $this->assertContains(['Customer Receivable', 24.7], $rows);
                 $this->assertContains(['MISC', 3.58], $rows);
                 $this->assertContains(['Transactions', 2], $rows);
@@ -90,7 +90,10 @@ class ReportExcelExportApiTest extends TestCase
                 $archive = new ZipArchive;
                 $this->assertTrue($archive->open($path));
                 try {
-                    $this->assertFalse($archive->locateName('xl/worksheets/sheet2.xml'));
+                    $refunds = $archive->getFromName('xl/worksheets/sheet2.xml');
+                    $this->assertIsString($refunds);
+                    $this->assertStringContainsString('Refund Number', $refunds);
+                    $this->assertStringNotContainsString('FOREIGN-CREDIT', $refunds);
                     $xml = simplexml_load_string($archive->getFromName('xl/worksheets/sheet1.xml'));
                     $header = $xml->xpath('//*[local-name()="row"][.//*[local-name()="t" and text()="Order Number"]]')[0];
                     $filter = $xml->xpath('//*[local-name()="autoFilter"]')[0];

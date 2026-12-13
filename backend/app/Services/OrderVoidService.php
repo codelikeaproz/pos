@@ -6,6 +6,7 @@ use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemVoid;
+use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -86,7 +87,9 @@ class OrderVoidService
         abort_if($locked->transaction_type === 'MISC', 409, 'MISC reversal is not available.');
         abort_if($locked->status === 'VOIDED', 409, 'This Order is already fully voided.');
         abort_if($locked->remitted_at !== null, 409, 'A remitted Cash Order cannot be voided.');
+        abort_if($locked->refunds()->exists(), 409, 'An Order with a posted Refund cannot be voided.');
         abort_if($locked->creditPayments()->exists(), 409, 'A Credit Order with recorded payments cannot be voided because payment reversal is not available.');
+        Station::query()->sharedLock()->findOrFail($locked->station_id);
 
         return $locked;
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Station;
+use App\Services\RefundReportingService;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +27,11 @@ class DailyReadingController extends Controller
     }
 
     public function index(Request $request, StationAccessService $stationAccess): JsonResponse
+    {
+        return RefundReportingService::snapshot(fn () => $this->reading($request, $stationAccess));
+    }
+
+    private function reading(Request $request, StationAccessService $stationAccess): JsonResponse
     {
         $user = $request->user();
         $today = CarbonImmutable::today(self::TIMEZONE);
@@ -87,6 +93,10 @@ class DailyReadingController extends Controller
             ];
         }
 
+        $refunds = RefundReportingService::summary(RefundReportingService::period(
+            $from->utc()->toDateTimeString(), $to->addDay()->utc()->toDateTimeString(), $stationId,
+        ));
+
         return response()->json([
             'business_date' => $from->toDateString(),
             'from' => $from->toDateString(),
@@ -102,9 +112,10 @@ class DailyReadingController extends Controller
                 'transaction_count' => $discountCount,
                 'amount' => bcdiv((string) array_sum($discounts), '100', 2),
             ],
+            'refunds' => ['transaction_count' => $refunds['refund_count'], 'amount' => RefundReportingService::money($refunds['economic'])],
             'total' => [
                 'transaction_count' => array_sum($counts),
-                'amount' => bcdiv((string) array_sum($cents), '100', 2),
+                'amount' => bcdiv((string) (array_sum($cents) - $refunds['economic']), '100', 2),
             ],
         ]);
     }

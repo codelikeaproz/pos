@@ -16,12 +16,97 @@ class Order extends Model
 
     public function scopePendingCashRemittance(Builder $query): Builder
     {
-        return $query->cashRemittanceHistory()->whereNull('remitted_at');
+        return $query->cashRemittanceHistory()->whereNull('remitted_at')
+            ->whereRaw(self::pendingPayoutSql().' = 0')
+            ->whereRaw('('.self::confirmedCashPayoutSql().' = 0 OR ROUND('.self::remittableCashSql().' * 100) > 0)');
+    }
+
+    public function scopeWithCashRemittanceState(Builder $query): Builder
+    {
+        return $query->addSelect([
+            'cash_payout_pending' => fn ($subquery) => $subquery->selectRaw(self::pendingPayoutSql()),
+            'confirmed_cash_payout' => fn ($subquery) => $subquery->selectRaw(self::confirmedCashPayoutSql()),
+            'remittable_cash_amount' => fn ($subquery) => $subquery->selectRaw('ROUND('.self::remittableCashSql().', 2)'),
+        ]);
+    }
+
+    public static function pendingPayoutSql(): string
+    {
+        return self::pendingUnremittedCashSql('COUNT(*)');
+    }
+
+    public static function pendingUnremittedCashAmountSql(): string
+    {
+        return self::pendingUnremittedCashSql('COALESCE(SUM(ROUND(refunds.cash_refund_amount * 100)), 0)');
+    }
+
+    private static function pendingUnremittedCashSql(string $aggregate): string
+    {
+        return "(SELECT {$aggregate} FROM refunds LEFT JOIN refund_payouts ON refund_payouts.refund_id = refunds.id
+            WHERE refunds.order_id = orders.id AND refunds.cash_refund_amount > 0
+            AND (refund_payouts.id IS NULL OR (refund_payouts.paid_at IS NULL AND refund_payouts.funding_source = 'UNREMITTED_CASH')))";
+    }
+
+    public static function confirmedCashPayoutSql(): string
+    {
+        return "(SELECT COALESCE(SUM(refunds.cash_refund_amount), 0) FROM refunds
+            JOIN refund_payouts ON refund_payouts.refund_id = refunds.id WHERE refunds.order_id = orders.id
+            AND refund_payouts.paid_at IS NOT NULL AND refund_payouts.funding_source = 'UNREMITTED_CASH')";
+    }
+
+    public static function remittableCashSql(): string
+    {
+        return '('.self::effectiveAmountSql().' - '.self::confirmedCashPayoutSql().')';
     }
 
     public static function effectiveAmountSql(): string
     {
         return "CASE WHEN orders.status = 'VOIDED' THEN 0 ELSE orders.total_amount - (SELECT COALESCE(SUM(amount), 0) FROM order_item_voids WHERE order_item_voids.order_id = orders.id) END";
+    }
+
+    public static function receivableAdjustmentSql(): string
+    {
+        return '(SELECT COALESCE(SUM(receivable_adjustment_amount), 0) FROM refunds WHERE refunds.order_id = orders.id)';
+    }
+
+    public static function creditChargeSql(): string
+    {
+        return '('.self::effectiveAmountSql().' - '.self::receivableAdjustmentSql().')';
+    }
+
+    public function creditCharge(): string
+    {
+        return bcsub($this->netAmount(), $this->receivableAdjustmentAmount(), 2);
+    }
+
+    public function receivableAdjustmentAmount(): string
+    {
+        $amount = array_key_exists('receivable_adjustment', $this->getAttributes())
+            ? $this->receivable_adjustment
+            : $this->refunds()->sum('receivable_adjustment_amount');
+
+        return bcadd((string) ($amount ?? '0'), '0', 2);
+    }
+
+    public function scopeWithCreditPayoutSummary(Builder $query): Builder
+    {
+        return $query->withSum('refunds as credit_cash_obligations', 'cash_refund_amount')
+            ->withSum([
+                'refunds as credit_cash_returned' => fn ($refunds) => $refunds->whereHas('payout',
+                    fn ($payout) => $payout->where('funding_source', RefundPayout::ACCOUNTING_REFUND_FUNDS)->whereNotNull('paid_at')),
+            ], 'cash_refund_amount');
+    }
+
+    public function creditPayoutSummary(): array
+    {
+        $summary = array_key_exists('credit_cash_obligations', $this->getAttributes())
+            ? $this
+            : self::query()->select('id')->withCreditPayoutSummary()->findOrFail($this->id);
+
+        return [
+            bcadd((string) ($summary->credit_cash_obligations ?? '0'), '0', 2),
+            bcadd((string) ($summary->credit_cash_returned ?? '0'), '0', 2),
+        ];
     }
 
     /** @var list<string> */
@@ -80,6 +165,11 @@ class Order extends Model
     public function creditPayments(): HasMany
     {
         return $this->hasMany(CreditPayment::class);
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
     }
 
     public function itemVoids(): HasMany

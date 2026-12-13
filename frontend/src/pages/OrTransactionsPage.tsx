@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
@@ -7,11 +8,12 @@ import { Label } from '../components/ui/Label'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { SearchField } from '../components/ui/SearchField'
 import type { CustomerSort } from '../components/ui/CustomerSortHeader'
+import { PendingRefundPayouts } from '../features/refunds/PendingRefundPayouts'
 import { OrderDetailView } from '../features/orders/OrderDetailView'
 import { OrTransactionTable } from '../features/orders/OrTransactionTable'
 import { useAuth } from '../features/auth/AuthContext'
 import { getUserFacingApiMessage } from '../services/apiClient'
-import { loadOrTransactionDetail, loadOrTransactions } from '../services/orderService'
+import { loadMiscOrderDetail, loadOrTransactionDetail, loadOrTransactions } from '../services/orderService'
 import { loadStationItemOptions } from '../services/stationItemService'
 import type { OrderDetail, OrderHistoryList, OrderHistoryRow } from '../types/order'
 import type { InventoryOption } from '../types/stationItem'
@@ -23,11 +25,13 @@ export function OrTransactionsPage() {
   const { currentUser } = useAuth()
   const stationScoped = currentUser?.role !== 'admin'
   const [list, setList] = useState(EMPTY)
-  const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
+  const [params] = useSearchParams()
+  const initialSearch = params.get('search') ?? ''
+  const [searchInput, setSearchInput] = useState(initialSearch)
+  const [search, setSearch] = useState(initialSearch)
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
-  const [stationId, setStationId] = useState('')
+  const [stationId, setStationId] = useState(() => stationScoped ? '' : params.get('station_id') ?? '')
   const [customerSort, setCustomerSort] = useState<CustomerSort>('')
   const [stations, setStations] = useState<InventoryOption[]>([])
   const [page, setPage] = useState(1)
@@ -38,6 +42,8 @@ export function OrTransactionsPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const detailAbort = useRef<AbortController | null>(null)
 
+  useEffect(() => () => detailAbort.current?.abort(), [])
+
   useEffect(() => {
     const timeout = window.setTimeout(() => { setPage(1); setSearch(searchInput.trim()) }, 350)
     return () => window.clearTimeout(timeout)
@@ -46,25 +52,28 @@ export function OrTransactionsPage() {
   useEffect(() => {
     if (stationScoped) return
     const controller = new AbortController()
-    void loadStationItemOptions('', controller.signal).then((options) => setStations(options.stations)).catch(() => setStations([]))
+    void loadStationItemOptions('', controller.signal).then((options) => { if (!controller.signal.aborted) setStations(options.stations) }).catch(() => { if (!controller.signal.aborted) setStations([]) })
     return () => controller.abort()
   }, [stationScoped])
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError(null)
-    try { setList(await loadOrTransactions({ search, fromDate, toDate, stationId, customerSort, page, perPage: pageSize }, signal)) }
+    try {
+      const next = await loadOrTransactions({ search, fromDate, toDate, stationId, customerSort, page, perPage: pageSize }, signal)
+      if (!signal?.aborted) setList(next)
+    }
     catch (failure) { if (!signal?.aborted) { setList(EMPTY); setError(getUserFacingApiMessage(failure)) } }
     finally { if (!signal?.aborted) setLoading(false) }
   }, [customerSort, fromDate, page, pageSize, search, stationId, toDate])
 
   useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort() }, [load])
 
-  async function view(order: OrderHistoryRow): Promise<void> {
+  async function view(orderId: number, isMisc = false): Promise<void> {
     detailAbort.current?.abort()
     const controller = new AbortController()
     detailAbort.current = controller
     setDetailLoading(true); setError(null)
-    try { const value = await loadOrTransactionDetail(order.id, controller.signal); if (!controller.signal.aborted) setDetail(value) }
+    try { const value = await (isMisc ? loadMiscOrderDetail : loadOrTransactionDetail)(orderId, controller.signal); if (!controller.signal.aborted) setDetail(value) }
     catch (failure) { if (!controller.signal.aborted) setError(getUserFacingApiMessage(failure)) }
     finally { if (!controller.signal.aborted) setDetailLoading(false) }
   }
@@ -72,7 +81,7 @@ export function OrTransactionsPage() {
   const filtered = Boolean(search || fromDate || toDate || stationId)
 
   return <section className="page transactions-page">
-    <header className="page__header"><div><h1 className="page__title">O.R Transactions</h1><p className="page__description">View completed POS Orders as read-only O.R transactions.</p></div></header>
+    <header className="page__header"><div><h1 className="page__title">O.R Transactions</h1><p className="page__description">Review completed POS Orders and their Refund history.</p></div><PendingRefundPayouts stationId={stationId} initiallyOpen={params.get('pending_refunds') === '1'} onView={(id, isMisc) => void view(id, isMisc)} /></header>
     <div className="transaction-filters page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order number, Customer, Station, or Cashier..." label="Search O.R transactions" className="transaction-search" />
       {!stationScoped ? <div><Label htmlFor="or-station">Station</Label><select id="or-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
@@ -81,8 +90,8 @@ export function OrTransactionsPage() {
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
     <div className="transaction-summary">{list.total} O.R transaction{list.total === 1 ? '' : 's'}</div>
-    {loading ? <LoadingState label="Loading O.R transactions…" /> : <OrTransactionTable orders={list.orders} emptyMessage={filtered ? 'No O.R transactions found.' : 'No completed transactions yet.'} customerSort={customerSort} onCustomerSort={(value) => { setCustomerSort(value); setPage(1) }} onView={(order) => void view(order)} />}
+    {loading ? <LoadingState label="Loading O.R transactions…" /> : <OrTransactionTable orders={list.orders} emptyMessage={filtered ? 'No O.R transactions found.' : 'No completed transactions yet.'} customerSort={customerSort} onCustomerSort={(value) => { setCustomerSort(value); setPage(1) }} onView={(order) => void view(order.id)} />}
     {!loading ? <Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="O.R Transaction" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /> : null}
-    <Modal open={detail !== null || detailLoading} title="O.R Transaction Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>{detailLoading ? <LoadingState label="Loading transaction details…" /> : detail ? <OrderDetailView order={detail} showOrNumber /> : null}</Modal>
+    <Modal open={detail !== null || detailLoading} title="O.R Transaction Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>{detailLoading ? <LoadingState label="Loading transaction details…" /> : detail ? <OrderDetailView order={detail} showOrNumber refunds /> : null}</Modal>
   </section>
 }

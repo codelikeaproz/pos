@@ -1,6 +1,16 @@
 # Reporting Context
 
+Admin and Manager Sales Overview displays Today’s Net Sales and separate Refunds Posted Today and Sales Before Refunds cards. The amounts retain their current Manila date basis and Station authorization.
+
+[[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] uses Total Net Sales on screen and in Excel. Technical cash timing and historical debt totals are preserved in relevant Refund details and the supporting Payout Reconciliation worksheet.
+
+[[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] retains economic Refund posting-date reporting and payout confirmation-date reporting. Cash-only Sales workbooks omit the debt reduction column.
+
+In the current Sales Report, Refund Transactions shows the original O.R., Manila posting date, recorded Station and Cashier, processor, amount, and a concise period-end status. Total Refunds uses the complete filtered economic amount. The routine Cashier Report shows the original Cashier and summarized deductions. Authorized Refund details and the Sales Excel workbook preserve detailed attribution and payout information.
+
 Phase 10.29O.4E adds Pending Production as the Manager Dashboard’s eighth card and preserves Active Cashiers. Pending Production counts assigned-Station records awaiting confirmation across all Production Dates. The Manager can search today’s regular sale history and export the existing scoped Sales Report. Daily Reading reuses the same Station totals for Manager, Costing, and authorized Admin selection.
+
+The current Admin and Manager Sales Overview follows [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|O.6G.4.1]]. Refunds Today follows the Manila posting date. Sales Before Refunds already reflects Discounts and Voids. Senior Discounts is a separate KPI and does not reduce Today’s Net Sales again. The Admin Station selector scopes all these measures. Managers see their assigned Station.
 
 Phase 10.29O.4D counts Manager Credit Payments in Accounting collections for the original Order’s Station. Cashier Report, Sales Report, Daily Reading and Manager Today’s Sales continue to use the original eligible sales. Cash Sale Remittance uses eligible Cash Product and MISC Orders.
 

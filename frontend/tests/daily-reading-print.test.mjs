@@ -27,7 +27,7 @@ const fixture = () => ({
 
 test('renders the supplied report snapshot with independent Manila print time', () => {
   const html = dailyReadingDocument(fixture(), new Date('2026-12-09T01:30:00Z'))
-  for (const value of ['CENTRAL MINDANAO UNIVERSITY', 'University HomeStay', 'DAILY READING', 'Main Gate', 'Business Period: Dec 4, 2026 – Dec 4, 2026',
+  for (const value of ['CENTRAL MINDANAO UNIVERSITY', 'UNIVERSITY HOMESTAY', 'DAILY READING', 'Main Gate', 'Business Period: Dec 4, 2026 – Dec 4, 2026',
     'Cash / Product Sale', 'Customer Receivable', 'MISC', 'TOTAL', '166', '10,359.00', '5,350.00', '630.00',
     '188', '16,339.00', 'Subtotal', 'Senior Discounts', 'Date and Time Printed: December 9, 2026 – 9:30 AM', 'Currency: PHP']) {
     assert.ok(html?.includes(value), value)
@@ -105,4 +105,19 @@ test('prints pre-discount categories and deducts the stored discount once', () =
   payload.report.senior_discounts = { transaction_count: 1, amount: '0.01' }
   assert.match(dailyReadingDocument(payload), /Senior Discounts<\/th><td>1<\/td><td>-0.01/)
 
+})
+test('prints a Refund-only Manila period with zero sales and a negative economic total', () => {
+  const payload = fixture()
+  for (const row of [...payload.report.categories, payload.report.subtotal]) {
+    row.amount = '0.00'
+    if ('pre_discount_amount' in row) row.pre_discount_amount = '0.00'
+    row.transaction_count = 0
+  }
+  payload.report.refunds = { transaction_count: 1, amount: '250.00' }
+  payload.report.total = { transaction_count: 0, amount: '-250.00' }
+  const html = dailyReadingDocument(payload)
+  assert.match(html, /Refunds<\/th><td>1<\/td><td>-250\.00/)
+  assert.match(html, /TOTAL<\/th><td>0<\/td><td>-250\.00/)
+  payload.report.total.amount = '0.00'
+  assert.equal(dailyReadingDocument(payload), null)
 })

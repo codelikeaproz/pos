@@ -61,6 +61,6 @@ export function MiscCollectionsPage() {
     {error ? <Alert tone="warning">{error}</Alert> : null}<p className="transaction-summary">{total} MISC Order{total === 1 ? '' : 's'}</p>
     {loading ? <LoadingState label="Loading MISC Orders…" /> : <Table columns={columns} rows={rows} rowKey={(row) => String(row.id)} emptyMessage="No MISC Orders found." />}
     {!loading ? <Pagination currentPage={page} lastPage={lastPage} label="MISC Order" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /> : null}
-    <Modal open={detail !== null || detailLoading} title="MISC Order Details" size="large" onClose={() => setDetail(null)}>{detailLoading ? <LoadingState label="Loading MISC Order…" /> : detail ? <OrderDetailView order={detail} showOrNumber /> : null}</Modal>
+    <Modal open={detail !== null || detailLoading} title="MISC Order Details" size="large" onClose={() => setDetail(null)}>{detailLoading ? <LoadingState label="Loading MISC Order…" /> : detail ? <OrderDetailView order={detail} showOrNumber refunds /> : null}</Modal>
   </section>
 }

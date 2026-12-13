@@ -6,12 +6,18 @@ use App\Models\Item;
 use App\Models\Order;
 use App\Models\Price;
 use App\Models\Production;
+use App\Models\Refund;
+use App\Models\RefundPayout;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
+use App\Services\RefundNumberService;
+use App\Services\RefundPostingService;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Process\Process;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
@@ -56,6 +62,14 @@ function fixture(string $name, Item $item, string $quantity): array
 
 function job(User $user, string $url, array $body): Process
 {
+    if (preg_match('~^/api/orders/(\d+)/refunds$~D', $url, $matches) && ! isset($body['preview_token'])) {
+        try {
+            $preview = app(RefundPostingService::class)->preview($user, Order::findOrFail($matches[1]), $body);
+            $body['preview_token'] = $preview['preview_token'];
+        } catch (HttpExceptionInterface) {
+            // The request itself still exercises write-boundary authorization and validation.
+        }
+    }
     $process = new Process([PHP_BINARY, __FILE__, 'worker']);
     $process->setInput(json_encode([$url, $user->createToken('finance-probe')->plainTextToken, $body], JSON_THROW_ON_ERROR));
     $process->setTimeout(20);
@@ -63,27 +77,44 @@ function job(User $user, string $url, array $body): Process
     return $process;
 }
 
-function race(string $label, string $table, int|string $key, array $workers, array $expected, string $column = 'id'): array
+function waitForWorkers(int $expected): int
+{
+    $deadline = microtime(true) + 10;
+    do {
+        $waiting = (int) DB::selectOne('SELECT COUNT(DISTINCT w.REQUESTING_THREAD_ID) AS count
+            FROM performance_schema.data_lock_waits w
+            JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
+            WHERE l.OBJECT_SCHEMA = DATABASE()')->count;
+        if ($waiting === $expected) {
+            return $waiting;
+        }
+        usleep(25000);
+    } while (microtime(true) < $deadline);
+
+    return $waiting;
+}
+
+function race(string $label, string $table, int|string|array $key, array $workers, array $expected, string $column = 'id', ?Closure $beforeRelease = null, ?Closure $additionalLock = null, bool $queueInOrder = false): array
 {
     DB::beginTransaction();
     try {
-        DB::table($table)->where($column, $key)->lockForUpdate()->first();
-        foreach ($workers as $worker) {
+        DB::table($table)->whereIn($column, (array) $key)->orderBy($column)->lockForUpdate()->get();
+        $additionalLock?->__invoke();
+        foreach ($workers as $index => $worker) {
             $worker->start();
-        }
-        $deadline = microtime(true) + 10;
-        do {
-            $waiting = (int) DB::selectOne('SELECT COUNT(DISTINCT w.REQUESTING_THREAD_ID) AS count
-                FROM performance_schema.data_lock_waits w
-                JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
-                WHERE l.OBJECT_SCHEMA = DATABASE()')->count;
-            if ($waiting === count($workers)) {
-                break;
+            if ($queueInOrder) {
+                verify(waitForWorkers($index + 1) === $index + 1, "$label: worker did not queue.");
             }
-            usleep(25000);
-        } while (microtime(true) < $deadline);
+        }
+        $waiting = waitForWorkers(count($workers));
+        if ($beforeRelease) {
+            $beforeRelease();
+            DB::commit();
+        }
     } finally {
-        DB::rollBack();
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
     }
     $results = [];
     foreach ($workers as $worker) {
@@ -216,4 +247,380 @@ race('Concurrent Production first stock posting', 'stations', $productionStation
 $newBalance = StationItem::query()->where('station_id', $productionStation->id)->where('item_id', $newItem->id)->sole();
 verify($newBalance->quantity === '7.00' && InventoryMovement::query()->where('station_item_id', $newBalance->id)->where('type', 'PRODUCTION')->count() === 2,
     'Concurrent Production posting did not create one correct balance.');
+
+// The removed Credit posting capability is now a denial invariant, including under actual contention.
+
+$refundOrder = function (string $number, ?Customer $buyer = null) use ($stationB, $b, $item): Order {
+    $buyer ??= Customer::query()->create(['name' => $number, 'address' => 'Probe', 'credit_limit' => '100.00']);
+    $sale = Order::query()->create([
+        'order_number' => $number, 'ordered_at' => now(), 'station_id' => $stationB->id, 'cashier_id' => $b->id,
+        'customer_id' => $buyer->id, 'payment_method' => 'credit', 'total_amount' => '100.00',
+    ]);
+    $sale->orderItems()->create([
+        'item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name,
+        'unit' => 'PC', 'quantity' => '5.00', 'unit_price' => '20.00', 'subtotal' => '100.00',
+    ]);
+
+    return $sale;
+};
+$refundBody = fn () => ['idempotency_key' => Str::uuid()->toString(), 'scope' => 'FULL', 'reason' => 'Probe'];
+$refund = fn (Order $order, array $body) => job($admin, "/api/orders/{$order->id}/refunds", $body);
+$sale = $refundOrder('CREDIT-DENIED');
+$intent = $refundBody();
+$responses = race('Concurrent identical Credit Refunds are denied', 'orders', $sale->id, [
+    $refund($sale, $intent), $refund($sale, $intent),
+], [[409, 409]]);
+verify(! $sale->refunds()->exists() && $responses[0][1]['message'] === RefundPostingService::CASH_ONLY_MESSAGE
+    && $responses[1][1]['message'] === RefundPostingService::CASH_ONLY_MESSAGE, 'Credit denial changed under contention.');
+
+$sale = $refundOrder('CREDIT-DENIED-PAYMENT');
+$results = race('Credit Refund denial versus payment', 'orders', $sale->id, [
+    $refund($sale, $refundBody()), $pay($sale, $payment),
+], [[201, 409]]);
+verify($results[0][0] === 409 && ! $sale->refunds()->exists() && $sale->creditPayments()->sole()->amount === '80.00',
+    'A denied Refund changed the collected amount.');
+
+$sale = $refundOrder('CREDIT-DENIED-VOID');
+$results = race('Credit Refund denial versus ordinary Void', 'orders', $sale->id, [
+    $refund($sale, $refundBody()), $void($sale),
+], [[200, 409]]);
+verify($results[0][0] === 409 && ! $sale->refunds()->exists() && $sale->fresh()->status === 'VOIDED',
+    'Cash-only posting changed ordinary Credit Void behavior.');
+
+$sale = $refundOrder('CREDIT-DENIED-CHECKOUT');
+$cart = array_replace($credit, ['customerId' => $sale->customer_id]);
+$cart['items'][0]['expectedUnitPrice'] = '25.00';
+race('Denied Credit Refund cannot free cross-Station checkout capacity', 'orders', $sale->id, [
+    $refund($sale, $refundBody()), job($a, $checkout, $cart),
+], [[409, 422]], additionalLock: fn () => Customer::query()->lockForUpdate()->findOrFail($sale->customer_id));
+verify(! $sale->refunds()->exists() && $sale->customer->orders()->count() === 1,
+    'A denied Refund created Credit capacity for another Station.');
+
+if (RefundPostingService::cashTestingEnabled()) {
+    $cashOrder = function (string $number) use ($stationB, $b, $item): Order {
+        $sale = Order::query()->create([
+            'order_number' => $number, 'ordered_at' => now(), 'station_id' => $stationB->id, 'cashier_id' => $b->id,
+            'payment_method' => 'cash', 'total_amount' => '100.00', 'cash_received' => '100.00',
+        ]);
+        $sale->orderItems()->create([
+            'item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name,
+            'unit' => 'PC', 'quantity' => '5.00', 'unit_price' => '20.00', 'subtotal' => '100.00',
+        ]);
+
+        return $sale;
+    };
+    $cashRefundBody = fn () => ['idempotency_key' => Str::uuid()->toString(), 'scope' => 'FULL', 'reason' => 'Cash probe'];
+    $cashRefund = fn (Order $order, array $body, ?User $actor = null) => job($actor ?? $admin, "/api/orders/{$order->id}/refunds", $body);
+    $remit = fn (Order $sale) => job($admin, '/api/sale-remittances', ['order_ids' => [$sale->id]]);
+    $cashConfirmation = fn () => ['idempotency_key' => Str::uuid()->toString(), 'handover_reference' => 'PROBE-HANDOVER'];
+    $confirmCash = fn (Order $sale, array $body, ?User $actor = null) => job($actor ?? $admin, '/api/refunds/'.$sale->refunds()->sole()->id.'/confirm-payout', $body);
+    $postPartial = function (Order $sale) use ($cashRefund, $cashRefundBody): void {
+        $worker = $cashRefund($sale, array_replace($cashRefundBody(), [
+            'scope' => 'PARTIAL', 'items' => [['order_item_id' => $sale->orderItems()->sole()->id, 'quantity' => '1.00']],
+        ]));
+        $worker->mustRun();
+        verify(json_decode($worker->getOutput(), true, flags: JSON_THROW_ON_ERROR)[0] === 201, 'Partial Cash Refund setup failed.');
+    };
+
+    foreach ([true, false] as $sameKey) {
+        $sale = $cashOrder($sameKey ? 'CASH-SAME' : 'CASH-COMPETING');
+        $payload = $cashRefundBody();
+        race($sameKey ? 'Same Cash Refund key' : 'Competing Cash Refunds', 'orders', $sale->id, [
+            $cashRefund($sale, $payload), $cashRefund($sale, $sameKey ? $payload : $cashRefundBody()),
+        ], $sameKey ? [[200, 201]] : [[201, 409]]);
+        verify($sale->refunds()->count() === 1 && $sale->refunds()->sole()->payout()->count() === 1, 'More than one Cash Refund or payout obligation posted.');
+    }
+
+    foreach ([true, false] as $full) {
+        $sale = $cashOrder($full ? 'CASH-FULL-VOID' : 'CASH-PARTIAL-VOID');
+        $line = $sale->orderItems()->sole();
+        race($full ? 'Cash Refund versus Full Void' : 'Cash Refund versus Partial Void', 'orders', $sale->id, [
+            $cashRefund($sale, $cashRefundBody()),
+            $full ? $void($sale) : job($admin, "/api/orders/{$sale->id}/items/{$line->id}/void", ['quantity' => '1.00', 'reason' => 'Probe']),
+        ], [[200, 409], [201, 409]]);
+        verify($sale->refunds()->exists() !== ($sale->itemVoids()->exists() || $sale->fresh()->status === 'VOIDED'),
+            'Refund and Void both modified a sale after its preview.');
+    }
+
+    $otherA = $cashOrder('CASH-CROSS-KEY-A');
+    $otherB = $cashOrder('CASH-CROSS-KEY-B');
+    $body = $cashRefundBody();
+    race('Same Cash Refund key across Orders', 'orders', [$otherA->id, $otherB->id], [
+        $cashRefund($otherA, $body), $cashRefund($otherB, $body),
+    ], [[201, 409]]);
+    verify($otherA->refunds()->count() + $otherB->refunds()->count() === 1, 'Global Cash Refund key recorded twice.');
+
+    foreach ([true, false] as $refundFirst) {
+        $sale = $cashOrder($refundFirst ? 'CASH-REFUND-FIRST' : 'CASH-REMIT-FIRST');
+        $workers = [$cashRefund($sale, $cashRefundBody()), $remit($sale)];
+        $results = race($refundFirst ? 'Refund wins before remittance' : 'Remittance wins before Refund', 'orders', $sale->id,
+            $refundFirst ? $workers : array_reverse($workers), $refundFirst ? [[201, 409]] : [[200, 409]], queueInOrder: true);
+        verify($results[1][0] === 409 && $sale->refunds()->exists() === $refundFirst
+            && ($sale->fresh()->remitted_at === null) === $refundFirst, 'Both operations modified the same Cash sale.');
+        if ($refundFirst) {
+            verify($sale->refunds()->sole()->payout()->sole()->funding_source === RefundPayout::UNREMITTED_CASH, 'Wrong retained cash funding.');
+        }
+    }
+
+    $sale = $cashOrder('CASH-CONFIRM-REMIT');
+    $postPartial($sale);
+    $outcomes = race('Cash payout confirmation versus remittance', 'orders', $sale->id, [
+        $confirmCash($sale, $cashConfirmation()), $remit($sale),
+    ], [[200, 200], [200, 409]]);
+    verify($outcomes[1][0] !== 200 || $outcomes[1][1]['remitTotal'] === '80.00', 'Remittance missed the confirmed cash payout.');
+
+    $sale = $cashOrder('CASH-CONFIRM-SAME');
+    $postPartial($sale);
+    $confirmation = $cashConfirmation();
+    $outcomes = race('Duplicate Cash payout confirmation', 'orders', $sale->id, [
+        $confirmCash($sale, $confirmation), $confirmCash($sale, $confirmation),
+    ], [[200, 200]]);
+    verify($outcomes[0][1]['data']['payout'] === $outcomes[1][1]['data']['payout'], 'Duplicate payout replaced confirmation.');
+
+    $sale = $cashOrder('CASH-MANAGER-TRANSFER');
+    $manager = User::factory()->manager()->create(['station_id' => $stationB->id]);
+    $transfer = fn () => DB::table('users')->where('id', $manager->id)->update(['station_id' => $stationA->id]);
+    race('Manager transfer during Cash Refund', 'users', $manager->id, [
+        $cashRefund($sale, $cashRefundBody(), $manager),
+    ], [[409]], beforeRelease: $transfer);
+    verify(! $sale->refunds()->exists(), 'Transferred Manager posted a Cash Refund.');
+    $postPartial($sale);
+    $manager->refresh()->update(['station_id' => $stationB->id]);
+    race('Manager transfer during payout confirmation', 'users', $manager->id, [
+        $confirmCash($sale, $cashConfirmation(), $manager),
+    ], [[409]], beforeRelease: $transfer);
+    verify($sale->refunds()->sole()->payout()->sole()->paid_at === null, 'Transferred Manager confirmed a payout.');
+
+    $saleA = $cashOrder('CASH-NUMBER-A');
+    $saleB = $cashOrder('CASH-NUMBER-B');
+    $numbers = race('Cross-Order Cash Refund numbering', 'refund_sequences', now('Asia/Manila')->toDateString(), [
+        $cashRefund($saleA, $cashRefundBody()), $cashRefund($saleB, $cashRefundBody()),
+    ], [[201, 201]], 'sequence_date');
+    verify($numbers[0][1]['data']['refund_number'] !== $numbers[1][1]['data']['refund_number'], 'Cash Refund numbers collided.');
+}
+
+if (RefundPostingService::accountingFundedTestingEnabled()) {
+    $settledOrder = function (string $number, string $method = 'credit', bool $remitted = false) use ($stationB, $b, $item, $admin): Order {
+        $buyer = $method === 'credit'
+            ? Customer::query()->create(['name' => $number, 'address' => 'Probe', 'credit_limit' => '200.00'])
+            : null;
+        $sale = Order::query()->create([
+            'order_number' => $number, 'ordered_at' => now(), 'station_id' => $stationB->id, 'cashier_id' => $b->id,
+            'customer_id' => $buyer?->id, 'payment_method' => $method, 'total_amount' => '500.00',
+            'remitted_at' => $remitted ? now() : null, 'remitted_by_id' => $remitted ? $admin->id : null,
+        ]);
+        $sale->orderItems()->create([
+            'item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name,
+            'unit' => 'PC', 'quantity' => '5.00', 'unit_price' => '100.00', 'subtotal' => '500.00',
+        ]);
+        if ($buyer) {
+            $sale->creditPayments()->create([
+                'payment_number' => 'PAY-'.$number, 'amount' => '300.00', 'paid_at' => now(), 'recorded_by_id' => $admin->id,
+            ]);
+        }
+
+        return $sale;
+    };
+    $refundIntent = fn () => ['idempotency_key' => Str::uuid()->toString(), 'scope' => 'FULL', 'reason' => 'Institutional probe'];
+    $postRefund = fn (Order $sale, array $body, ?User $actor = null) => job($actor ?? $admin, "/api/orders/{$sale->id}/refunds", $body);
+    $confirmIntent = fn () => ['idempotency_key' => Str::uuid()->toString(), 'handover_reference' => 'INSTITUTIONAL-PROBE'];
+    $confirmRefund = fn (Order $sale, array $body, ?User $actor = null) => job($actor ?? $admin, '/api/refunds/'.$sale->refunds()->sole()->id.'/confirm-payout', $body);
+    $historicalPayout = function (Order $sale) use ($admin): void {
+        DB::transaction(function () use ($sale, $admin) {
+            $line = $sale->orderItems()->sole();
+            $number = app(RefundNumberService::class)->next(now());
+            $refund = new Refund;
+            $refund->forceFill([
+                'refund_number' => $number, 'order_id' => $sale->id, 'station_id' => $sale->station_id,
+                'processed_by_id' => $admin->id, 'processor_role' => $admin->role->value, 'scope' => 'FULL',
+                'reason' => 'Historical Cash payout fixture', 'refunded_at' => now(), 'refund_amount' => '500.00',
+                'receivable_adjustment_amount' => '0.00', 'cash_refund_amount' => '500.00',
+                'idempotency_key' => Str::uuid()->toString(), 'request_fingerprint' => hash('sha256', $number),
+            ])->save();
+            $refund->refundItems()->getRelated()->forceFill([
+                'refund_id' => $refund->id, 'order_item_id' => $line->id, 'item_code_snapshot' => $line->item_code,
+                'item_name_snapshot' => $line->item_name, 'unit_snapshot' => $line->unit, 'refunded_quantity' => '5.00',
+                'restock_quantity' => '0.00', 'historical_unit_price' => $line->unit_price, 'gross_refund_amount' => '500.00',
+                'allocated_discount_amount' => '0.00', 'refund_amount' => '500.00',
+            ])->save();
+            $refund->payout()->save((new RefundPayout)->forceFill(['funding_source' => RefundPayout::ACCOUNTING_REFUND_FUNDS]));
+        });
+    };
+
+    $sale = $settledOrder('INST-REMITTED-COMPETING', 'cash', true);
+    race('Competing remitted Cash Refunds', 'orders', $sale->id, [
+        $postRefund($sale, $refundIntent()), $postRefund($sale, $refundIntent()),
+    ], [[409, 409]]);
+    verify(! $sale->refunds()->exists(), 'A new remitted Cash Refund posted.');
+
+    $sale = $settledOrder('INST-REMITTED-VOID', 'cash', true);
+    race('Remitted Cash Refund versus Void', 'orders', $sale->id, [
+        $postRefund($sale, $refundIntent()), $void($sale),
+    ], [[409, 409]]);
+    verify(! $sale->refunds()->exists() && ! $sale->itemVoids()->exists(), 'A remitted sale was adjusted.');
+    $historicalPayout($sale);
+    $handover = $confirmIntent();
+    $outcomes = race('Duplicate accounting-funded confirmation', 'orders', $sale->id, [
+        $confirmRefund($sale, $handover), $confirmRefund($sale, $handover),
+    ], [[200, 200]]);
+    verify($outcomes[0][1]['data']['payout'] === $outcomes[1][1]['data']['payout'], 'Accounting-funded confirmation was overwritten.');
+
+    $sale = $settledOrder('INST-REMITTED-PAYOUT', 'cash', true);
+    $historicalPayout($sale);
+    $other = $settledOrder('INST-UNRELATED-REMITTANCE', 'cash');
+    $outcomes = race('Accounting-funded payout versus unrelated remittance', 'orders', [$sale->id, $other->id], [
+        $confirmRefund($sale, $confirmIntent()), job($admin, '/api/sale-remittances', ['order_ids' => [$other->id]]),
+    ], [[200, 200]]);
+    verify($outcomes[1][1]['remitTotal'] === '500.00', 'Accounting-funded payout affected unrelated Cash.');
+
+    $sale = $settledOrder('INST-MANAGER-TRANSFER', 'cash', true);
+    $manager = User::factory()->manager()->create(['station_id' => $stationB->id]);
+    $transfer = fn () => DB::table('users')->where('id', $manager->id)->update(['station_id' => $stationA->id]);
+    race('Manager transfer during remitted Cash Refund', 'users', $manager->id, [
+        $postRefund($sale, $refundIntent(), $manager),
+    ], [[409]], beforeRelease: $transfer);
+    verify(! $sale->refunds()->exists(), 'Transferred Manager posted a remitted Cash Refund.');
+    $historicalPayout($sale);
+    $manager->refresh()->update(['station_id' => $stationB->id]);
+    race('Manager transfer during accounting-funded payout', 'users', $manager->id, [
+        $confirmRefund($sale, $confirmIntent(), $manager),
+    ], [[409]], beforeRelease: $transfer);
+    verify($sale->refunds()->sole()->payout()->sole()->paid_at === null, 'Transferred Manager confirmed an accounting-funded payout.');
+}
+
+if (RefundPostingService::completeEligibilityTestingEnabled()) {
+    $product = Item::query()->create(['item_code' => 'REFUND-C4', 'name' => 'Refund C4', 'units_backup' => 'PC', 'unit' => 'PC', 'approval_status' => Item::APPROVAL_APPROVED]);
+    [$station, $inventory, $cashier] = fixture('Refund C4 Station', $product, '10.00');
+    $createSale = function (string $number, string $method = 'cash', string $type = 'SALE', string $discount = '0.00', ?Item $item = null) use ($station, $product, $cashier): Order {
+        $item ??= $product;
+        $buyer = $method === 'credit'
+            ? Customer::query()->create(['name' => $number, 'address' => 'Probe', 'credit_limit' => '100.00'])
+            : null;
+        $sale = Order::query()->create([
+            'order_number' => $number, 'ordered_at' => now(), 'station_id' => $station->id, 'cashier_id' => $cashier->id,
+            'customer_id' => $buyer?->id, 'payment_method' => $method, 'transaction_type' => $type,
+            'subtotal_amount' => '100.00', 'discount_amount' => $discount, 'total_amount' => bcsub('100.00', $discount, 2),
+            'misc_reference_number' => $type === 'MISC' ? $number : null,
+        ]);
+        $sale->orderItems()->create([
+            'item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name,
+            'unit' => 'PC', 'quantity' => '3.00', 'unit_price' => '33.33', 'subtotal' => '100.00',
+        ]);
+
+        return $sale;
+    };
+    $full = fn () => ['idempotency_key' => Str::uuid()->toString(), 'scope' => 'FULL', 'reason' => 'C4 probe'];
+    $post = fn (Order $sale, array $payload, ?User $actor = null) => job($actor ?? $admin, "/api/orders/{$sale->id}/refunds", $payload);
+    $partial = fn (Order $sale, string $quantity = '1.00', string $restock = '0.00') => array_replace($full(), [
+        'scope' => 'PARTIAL', 'items' => [['order_item_id' => $sale->orderItems()->sole()->id, 'quantity' => $quantity, 'restock_quantity' => $restock]],
+    ]);
+    $finish = function (Process $worker, int $status): array {
+        $worker->mustRun();
+        [$actual, $payload] = json_decode($worker->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        verify($actual === $status, "C4 probe setup expected HTTP $status, received $actual.");
+
+        return $payload;
+    };
+    $sale = $createSale('C4-DISCOUNT', discount: '9.99');
+    $already = $finish($post($sale, $partial($sale, '2.00')), 201)['data']['refund_amount'];
+    race('Competing discounted residual Cash Refunds', 'orders', $sale->id, [
+        $post($sale, $full()), $post($sale, $full()),
+    ], [[201, 409]]);
+    verify($already === '60.00' && bcadd((string) $sale->refunds()->sum('refund_amount'), '0', 2) === '90.01',
+        'Discounted concurrent Refunds did not preserve the final cent.');
+
+    $sale = $createSale('C4-MISC-COMPETING', type: 'MISC');
+    race('Competing Cash MISC Refunds', 'orders', $sale->id, [
+        $post($sale, $full()), $post($sale, $full()),
+    ], [[201, 409]]);
+    verify($sale->refunds()->count() === 1, 'MISC Refund was duplicated.');
+
+    $sale = $createSale('C4-MISC-PAYMENT', 'credit', 'MISC');
+    $outcomes = race('Credit MISC Refund denial versus payment', 'orders', $sale->id, [
+        $post($sale, $full()), $pay($sale, $payment),
+    ], [[201, 409]]);
+    verify($outcomes[0][0] === 409 && ! $sale->refunds()->exists() && $sale->creditPayments()->sole()->amount === '80.00',
+        'A denied Credit MISC Refund changed collection.');
+
+    $cart = ['items' => [['itemId' => $product->id, 'quantity' => '1.00', 'expectedUnitPrice' => '20.00']],
+        'paymentMethod' => 'cash', 'cashReceived' => '20.00'];
+
+    $sale = $createSale('C4-MISC-REMIT', 'cash', 'MISC');
+    $remit = fn (Order $order) => job($admin, '/api/sale-remittances', ['order_ids' => [$order->id]]);
+    $outcomes = race('Cash MISC Refund versus remittance', 'orders', $sale->id, [
+        $post($sale, $full()), $remit($sale),
+    ], [[201, 409], [200, 409]]);
+    verify($sale->refunds()->exists() !== ($sale->fresh()->remitted_at !== null), 'Cash MISC posted after its funding changed.');
+    if ($outcomes[0][0] === 201) {
+        verify($sale->refunds()->sole()->payout()->sole()->funding_source === 'UNREMITTED_CASH', 'Wrong Cash MISC payout funding.');
+    }
+
+    $sale = $createSale('C4-RESTOCK-REPLAY');
+    $intent = $partial($sale, '2.00', '1.00');
+    race('Identical Refund restock requests', 'orders', $sale->id, [
+        $post($sale, $intent), $post($sale, $intent),
+    ], [[200, 201]]);
+    verify($sale->refunds()->sole()->refundItems()->sole()->restockMovement()->count() === 1, 'Refund replay created more than one movement.');
+
+    $sale = $createSale('C4-RESTOCK-CHECKOUT');
+    $before = $inventory->fresh()->quantity;
+    $cashCart = array_replace($cart, ['paymentMethod' => 'cash', 'customerId' => null, 'cashReceived' => '20.00']);
+    race('Refund restock versus checkout stock', 'stations', $station->id, [
+        $post($sale, $partial($sale, '2.00', '2.00')), job($cashier, $checkout, $cashCart),
+    ], [[201, 201]]);
+    verify($inventory->fresh()->quantity === bcadd($before, '1.00', 2), 'Restock and checkout did not reconcile stock.');
+
+    $sale = $createSale('C4-RESTOCK-SPOILAGE');
+    $before = $inventory->fresh()->quantity;
+    race('Refund restock versus Spoilage', 'stations', $station->id, [
+        $post($sale, $partial($sale, '2.00', '2.00')), job($admin, '/api/spoilages', [
+            'stationId' => $station->id, 'items' => [['itemId' => $product->id, 'quantity' => '1.00']],
+        ]),
+    ], [[201, 201]]);
+    verify($inventory->fresh()->quantity === bcadd($before, '1.00', 2), 'Restock and Spoilage did not reconcile stock.');
+
+    $sale = $createSale('C4-RESTOCK-PRODUCTION');
+    $recorder = User::factory()->production()->create(['station_id' => $station->id]);
+    $costing = User::factory()->costing()->create(['station_id' => $station->id]);
+    $batch = pendingProduction($station, $recorder, $product, 'C4-PRODUCTION', '3.00');
+    $before = $inventory->fresh()->quantity;
+    race('Refund restock versus Production', 'stations', $station->id, [
+        $post($sale, $partial($sale, '2.00', '2.00')),
+        job($costing, "/api/productions/{$batch->id}/confirm", ['items' => [['id' => $batch->items()->sole()->id, 'quantityConfirmed' => '3.00']]]),
+    ], [[200, 201]]);
+    verify($inventory->fresh()->quantity === bcadd($before, '5.00', 2), 'Restock and Production did not reconcile stock.');
+
+    $new = Item::query()->create(['item_code' => 'C4-FIRST-BALANCE', 'name' => 'First balance', 'units_backup' => 'PC', 'unit' => 'PC', 'approval_status' => Item::APPROVAL_APPROVED]);
+    $first = $createSale('C4-FIRST-ROW-A', item: $new);
+    $second = $createSale('C4-FIRST-ROW-B', item: $new);
+    race('Concurrent first Refund inventory row', 'stations', $station->id, [
+        $post($first, $partial($first, '2.00', '2.00')), $post($second, $partial($second, '2.00', '2.00')),
+    ], [[201, 201]]);
+    $created = StationItem::query()->where('station_id', $station->id)->where('item_id', $new->id)->sole();
+    verify($created->quantity === '4.00' && $created->movements()->where('type', 'REFUND_RESTOCK')->count() === 2,
+        'First stock row was duplicated or lost a restoration.');
+
+    $sale = $createSale('C4-TRANSFER-RESTOCK');
+    $manager = User::factory()->manager()->create(['station_id' => $station->id]);
+    race('Manager transfer during Refund restock', 'users', $manager->id, [
+        $post($sale, $partial($sale, '1.00', '1.00'), $manager),
+    ], [[409]], beforeRelease: fn () => DB::table('users')->where('id', $manager->id)->update(['station_id' => $stationB->id]));
+    verify(! $sale->refunds()->exists(), 'Transferred Manager restored stock.');
+
+    $sale = $createSale('C4-SESSION-REVOKED');
+    $manager = User::factory()->manager()->create(['station_id' => $station->id]);
+    race('Session revocation during authorized Refund', 'users', $manager->id, [
+        $post($sale, $partial($sale), $manager),
+    ], [[401]], beforeRelease: fn () => $manager->tokens()->delete());
+    verify(! $sale->refunds()->exists(), 'A revoked bearer session posted a Refund.');
+
+    $sale = $createSale('C4-PAYOUT-DUPLICATE', 'cash', discount: '5.00');
+    $id = $finish($post($sale, $full()), 201)['data']['id'];
+    $confirmBody = ['idempotency_key' => Str::uuid()->toString(), 'handover_reference' => 'C4-REPLAY'];
+    $outcomes = race('Concurrent discounted payout confirmation', 'orders', $sale->id, [
+        job($admin, "/api/refunds/{$id}/confirm-payout", $confirmBody), job($admin, "/api/refunds/{$id}/confirm-payout", $confirmBody),
+    ], [[200, 200]]);
+    verify($outcomes[0][1]['data']['payout'] === $outcomes[1][1]['data']['payout'], 'Discounted payout was confirmed twice.');
+}
+
 echo 'Financial and Production concurrency checks passed.'.PHP_EOL;

@@ -122,6 +122,8 @@ function CashierTables({ data }: { data: CashierReportData }) {
       <dl className="cashier-report__summary">
         <div><dt>Subtotal</dt><dd>{formatPrice(report.subtotal)}</dd></div>
         <div><dt>Senior Discounts</dt><dd>{report.seniorDiscountTotal === '0.00' ? '' : '−'}{formatPrice(report.seniorDiscountTotal)}</dd></div>
+        <div><dt>Sales Before Refunds</dt><dd>{formatPrice(report.salesBeforeRefunds)}</dd></div>
+        <div><dt>Refunds ({report.refundCount})</dt><dd>{formatPrice(report.refundTotal === '0.00' ? '0.00' : '-' + report.refundTotal)}</dd></div>
         <div className="cashier-report__total"><dt>Total</dt><dd>{formatPrice(report.total)}</dd></div>
       </dl>
     </section>)}

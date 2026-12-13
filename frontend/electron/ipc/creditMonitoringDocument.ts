@@ -1,8 +1,9 @@
-import type { CreditMonitoringPrintData, CreditMonitoringPrintRow } from '../../src/types/creditMonitoring'
+import { creditReconciliationLabels, creditSummaryRows, type CreditMonitoringPrintData, type CreditMonitoringPrintRow } from '../../src/types/creditMonitoring'
 
 import { printFooter } from './printFooter'
 
 const isDecimal = (value: unknown): value is string => typeof value === 'string' && /^\d+\.\d{2}$/.test(value)
+const money = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
 const escape = (value: string) => value.replace(/[&<>]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]!)
 const manilaDateTime = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short'
@@ -37,7 +38,7 @@ function isPrintRow(value: unknown): value is CreditMonitoringPrintRow {
     && (row.customerName === null || typeof row.customerName === 'string')
     && isDecimal(row.totalAmount) && isDecimal(row.totalPaid) && isDecimal(row.outstandingBalance)
     && typeof row.ageDays === 'number' && Number.isSafeInteger(row.ageDays) && row.ageDays >= 0
-    && typeof row.status === 'string' && ['UNPAID', 'PARTIALLY_PAID', 'PAID', 'VOIDED'].includes(row.status)
+    && typeof row.status === 'string' && ['UNPAID', 'PARTIALLY_PAID', 'PAID', 'VOIDED', 'REFUNDED'].includes(row.status)
 }
 
 export function creditMonitoringDocument(value: unknown, printedAt = new Date()): string | null {
@@ -47,6 +48,17 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
     || typeof report.stationName !== 'string' || !report.stationName.trim()
     || !isDateFilter(report.fromDate) || !isDateFilter(report.toDate)) return null
 
+  const reconciliation = report.reconciliation
+  const entries = Object.entries(creditReconciliationLabels)
+  if (reconciliation !== undefined && (!reconciliation || entries.some(([key]) =>
+    !isDecimal(reconciliation[key as keyof typeof reconciliation])))) return null
+  const summary = reconciliation ? creditSummaryRows(reconciliation) : null
+  const summaryHtml = (rows: {label: string; amount: string}[]) =>
+    rows.map(({ label, amount }) => `<p>${label}: ${money.format(Number(amount))}</p>`).join('')
+  const reconciliationHtml = summary
+    ? summaryHtml(summary.primary) + (summary.historical.length
+      ? '<p><strong>Historical Refund Reconciliation</strong></p>' + summaryHtml(summary.historical) : '')
+    : ''
   const headers = ['O.R Number', 'Station', 'Type', 'Date', 'Customer', 'Credit Amount', 'Total Paid', 'Outstanding', 'Age', 'Status']
   const rows = report.rows.map((row) => {
     const cells = [
@@ -60,7 +72,7 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
   return `<!doctype html><html lang="en"><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
     <title>Credit Monitoring Report</title><style>
-      ${printFooter(printedAt, 'legal')}
+      ${printFooter(printedAt, 'a4-landscape')}
       body { margin: 0; color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; }
       header { text-align: center; font: 400 11pt/1.45 "Courier New", monospace; margin-bottom: 12pt; break-after: avoid; }
       header p { margin: 0; }
@@ -81,5 +93,5 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
     <p>Business Period: ${formatPeriod(report.fromDate, report.toDate)}</p></div>
     <table><thead><tr>${headers.map((header) => `<th scope="col">${header}</th>`).join('')}</tr></thead>
     <tbody>${rows || '<tr><td colspan="10">No Credit transactions found.</td></tr>'}</tbody></table>
-    <p class="total">Total Outstanding: ₱${report.totalOutstanding}</p></html>`
+    <div class="total">${reconciliationHtml || `<p>Total Outstanding: ₱${report.totalOutstanding}</p>`}</div></html>`
 }

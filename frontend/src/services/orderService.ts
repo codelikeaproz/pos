@@ -34,6 +34,10 @@ export async function loadOrderDetail(orderId: number, signal?: AbortSignal): Pr
   return (await apiRequest<{ order: OrderDetail }>(`/api/orders/${orderId}`, { signal })).order
 }
 
+export async function loadMiscOrderDetail(orderId: number, signal?: AbortSignal): Promise<OrderDetail> {
+  return (await apiRequest<{ order: OrderDetail }>('/api/misc-orders/' + orderId, { signal })).order
+}
+
 export async function loadOrTransactionDetail(orderId: number, signal?: AbortSignal): Promise<OrderDetail> {
   return (await apiRequest<{ order: OrderDetail }>(`/api/or-transactions/${orderId}`, { signal })).order
 }

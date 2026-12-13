@@ -4,6 +4,8 @@ namespace App\Services;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\File;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\AutoFilter;
@@ -13,9 +15,9 @@ use OpenSpout\Writer\XLSX\Writer;
 
 class ReportExportService
 {
-    private const MONEY_FORMAT = '₱#,##0.00';
+    private const MONEY_FORMAT = 'â‚±#,##0.00';
 
-    public function sales(iterable $orders, array $summary, array $context): string
+    public function sales(iterable $orders, array $summary, array $context, iterable $refunds = []): string
     {
         $path = $this->path('sales-report');
         $options = new Options;
@@ -33,18 +35,21 @@ class ReportExportService
         $writer->addRow(Row::fromValues(['Sales Report'], $this->subtitleStyle()));
         $writer->addRow(Row::fromValues([]));
         foreach ([
-            ['Period', "{$context['from']} – {$context['to']}"],
+            ['Period', "{$context['from']} â€“ {$context['to']}"],
             ['Station', $context['station']],
             ['Payment Method', $context['payment']],
             ...($context['search'] === '' ? [] : [['Search', $context['search']]]),
             ['Generated', $this->manilaNow()],
         ] as $metadata) {
-            $writer->addRow(Row::fromValuesWithStyles($metadata, null, [0 => $this->labelStyle()]));
+            $writer->addRow($this->dataRow($metadata, [0 => $this->labelStyle()]));
         }
         $writer->addRow(Row::fromValues([]));
         $money = $this->moneyStyle();
         foreach ([
-            ['Total Sales', (float) $summary['totalSales'], $money],
+            ['Sales Before Refunds', (float) $summary['totalSales'], $money],
+            ['Less: Refunds', (float) ($summary['economicRefunds'] ?? 0), $money],
+            ['Total Net Sales', (float) ($summary['netEconomicSales'] ?? $summary['totalSales']), $money],
+            ['Refund Count', $summary['refundCount'] ?? 0, null],
             ['Product Sales', (float) $summary['productSales'], $money],
             ['MISC', (float) $summary['miscSales'], $money],
             ['Void Sales', (float) $summary['voidSales'], $money],
@@ -63,21 +68,69 @@ class ReportExportService
         foreach ($orders as $order) {
             $hasOrders = true;
             $orderedAt = CarbonImmutable::instance($order->ordered_at)->setTimezone('Asia/Manila');
-            $writer->addRow(Row::fromValuesWithStyles([
+            $writer->addRow($this->dataRow([
                 $orderedAt, $orderedAt, $order->order_number, $order->transaction_type === 'MISC' ? 'MISC' : 'Product Sale',
                 $order->customer?->display_name ?? 'Walk-in', $order->payment_method === 'credit' ? 'Credit / Utang' : 'Cash',
                 $order->station->name, $order->cashier->name, str_replace('_', ' ', $order->status),
                 (float) $order->voidAmount(), (float) $order->netAmount(),
-            ], null, [0 => $this->dateStyle(), 1 => $this->timeStyle(), 9 => $money, 10 => $money]));
+            ], [0 => $this->dateStyle(), 1 => $this->timeStyle(), 9 => $money, 10 => $money]));
         }
         if (! $hasOrders) {
             $writer->addRow(Row::fromValues(['No sales transactions found for the selected filters.']));
         }
         $sheet->setAutoFilter(new AutoFilter(0, $headerRow, 10, $headerRow + $summary['transactions']));
         $sheet->setSheetView((new SheetView)->setFreezeRow($headerRow + 1));
+        $refundSheet = $writer->addNewSheetAndMakeItCurrent()->setName('Refund Adjustments');
+        $refundSheet->setSheetView((new SheetView)->setFreezeRow(2));
+        $showHistoricalDebt = (float) ($summary['refundReceivableReductions'] ?? 0) > 0;
+        $refundSheet->setColumnWidth(22, ...range(1, $showHistoricalDebt ? 20 : 19));
+        $writer->addRow(Row::fromValues([
+            'Refund Number', 'Original O.R.', 'Original Order', 'Refund Date', 'Station', 'Original Cashier', 'Refund Processor',
+            'Economic Refund', ...($showHistoricalDebt ? ['Historical Credit Debt Reduction'] : []),
+            'Confirmed by Period End', 'Pending at Period End', 'Reason', 'Handover Reference', 'Confirmed By', 'Confirmed (Manila)', 'Funding', 'Payment Method', 'Type', 'MISC Reference', 'Original Sale (Manila)',
+        ], $this->headerStyle()));
+        foreach ($refunds as $refund) {
+            $confirmed = $refund->payout?->paid_at && $refund->payout->paid_at < $context['asOf'];
+            $writer->addRow($this->dataRow([
+                $refund->refund_number, $refund->order->or_number, $refund->order->order_number,
+                CarbonImmutable::instance($refund->refunded_at)->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'),
+                $refund->station->name, $refund->order->cashier->name, $refund->processor->name,
+                (float) $refund->refund_amount,
+                ...($showHistoricalDebt ? [$refund->order->payment_method === 'credit' ? (float) $refund->receivable_adjustment_amount : null] : []),
+                $confirmed ? (float) $refund->cash_refund_amount : 0.0, $confirmed ? 0.0 : (float) $refund->cash_refund_amount,
+                $refund->reason, $confirmed ? $refund->payout->handover_reference : null, $confirmed ? $refund->payout->paidBy?->name : null,
+                $confirmed ? $refund->payout->paid_at->setTimezone('Asia/Manila')->format('Y-m-d H:i:s') : null,
+                $refund->payout?->funding_source, $refund->order->payment_method, $refund->order->transaction_type, $refund->order->misc_reference_number,
+                $refund->order->ordered_at->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'),
+            ], array_fill(7, $showHistoricalDebt ? 4 : 3, $money)));
+        }
+        $payouts = array_filter([
+            'Historical Credit Debt Reduction' => (float) ($summary['refundReceivableReductions'] ?? 0),
+            'Cash Confirmed by Period End' => (float) ($summary['refundCashConfirmed'] ?? 0),
+            'Cash Pending at Period End' => (float) ($summary['refundCashPending'] ?? 0),
+            'Cash Payouts Confirmed in Period' => (float) ($summary['payoutsConfirmedInPeriod'] ?? 0),
+        ]);
+        if ($payouts !== []) {
+            $writer->addNewSheetAndMakeItCurrent()->setName('Payout Reconciliation')->setColumnWidth(38, 1);
+            $writer->addRow(Row::fromValues(['Measure', 'Amount'], $this->headerStyle()));
+            foreach ($payouts as $label => $value) {
+                $writer->addRow(Row::fromValuesWithStyles([$label, $value], null, [0 => $this->labelStyle(), 1 => $money]));
+            }
+        }
         $writer->close();
 
         return $path;
+    }
+
+    private function dataRow(array $values, array $styles = []): Row
+    {
+        $cells = [];
+        foreach ($values as $index => $value) {
+            $style = $styles[$index] ?? null;
+            $cells[] = is_string($value) && $value !== '' ? new StringCell($value, $style) : Cell::fromValue($value, $style);
+        }
+
+        return new Row($cells);
     }
 
     private function path(string $prefix): string

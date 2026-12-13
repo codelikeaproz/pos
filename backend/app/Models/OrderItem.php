@@ -30,4 +30,9 @@ class OrderItem extends Model
     {
         return $this->hasMany(OrderItemVoid::class);
     }
+
+    public function refundItems(): HasMany
+    {
+        return $this->hasMany(RefundItem::class);
+    }
 }

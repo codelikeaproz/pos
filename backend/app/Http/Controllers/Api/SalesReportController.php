@@ -64,6 +64,7 @@ class SalesReportController extends Controller
 
     private function workbook(Request $request, ReportExportService $exporter): BinaryFileResponse
     {
+        $generatedAt = CarbonImmutable::now('Asia/Manila');
         $filters = $this->filters($request);
         $period = $filters['period'] ?? 'this_month';
         [$from, $to] = $this->dateRange($period, $filters);
@@ -71,9 +72,6 @@ class SalesReportController extends Controller
         $refunds = $this->filteredRefunds($filters, $from, $to);
         $summary = $this->summary($query) + $this->refundSummary($refunds, $to);
         $summary['netEconomicSales'] = bcsub($summary['totalSales'], $summary['economicRefunds'], 2);
-        $summary['payoutsConfirmedInPeriod'] = RefundReportingService::money(array_sum(RefundReportingService::confirmedPayouts(
-            $from->toDateTimeString(), $to->toDateTimeString(), $filters['station_id'] ?? null, $this->filteredOrders($filters)
-        )));
         $orders = (clone $query)->with(['station', 'cashier', 'customer'])->withSum('itemVoids', 'amount')
             ->orderByDesc('ordered_at')->orderByDesc('id')->lazy(500);
         $fromDate = $from->setTimezone('Asia/Manila')->toDateString();
@@ -84,8 +82,9 @@ class SalesReportController extends Controller
             'station' => isset($filters['station_id']) ? Station::query()->findOrFail($filters['station_id'])->name : 'All Stations',
             'payment' => ($filters['payment_method'] ?? null) === 'cash' ? 'Cash' : (($filters['payment_method'] ?? null) === 'credit' ? 'Credit / Utang' : 'All'),
             'search' => trim($filters['search'] ?? ''),
+            'generatedAt' => $generatedAt->format('F j, Y g:i A'),
             'asOf' => $to,
-        ], $refunds->lazy(500));
+        ], $refunds->with('order.station:id,name')->lazy(500));
 
         return response()->download($path, "sales-report-{$fromDate}-to-{$toDate}.xlsx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }

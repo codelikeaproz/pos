@@ -100,7 +100,7 @@ export function SalesReportPage() {
   const summary = data?.summary
 
   return <section className="page sales-report-page">
-    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">{currentUser?.role === 'manager' ? `Station: ${currentUser.station?.name}` : 'Review historical sales and transaction activity.'}</p></div><Button disabled={exporting || loading || !data || searchInput.trim() !== search} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exportingâ€¦' : 'Export Excel'}</Button></header>
+    <header className="page__header"><div><h1 className="page__title">Sales Report</h1><p className="page__description">{currentUser?.role === 'manager' ? `Station: ${currentUser.station?.name}` : 'Review historical sales and transaction activity.'}</p></div><Button disabled={exporting || loading || !data || searchInput.trim() !== search} onClick={() => void exportExcel()} icon={<AppIcons.exportExcel size={18} />}>{exporting ? 'Exporting...' : 'Export Excel'}</Button></header>
     <div className="page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1); setRefundPage(1) }} placeholder={stationScoped ? 'Search Order, Customer, or Cashier...' : 'Search Order, Customer, Cashier, or Station...'} label="Search sales transactions" />
       <div><Label htmlFor="report-period">Period</Label><select id="report-period" className="ui-input" value={period} onChange={(event) => { setPeriod(event.target.value as SalesReportPeriod); setPage(1); setRefundPage(1) }}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="this_month">This Month</option><option value="custom">Custom Range</option></select></div>
@@ -116,7 +116,7 @@ export function SalesReportPage() {
     <section className={`sales-report__transactions${stationScoped ? ' sales-report__transactions--station-scoped' : ''}`}>
       <div className="sales-report__transactions-head"><h2>Sales Transactions</h2></div>
       {!needsDates ? <ListPeriodSummary total={data?.orders.meta.total} label="sales transaction" from={data?.filters.from ?? selectedRange.fromDate} to={data?.filters.to ?? selectedRange.toDate} /> : null}
-      {needsDates ? <p>Select From and To dates to run the report.</p> : loading || (!data && !error) ? <LoadingState label="Loading sales reportâ€¦" /> : null}
+      {needsDates ? <p>Select From and To dates to run the report.</p> : loading || (!data && !error) ? <LoadingState label="Loading sales report..." /> : null}
       {data ? <>
         <Table columns={columns} rows={data.orders.data} rowKey={(row) => String(row.id)} emptyMessage="No sales transactions found for the selected filters." />
         <Pagination currentPage={data.orders.meta.current_page} lastPage={data.orders.meta.last_page} label="Sales Report" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(size) => { setPageSize(size); setPage(1); setRefundPage(1) }} />
@@ -133,6 +133,6 @@ export function SalesReportPage() {
       </dl> : null}
       <Pagination currentPage={data.refunds.meta.current_page} lastPage={data.refunds.meta.last_page} label="Refund Transactions" onPageChange={setRefundPage} />
     </section> : null}
-    <Modal open={detail !== null || detailLoading} title="Order Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>{detailLoading ? <LoadingState label="Loading orderâ€¦" /> : detail ? <OrderDetailView order={detail} showOrNumber /> : null}</Modal>
+    <Modal open={detail !== null || detailLoading} title="Order Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>{detailLoading ? <LoadingState label="Loading order..." /> : detail ? <OrderDetailView order={detail} showOrNumber /> : null}</Modal>
   </section>
 }

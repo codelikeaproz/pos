@@ -1,3 +1,4 @@
+import { OrderStatusBadge } from './OrderStatusBadge'
 import { Button } from '../../components/ui/Button'
 import { CustomerSortHeader, type CustomerSort } from '../../components/ui/CustomerSortHeader'
 import { Table, type TableColumn } from '../../components/ui/Table'
@@ -11,11 +12,11 @@ export function OrTransactionTable({ orders, emptyMessage, customerSort, onCusto
     { key: 'or-number', header: 'O.R Number', render: (order) => order.orNumber ?? '—' },
     { key: 'type', header: 'Type', render: (order) => order.transactionType },
     { key: 'order-number', header: 'Order Number', render: (order) => order.orderNumber ?? '—' },
-    { key: 'date', header: 'Date', render: (order) => formatManilaDateTime(order.orderedAt) },
+    { key: 'date', header: 'Date / Time', render: (order) => <time dateTime={order.orderedAt}>{formatManilaDateTime(order.orderedAt)}</time> },
     { key: 'customer', header: <CustomerSortHeader value={customerSort} onChange={onCustomerSort} />, render: (order) => order.customer?.name ?? 'Walk-in' },
     { key: 'station', header: 'Station', render: (order) => order.station.name },
     { key: 'cashier', header: 'Cashier', render: (order) => order.cashier.name },
-    { key: 'status', header: 'Status', render: (order) => order.status.replaceAll('_', ' ') },
+    { key: 'status', header: 'Status', render: (order) => <OrderStatusBadge status={order.status} /> },
     { key: 'total', header: 'Amount', align: 'right', render: (order) => formatPrice(order.netAmount) },
     { key: 'actions', header: 'Action', align: 'center', render: (order) => <Button className="table-icon-action" variant="outline" aria-label="View transaction details" title="View transaction details" onClick={() => onView(order)} icon={<AppIcons.view size={iconSize} strokeWidth={iconStroke} />} /> }
   ]

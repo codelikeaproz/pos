@@ -1,6 +1,7 @@
 import { creditReconciliationLabels, creditSummaryRows, type CreditMonitoringPrintData, type CreditMonitoringPrintRow } from '../../src/types/creditMonitoring'
 
-import { printFooter } from './printFooter'
+import { printFooter, printReportEnd, printReportEndStyles } from './printFooter'
+import { printReportHeader, printReportHeaderStyles } from './printReportHeader'
 
 const isDecimal = (value: unknown): value is string => typeof value === 'string' && /^\d+\.\d{2}$/.test(value)
 const money = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
@@ -70,15 +71,12 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
   }).join('')
 
   return `<!doctype html><html lang="en"><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
     <title>Credit Monitoring Report</title><style>
       ${printFooter(printedAt, 'a4-landscape')}
+      ${printReportHeaderStyles}
+      ${printReportEndStyles}
       body { margin: 0; color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; }
-      header { text-align: center; font: 400 11pt/1.45 "Courier New", monospace; margin-bottom: 12pt; break-after: avoid; }
-      header p { margin: 0; }
-      header p:last-child { margin-top: 9pt; }
-      .report-context { margin: 0 0 8pt; overflow-wrap: anywhere; break-after: avoid; }
-      .report-context p { margin: 0 0 3pt; }
       table { width: 100%; border-collapse: collapse; table-layout: fixed; }
       thead { display: table-header-group; }
       tr { break-inside: avoid; }
@@ -87,11 +85,9 @@ export function creditMonitoringDocument(value: unknown, printedAt = new Date())
       th:nth-child(4) { width: 13%; } th:nth-child(5) { width: 15%; } th:nth-child(8) { width: 10%; } th:nth-child(9) { width: 4%; }
       th:nth-child(n+6):nth-child(-n+9), td:nth-child(n+6):nth-child(-n+9) { text-align: right; }
       .total { margin-top: 8pt; text-align: right; break-inside: avoid; }
-    </style><header><p><strong>CENTRAL MINDANAO UNIVERSITY</strong></p><p>UNIVERSITY HOMESTAY</p>
-    <p>Musuan, Maramag, Bukidnon</p><p><strong>CREDIT MONITORING REPORT</strong></p></header>
-    <div class="report-context"><p>Station: ${escape(report.stationName)}</p>
-    <p>Business Period: ${formatPeriod(report.fromDate, report.toDate)}</p></div>
+    </style>${printReportHeader('CREDIT MONITORING', report.stationName, formatPeriod(report.fromDate, report.toDate))}
     <table><thead><tr>${headers.map((header) => `<th scope="col">${header}</th>`).join('')}</tr></thead>
     <tbody>${rows || '<tr><td colspan="10">No Credit transactions found.</td></tr>'}</tbody></table>
-    <div class="total">${reconciliationHtml || `<p>Total Outstanding: ₱${report.totalOutstanding}</p>`}</div></html>`
+    <div class="total">${reconciliationHtml || `<p>Total Outstanding: ₱${report.totalOutstanding}</p>`}</div>
+    ${printReportEnd}</html>`
 }

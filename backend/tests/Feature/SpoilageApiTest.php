@@ -113,6 +113,42 @@ class SpoilageApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('incidentDate');
     }
 
+    public function test_incident_period_uses_manila_midnight_and_preserves_manager_station_scope(): void
+    {
+        [$station, $admin] = $this->setupStation();
+        $annex = Station::query()->create(['name' => 'Annex', 'location' => 'Annex']);
+        $cases = [
+            [$station, '2026-10-01 15:59:59'],
+            [$station, '2026-10-01 16:00:00'],
+            [$station, '2026-10-02 15:59:59'],
+            [$station, '2026-10-02 16:00:00'],
+            [$annex, '2026-10-02 02:00:00'],
+        ];
+        $numbers = [];
+        foreach ($cases as $index => [$incidentStation, $timestamp]) {
+            $number = 'SPL2026100200000'.($index + 1);
+            $numbers[] = $number;
+            Spoilage::query()->create([
+                'spoilage_number' => $number,
+                'station_id' => $incidentStation->id,
+                'recorded_by_id' => $admin->id,
+                'spoiled_at' => CarbonImmutable::parse($timestamp, 'UTC'),
+            ]);
+        }
+
+        $path = '/api/spoilages?from_date=2026-10-02&to_date=2026-10-02';
+        Sanctum::actingAs($admin);
+        $this->getJson($path)->assertOk()->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/spoilages?to_date=2026-10-02')->assertOk()->assertJsonPath('meta.total', 4);
+        $this->getJson('/api/spoilages?from_date=2026-10-03&to_date=2026-10-02')
+            ->assertUnprocessable()->assertJsonValidationErrors('to_date');
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+        $this->getJson($path.'&station_id='.$annex->id)->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.spoilageNumber', $numbers[2])
+            ->assertJsonPath('data.1.spoilageNumber', $numbers[1]);
+    }
+
     public function test_validation_and_stale_stock_reject_without_partial_writes(): void
     {
         [$station, $admin] = $this->setupStation();

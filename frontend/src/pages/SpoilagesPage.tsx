@@ -1,3 +1,5 @@
+import { ListPeriodSummary } from '../components/ui/ListPeriodSummary'
+import { DatePeriodFilter, useDatePeriod } from '../components/ui/DatePeriodFilter'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Alert } from '../components/feedback/Alert'
@@ -30,6 +32,8 @@ export function SpoilagesPage() {
   const stationScoped = currentUser?.role === 'manager'
   const [list, setList] = useState(EMPTY)
   const [options, setOptions] = useState(NO_OPTIONS)
+  const datePeriod = useDatePeriod('this_month')
+  const { fromDate, toDate } = datePeriod
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -52,10 +56,10 @@ export function SpoilagesPage() {
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError(null)
-    try { setList(await loadSpoilages(search, filterStation, page, pageSize, signal)) }
+    try { const result = await loadSpoilages(search, filterStation, page, pageSize, { fromDate, toDate }, signal); if (!signal?.aborted) setList(result) }
     catch (failure) { if (!signal?.aborted) setError(getUserFacingApiMessage(failure)) }
     finally { if (!signal?.aborted) setLoading(false) }
-  }, [search, filterStation, page, pageSize])
+  }, [search, filterStation, fromDate, page, pageSize, toDate])
   useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setSearch(searchInput.trim()) }, 350); return () => window.clearTimeout(timer) }, [searchInput])
   useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort() }, [refresh])
   useEffect(() => { const timer = window.setTimeout(() => setItemSearch(itemSearchInput.trim()), 350); return () => window.clearTimeout(timer) }, [itemSearchInput])
@@ -139,9 +143,10 @@ export function SpoilagesPage() {
 
   return <section className="page spoilages-page">
     <header className="page__header"><div><h1 className="page__title">Spoilage Management</h1><p className="page__description">Record unusable Station stock and review completed Spoilage.</p></div><Button onClick={openForm} icon={<AppIcons.add size={iconSize} />}>Record Spoilage</Button></header>
-    <div className="spoilage-filters page-filter-bar"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Spoilage number, Station, or employee..." label="Search Spoilage" />{!stationScoped ? <div><Label htmlFor="spoilage-filter-station">Station</Label><select id="spoilage-filter-station" className="ui-input" value={filterStation} onChange={(event) => { setFilterStation(event.target.value); setPage(1) }}><option value="">All Stations</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}</div>
+    <div className="spoilage-filters page-filter-bar"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Spoilage number, Station, or employee..." label="Search Spoilage" />{!stationScoped ? <div><Label htmlFor="spoilage-filter-station">Station</Label><select id="spoilage-filter-station" className="ui-input" value={filterStation} onChange={(event) => { setFilterStation(event.target.value); setPage(1) }}><option value="">All Stations</option>{options.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}<DatePeriodFilter id="spoilage-period" value={datePeriod.value} onChange={(value) => { datePeriod.setValue(value); setPage(1) }} /></div>
     {!creating && error ? <Alert tone="error">{error}</Alert> : null}
-    {loading ? <LoadingState label="Loading Spoilage…" /> : <><p className="page__description">{list.total} Spoilage record{list.total === 1 ? '' : 's'}</p><Table columns={columns} rows={list.spoilages} rowKey={(row) => String(row.id)} emptyMessage="No Spoilage found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Spoilage" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
+    <ListPeriodSummary total={!loading && !error ? list.total : undefined} label="Spoilage record" from={fromDate} to={toDate} matchingRange={list.matchingRange} />
+    {loading ? <LoadingState label="Loading Spoilage…" /> : <><Table columns={columns} rows={list.spoilages} rowKey={(row) => String(row.id)} emptyMessage="No Spoilage found." /><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Spoilage" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /></>}
 
     <Modal open={creating} size="large" title="Report Spoilage" onClose={() => { if (!submitting) setCreating(false) }} actions={<Button disabled={submitting} onClick={submitForm} icon={<AppIcons.save size={iconSize} />}>Submit Spoilage</Button>}>
       <div className="spoilage-report-header">

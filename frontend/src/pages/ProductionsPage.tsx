@@ -1,3 +1,5 @@
+import { ListPeriodSummary } from '../components/ui/ListPeriodSummary'
+import { DatePeriodFilter, useDatePeriod } from '../components/ui/DatePeriodFilter'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Alert } from '../components/feedback/Alert'
@@ -54,8 +56,8 @@ export function ProductionsPage() {
   const [status, setStatus] = useState(currentUser?.role === 'costing' || isManager ? 'PENDING_CONFIRMATION' : '')
   const [stationFilter, setStationFilter] = useState('')
   const [review, setReview] = useState<{ item: Item | null; priceItemId: number | null } | null>(null)
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const datePeriod = useDatePeriod('this_month')
+  const { fromDate: from, toDate: to } = datePeriod
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -98,7 +100,7 @@ export function ProductionsPage() {
     return () => controller.abort()
   }, [productFormOpen])
 
-  const refresh = useCallback(async (signal?: AbortSignal) => { setLoading(true); setError(null); try { setList(await loadProductions(search, stationFilter, page, pageSize, signal, { status, from, to })) } catch (failure) { if (!signal?.aborted) setError(getUserFacingApiMessage(failure)) } finally { if (!signal?.aborted) setLoading(false) } }, [search, stationFilter, page, pageSize, status, from, to])
+  const refresh = useCallback(async (signal?: AbortSignal) => { setLoading(true); setError(null); try { const result = await loadProductions(search, stationFilter, page, pageSize, signal, { status, from, to }); if (!signal?.aborted) setList(result) } catch (failure) { if (!signal?.aborted) setError(getUserFacingApiMessage(failure)) } finally { if (!signal?.aborted) setLoading(false) } }, [search, stationFilter, page, pageSize, status, from, to])
   useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setSearch(searchInput.trim()) }, 350); return () => window.clearTimeout(timer) }, [searchInput])
   useEffect(() => { const controller = new AbortController(); void refresh(controller.signal); return () => controller.abort() }, [refresh])
   useEffect(() => { const timer = window.setTimeout(() => setItemSearch(itemSearchInput.trim()), 300); return () => window.clearTimeout(timer) }, [itemSearchInput])
@@ -316,11 +318,11 @@ export function ProductionsPage() {
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => setSearchInput('')} placeholder="Search Production number, Product name, or Item Code…" label="Search Production" />
       <div><Label htmlFor="production-status">Status</Label><select id="production-status" className="ui-input" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}><option value="">All statuses</option>{(['DRAFT', 'PENDING_CONFIRMATION', 'CONFIRMED', 'CONFIRMED_WITH_VARIANCE'] as const).filter((value) => canSend || value !== 'DRAFT').map((value) => <option key={value} value={value}>{productionStatusLabel(value)}</option>)}</select></div>
       {currentUser?.role === 'admin' ? <div><Label htmlFor="production-station-filter">Station</Label><select id="production-station-filter" className="ui-input" value={stationFilter} onChange={(event) => { setStationFilter(event.target.value); setPage(1) }}><option value="">All Stations</option>{options.stations.map((station) => <option value={station.id} key={station.id}>{station.name}</option>)}</select></div> : null}
-      <div><Label htmlFor="production-from">From</Label><Input id="production-from" type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1) }} /></div>
-      <div><Label htmlFor="production-to">To</Label><Input id="production-to" type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1) }} /></div>
+      <DatePeriodFilter id="production-period" value={datePeriod.value} onChange={(value) => { datePeriod.setValue(value); setPage(1) }} />
     </div>
     {error ? <Alert tone="error">{error}</Alert> : null}
     {submissionWarning ? <Alert tone="warning">{submissionWarning}</Alert> : null}
+    <ListPeriodSummary total={!loading && !error ? list.total : undefined} label="Production record" from={from} to={to} matchingRange={list.matchingRange} />
     {loading ? <LoadingState label="Loading Production…" /> : <>
       <Table
         columns={columns}

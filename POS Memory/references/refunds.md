@@ -10,6 +10,8 @@ O.6G.2 implements Cash-only preview and new posting. Existing Credit Refunds sta
 
 ## Approved Cash-only revision
 
+In O.R. Transactions, Pending Refunds opens the existing authorized queue. A yellow count appears only for a positive, unsearched pagination total at the current Station scope. Pending includes authorized unresolved historical payouts. Refreshes run after posting, successful handover, returning from history or details, and scope or session changes.
+
 New Refunds apply to eligible unremitted regular Cash and Cash MISC. A completed remittance blocks new previews and posting, including previously signed requests. The server funds new payouts from the original Order’s unremitted Cash. This supersedes new Accounting-funded Refunds after remittance. Keep historical Accounting-funded and Credit records, authorized exact replays, payout evidence, reporting, and reprints. Historical pending payouts retain their separate capability gate. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].
 
 ## Historical design and implementation record

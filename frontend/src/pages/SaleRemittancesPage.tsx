@@ -1,3 +1,5 @@
+import { ListPeriodSummary } from '../components/ui/ListPeriodSummary'
+import { DatePeriodFilter, useDatePeriod } from '../components/ui/DatePeriodFilter'
 import { Link } from 'react-router-dom'
 import { useCallback,useEffect,useMemo,useState } from 'react'
 import { Alert } from '../components/feedback/Alert'
@@ -6,8 +8,6 @@ import { Modal } from '../components/feedback/Modal'
 import { useToast } from '../components/feedback/Toast'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
-import { Input } from '../components/ui/Input'
-import { Label } from '../components/ui/Label'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { SearchField } from '../components/ui/SearchField'
 import { StatusSortHeader, type StatusSort } from '../components/ui/StatusSortHeader'
@@ -30,9 +30,11 @@ const statusLabels: Record<SaleRemittanceRow['status'], string> = {
   nothing_to_remit: 'Nothing to Remit'
 }
 export function SaleRemittancesPage(){
- const {showToast}=useToast(); const [list,setList]=useState(EMPTY); const [searchInput,setSearchInput]=useState(''); const [search,setSearch]=useState(''); const [fromDate,setFromDate]=useState(''); const [toDate,setToDate]=useState(''); const [statusSort,setStatusSort]=useState<StatusSort>(''); const [page,setPage]=useState(1); const [pageSize,setPageSize]=useState<AdminPageSize>(10); const [selected,setSelected]=useState<number[]>([]); const [loading,setLoading]=useState(true); const [submitting,setSubmitting]=useState(false); const [confirm,setConfirm]=useState(false); const [error,setError]=useState<string|null>(null)
+ const datePeriod = useDatePeriod('this_month')
+ const { fromDate, toDate } = datePeriod
+ const {showToast}=useToast(); const [list,setList]=useState(EMPTY); const [searchInput,setSearchInput]=useState(''); const [search,setSearch]=useState(''); const [statusSort,setStatusSort]=useState<StatusSort>(''); const [page,setPage]=useState(1); const [pageSize,setPageSize]=useState<AdminPageSize>(10); const [selected,setSelected]=useState<number[]>([]); const [loading,setLoading]=useState(true); const [submitting,setSubmitting]=useState(false); const [confirm,setConfirm]=useState(false); const [error,setError]=useState<string|null>(null)
  useEffect(()=>{const timer=window.setTimeout(()=>{setPage(1);setSearch(searchInput.trim())},350);return()=>window.clearTimeout(timer)},[searchInput])
- const refresh=useCallback(async(signal?:AbortSignal)=>{setLoading(true);setError(null);try{const result=await loadSaleRemittances(search,fromDate,toDate,statusSort,page,pageSize,signal);setList(result);setSelected(current=>current.filter(id=>result.orders.some(row=>row.id===id&&row.status==='not_remitted')))}catch(reason){if(!signal?.aborted)setError(getUserFacingApiMessage(reason))}finally{if(!signal?.aborted)setLoading(false)}},[search,fromDate,toDate,statusSort,page,pageSize])
+ const refresh=useCallback(async(signal?:AbortSignal)=>{setLoading(true);setError(null);try{const result=await loadSaleRemittances(search,fromDate,toDate,statusSort,page,pageSize,signal);if(signal?.aborted)return;setList(result);setSelected(current=>current.filter(id=>result.orders.some(row=>row.id===id&&row.status==='not_remitted')))}catch(reason){if(!signal?.aborted)setError(getUserFacingApiMessage(reason))}finally{if(!signal?.aborted)setLoading(false)}},[search,fromDate,toDate,statusSort,page,pageSize])
  useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);return()=>controller.abort()},[refresh])
  const eligible = list.orders.filter((row) => row.status === 'not_remitted')
  const allSelected = eligible.length > 0 && eligible.every((row) => selected.includes(row.id))
@@ -65,7 +67,7 @@ export function SaleRemittancesPage(){
    { key: 'total', header: 'Cash Amount', align: 'right', render: (row) =>
      formatPrice(row.status === 'payout_pending' ? row.heldCash : row.totalAmount) },
    { key: 'status', header: <StatusSortHeader value={statusSort} onChange={(value) => { setStatusSort(value); setPage(1); setSelected([]) }} />, render: (row) => {
-     const badge = <Badge tone={row.status === 'remitted' ? 'success' : 'warning'}>{statusLabels[row.status]}</Badge>
+     const badge = <Badge tone={row.status === 'remitted' ? 'success' : 'warning'}>{statusLabels[row.status].toUpperCase()}</Badge>
      return row.status === 'payout_pending'
        ? <Link className="sale-remittance__pending-link" to={'/or-transactions?search=' + encodeURIComponent(row.orderNumber)}
            title="Open transaction to review cash handover">{badge}</Link>
@@ -81,6 +83,6 @@ export function SaleRemittancesPage(){
            aria-label={`Select ${row.orderNumber}`} />
        : '—' }
  ]
- return <section className="page sale-remittance-page"><header className="page__header"><div><h1 className="page__title">Sale Remittance</h1><p className="page__description">Record completed Cash sales remitted by the cashier.</p></div></header><div className="sale-remittance__filters page-filter-bar"><SearchField value={searchInput} onChange={setSearchInput} onClear={()=>{setSearchInput('');setSearch('');setPage(1)}} placeholder="Search Order, Customer, Station, or Cashier..." label="Search Sale Remittance"/><div><Label htmlFor="remit-from">From</Label><Input id="remit-from" type="date" value={fromDate} onChange={e=>{setFromDate(e.target.value);setPage(1);setSelected([])}}/></div><div><Label htmlFor="remit-to">To</Label><Input id="remit-to" type="date" min={fromDate||undefined} value={toDate} onChange={e=>{setToDate(e.target.value);setPage(1);setSelected([])}}/></div></div>{error?<Alert tone="error">{error}</Alert>:null}{loading?<LoadingState label="Loading Cash sales…"/>:<><Table columns={columns} rows={list.orders} rowKey={r=>String(r.id)} rowClassName={r=>r.status==='remitted'?'ui-table__row--success':undefined} emptyMessage="No Cash sales found."/><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Cash sale" onPageChange={next=>{setPage(next);setSelected([])}} pageSize={pageSize} onPageSizeChange={value=>{setPageSize(value);setPage(1);setSelected([])}}/><p className="sale-remittance__selection-note">Select All applies only to eligible Orders on this page.</p><div className="sale-remittance__summary">{breakdown}<Button disabled={selected.length===0} onClick={()=>setConfirm(true)}>Remit</Button></div></>}
+ return <section className="page sale-remittance-page"><header className="page__header"><div><h1 className="page__title">Sale Remittance</h1><p className="page__description">Record completed Cash sales remitted by the cashier.</p></div></header><div className="sale-remittance__filters page-filter-bar"><SearchField value={searchInput} onChange={setSearchInput} onClear={()=>{setSearchInput('');setSearch('');setPage(1)}} placeholder="Search Order, Customer, Station, or Cashier..." label="Search Sale Remittance"/><DatePeriodFilter id="remit-period" value={datePeriod.value} onChange={(value) => { datePeriod.setValue(value); setPage(1); setSelected([]) }} /></div>{error?<Alert tone="error">{error}</Alert>:null}<ListPeriodSummary total={!loading && !error ? list.total : undefined} label="Cash sale" from={fromDate} to={toDate} matchingRange={list.matchingRange} />{loading?<LoadingState label="Loading Cash sales…"/>:<><Table columns={columns} rows={list.orders} rowKey={r=>String(r.id)} rowClassName={r=>r.status==='remitted'?'ui-table__row--success':undefined} emptyMessage="No Cash sales found."/><Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Cash sale" onPageChange={next=>{setPage(next);setSelected([])}} pageSize={pageSize} onPageSizeChange={value=>{setPageSize(value);setPage(1);setSelected([])}}/><p className="sale-remittance__selection-note">Select All applies only to eligible Orders on this page.</p><div className="sale-remittance__summary">{breakdown}<Button disabled={selected.length===0} onClick={()=>setConfirm(true)}>Remit</Button></div></>}
  <Modal open={confirm} title="Remit Sales" onClose={()=>!submitting&&setConfirm(false)} actions={<Button disabled={submitting} onClick={()=>void submit()}>{submitting?'Remitting…':'Confirm Remittance'}</Button>}><div className="modal-summary"><div className="modal-summary__grid"><div className="modal-summary__field"><span>Selected Orders</span><strong>{selectedOrders.length}</strong></div></div>{breakdown}<div className="sale-remittance-review__orders"><div className="sale-remittance-review__header"><span>Order Number</span><span>Total</span></div>{selectedOrders.map(order=><div key={order.id} className="sale-remittance-review__order"><strong>{order.orderNumber}</strong><strong>{formatPrice(order.eligibleToRemit)}</strong></div>)}</div></div></Modal></section>
 }

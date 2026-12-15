@@ -180,8 +180,29 @@ class CashierReportApiTest extends TestCase
                 ->assertJsonPath('cashiers.0.total', '50.00')->assertJsonPath('cashiers.1.total', '40.00');
         }
 
+        $url = '/api/reports/cashiers?period=today';
+        foreach ([
+            [User::factory()->admin()->create(), $station->id],
+            [User::factory()->manager()->create(['station_id' => $station->id]), $otherStation->id],
+            [User::factory()->accounting()->create(['station_id' => $station->id]), $otherStation->id],
+        ] as [$viewer, $requestedStation]) {
+            Sanctum::actingAs($viewer);
+            $stationUrl = $url.'&station_id='.$requestedStation;
+            $this->getJson($stationUrl.'&cashier_id='.$miscOnlyCashier->id)->assertOk()
+                ->assertJsonPath('filters.stationId', $station->id)
+                ->assertJsonCount(1, 'cashiers')->assertJsonPath('cashiers.0.cashier.id', $miscOnlyCashier->id)
+                ->assertJsonPath('cashiers.0.total', '40.00')
+                ->assertJsonPath('cashierOptions.0.id', $cashier->id)->assertJsonPath('cashierOptions.1.id', $miscOnlyCashier->id)
+                ->assertJsonCount(2, 'cashierOptions');
+            $this->getJson($stationUrl.'&cashier_id='.$otherCashier->id)->assertOk()->assertJsonCount(0, 'cashiers');
+        }
+
+        Sanctum::actingAs($cashier);
+        $this->getJson($url.'&cashier_id='.$miscOnlyCashier->id)->assertOk()->assertJsonCount(2, 'cashiers')
+            ->assertJsonPath('cashierOptions', []);
+
         Sanctum::actingAs(User::factory()->admin()->create());
-        $this->getJson('/api/reports/cashiers?period=today')->assertOk()->assertJsonPath('cashiers', [])->assertJsonCount(2, 'stations');
+        $this->getJson($url)->assertOk()->assertJsonPath('cashiers', [])->assertJsonPath('cashierOptions', [])->assertJsonCount(2, 'stations');
         $this->getJson('/api/reports/cashiers?period=today&station_id='.$otherStation->id)->assertOk()
             ->assertJsonCount(1, 'cashiers')->assertJsonPath('cashiers.0.subtotal', '180.00')
             ->assertJsonPath('cashiers.0.seniorDiscountTotal', '15.00')->assertJsonPath('cashiers.0.total', '165.00');

@@ -6,9 +6,9 @@ Rows sum stored line subtotals and subtract recorded item void amounts. The scre
 
 Admin retains explicit Station selection. Manager, Accounting, Costing, and the POS Cashier report path derive Station from the authenticated account. Missing Station returns 409. Production and guests have no access.
 
-Costing uses the shared Report page with the Station shown as text. Its Cashier selector offers active assigned Cashiers and Cashiers with eligible regular or MISC sales in the Station and selected period, including transferred and inactive accounts. Options carry only ID and name. A foreign or unrelated Cashier ID yields no groups. Date presets and custom boundaries use Manila time.
+Admin, Manager, Accounting, and Costing use the Cashier selector on the full Report page. The default is All Cashiers. Options include active cashiers assigned to the authorized Station and cashiers with qualifying historical activity there in the selected period, including transferred and inactive accounts. Options carry only ID and name. A foreign or unrelated Cashier ID yields no groups. Date presets and custom boundaries use Manila time.
 
-Cashier Report is read-only and remains separate from Daily Reading. Its Print Cashier Report action sends the current authorized Station, period, and displayed Cashier groups to the Windows print dialog. Costing retains its existing role scope. POS F11 uses the same report view and hides the Print Cashier Report action for the Cashier role.
+Cashier Report is read-only and remains separate from Daily Reading. Its Print Cashier Report action sends the current authorized Station, period, and displayed Cashier groups to the Windows print dialog. Selecting one cashier prints that cashier's items and totals. POS F11 uses the Station report view and hides the Print Cashier Report action for the Cashier role.
 
 ## Phase 10.29O.6
 

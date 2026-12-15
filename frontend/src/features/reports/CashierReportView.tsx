@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert } from '../../components/feedback/Alert'
 import { LoadingState } from '../../components/feedback/LoadingState'
 import { Button } from '../../components/ui/Button'
+import { resolveDatePeriod } from '../../components/ui/DatePeriodFilter'
+import { ListPeriodSummary } from '../../components/ui/ListPeriodSummary'
 import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import { Table, type TableColumn } from '../../components/ui/Table'
-import { formatManilaDate } from '../../lib/dateTime'
+import { formatManilaDateRange } from '../../lib/dateTime'
 import { AppIcons, iconSize } from '../../lib/icons'
 import { formatPrice, formatQuantity } from '../../lib/posCalculations'
 import { getUserFacingApiMessage } from '../../services/apiClient'
@@ -48,6 +50,9 @@ export function CashierReportView({ fixedStationId, stationScoped = Boolean(fixe
   const change = (next: Partial<CashierReportFilters>) => setFilters((current) => ({ ...current, cashierId: '', ...next }))
   const printable = showPrintAction && !loading && !error && loadedFilters === filters && data?.filters.stationId != null
     && (fixedStationId == null || data.filters.stationId === fixedStationId)
+  const selectedRange = resolveDatePeriod(filters)
+  const reportData = !loading && (stationScoped || filters.stationId) && loadedFilters === filters ? data : null
+  const showReportDate = Boolean(reportData?.cashiers.length)
 
   async function printReport() {
     if (!printable || !data || printInFlight.current) return
@@ -91,19 +96,22 @@ export function CashierReportView({ fixedStationId, stationScoped = Boolean(fixe
     {printFeedback?.filters === filters ? <Alert tone={printFeedback.tone}>{printFeedback.message}</Alert> : null}
     <div className={`cashier-report__filters${fixedStationId ? ' cashier-report__filters--fixed-station' : ''}`}>
       <div><Label htmlFor="cashier-report-period">Period</Label><select id="cashier-report-period" className="ui-input" value={filters.period} onChange={(event) => change({ period: event.target.value as CashierReportPeriod })}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="this_month">This Month</option><option value="custom">Custom Range</option></select></div>
-      <div><Label htmlFor="cashier-report-from">From</Label><Input id="cashier-report-from" type="date" disabled={filters.period !== 'custom'} value={filters.period === 'custom' ? filters.from : data?.filters.from ?? ''} onChange={(event) => change({ from: event.target.value })} /></div>
-      <div><Label htmlFor="cashier-report-to">To</Label><Input id="cashier-report-to" type="date" disabled={filters.period !== 'custom'} min={filters.from || undefined} value={filters.period === 'custom' ? filters.to : data?.filters.to ?? ''} onChange={(event) => change({ to: event.target.value })} /></div>
+      {filters.period === 'custom' ? <>
+        <div><Label htmlFor="cashier-report-from">From</Label><Input id="cashier-report-from" type="date" max={filters.to || undefined} value={filters.from} onChange={(event) => change({ from: event.target.value })} /></div>
+        <div><Label htmlFor="cashier-report-to">To</Label><Input id="cashier-report-to" type="date" min={filters.from || undefined} value={filters.to} onChange={(event) => change({ to: event.target.value })} /></div>
+      </> : null}
       {!stationScoped ? <div><Label htmlFor="cashier-report-station" required>Station</Label><select id="cashier-report-station" className="ui-input" value={filters.stationId} onChange={(event) => change({ stationId: event.target.value })}><option value="">Select Station</option>{data?.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
       {cashierSelection ? <div>
         <Label htmlFor="cashier-report-cashier">Cashier</Label>
-        <select id="cashier-report-cashier" className="ui-input" value={filters.cashierId ?? ''} disabled={loading || loadedFilters !== filters} onChange={(event) => change({ cashierId: event.target.value })}>
+        <select id="cashier-report-cashier" className="ui-input" value={filters.cashierId ?? ''} disabled={(!stationScoped && !filters.stationId) || loading || loadedFilters !== filters} onChange={(event) => change({ cashierId: event.target.value })}>
           <option value="">All Cashiers</option>
           {data?.cashierOptions?.map((cashier) => <option key={cashier.id} value={cashier.id}>{cashier.name}</option>)}
         </select>
       </div> : null}
     </div>
+    {!showReportDate && selectedRange.fromDate && selectedRange.toDate ? <ListPeriodSummary from={reportData?.filters.from ?? selectedRange.fromDate} to={reportData?.filters.to ?? selectedRange.toDate} /> : null}
     {error ? <Alert tone="warning">{error}</Alert> : null}
-    {loading ? <LoadingState label="Loading cashier report…" /> : !stationScoped && !filters.stationId ? <p className="cashier-report__empty">Select a Station to view cashier activity.</p> : loadedFilters === filters && data ? <CashierTables data={data} /> : null}
+    {loading ? <LoadingState label="Loading cashier report…" /> : !stationScoped && !filters.stationId ? <p className="cashier-report__empty">Select a Station to view cashier activity.</p> : reportData ? <CashierTables data={reportData} /> : null}
     </div>
   </>
 }
@@ -113,7 +121,7 @@ function CashierTables({ data }: { data: CashierReportData }) {
 
   return <article className="cashier-report__document">
     <header className="cashier-report__document-header">
-      <p><span>Transaction Date Range</span><strong>{formatManilaDate(data.filters.from)} – {formatManilaDate(data.filters.to)}</strong></p>
+      <p><span>Transaction Date Range</span><strong>{formatManilaDateRange(data.filters.from, data.filters.to)}</strong></p>
       <h2>Central Mindanao University</h2>
     </header>
     {data.cashiers.map((report) => <section className="cashier-report__cashier" key={report.cashier.id}>

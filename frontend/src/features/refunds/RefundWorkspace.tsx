@@ -17,7 +17,9 @@ import type { RefundDetail, RefundEligibility, RefundRecord } from '../../types/
 import { useAuth } from '../auth/AuthContext'
 import { RefundDraftDialog } from './RefundDraftDialog'
 import { pendingPayouts, pendingRefunds } from './refundIntents'
-import { cents, fundingLabel, payoutLabel, refundDocumentLabel, refundStatusLabel, refundStatusTone } from './refundPresentation'
+import { TransactionMetadata } from '../../components/ui/TransactionMetadata'
+import { RefundPayoutBadge } from './RefundPayoutBadge'
+import { cents, fundingLabel, refundDocumentLabel, refundStatusLabel, refundStatusTone } from './refundPresentation'
 import './refund.css'
 
 const amount = (value: string) => formatPrice(value)
@@ -36,7 +38,7 @@ const resultColumns: TableColumn<RefundDetail['items'][number]>[] = [
   </> }
 ]
 
-type WorkspaceProps = { order: OrderDetail; onPosted?: () => void }
+type WorkspaceProps = { order: OrderDetail; onPosted?: () => void; onActivity?: () => void }
 
 export function RefundWorkspace(props: WorkspaceProps) {
   const { currentUser } = useAuth()
@@ -44,7 +46,7 @@ export function RefundWorkspace(props: WorkspaceProps) {
   return <RefundSession key={[getAuthToken(), currentUser.id, currentUser.role, currentUser.station?.id].join(':')} {...props} />
 }
 
-function RefundSession({ order, onPosted }: WorkspaceProps) {
+function RefundSession({ order, onPosted, onActivity }: WorkspaceProps) {
   const { currentUser } = useAuth()
   const { showToast } = useToast()
   const isCash = order.paymentMethod === 'cash'
@@ -153,6 +155,7 @@ function RefundSession({ order, onPosted }: WorkspaceProps) {
   function posted(): void {
     refresh()
     onPosted?.()
+    onActivity?.()
     showToast('Refund recorded. Cash payout is pending.', 'success')
   }
 
@@ -170,8 +173,8 @@ function RefundSession({ order, onPosted }: WorkspaceProps) {
     { key: 'date', header: 'Date', render: (record) => date(record.refunded_at) },
     { key: 'amount', header: 'Refund', render: (record) => amount(record.refund_amount) },
     { key: 'processor', header: 'Processed By', render: (record) => record.processor_name },
-    { key: 'status', header: 'Refund Status', render: () => 'Recorded' },
-    { key: 'payout', header: 'Payout', render: (record) => payoutLabel[record.payout.status] },
+    { key: 'status', header: 'Refund Status', render: () => <Badge tone="info">RECORDED</Badge> },
+    { key: 'payout', header: 'Payout', render: (record) => <RefundPayoutBadge status={record.payout.status} /> },
     { key: 'view', header: 'Action', render: (record) =>
       <Button variant="outline" onClick={() => showDetail(record.id)}>View Details</Button> }
   ]
@@ -192,11 +195,11 @@ function RefundSession({ order, onPosted }: WorkspaceProps) {
     {isCash && !available && (remitted || !recovery) && denial ? <p className="page__field-help">{denial}</p> : null}
     {reviewError ? <Alert tone="warning">{reviewError}</Alert> : null}
     {mode === 'flow' ? <RefundDraftDialog order={order} eligibility={eligibility} initialRecord={initialRecord} onRefresh={refresh} onPosted={posted}
-      onConfirmed={() => showToast('Cash handover confirmation recorded.', 'success')}
+      onConfirmed={() => { onActivity?.(); showToast('Cash handover confirmation recorded.', 'success') }}
       onPrint={(record) => void print(record)} printBusy={printBusy} printError={error}
       onClose={initialRecord ? showHistory : () => setMode(null)} onHistory={showHistory}
       renderDetails={initialRecord ? (record) => <RefundDetailContent detail={record} /> : undefined} /> : null}
-    {mode === 'history' ? <Modal open title="Refund History" size="large" onClose={() => setMode(null)}>
+    {mode === 'history' ? <Modal open title="Refund History" size="large" onClose={() => { setMode(null); onActivity?.() }}>
       {loading ? <LoadingState label="Loading Refund history…" /> : error ? <Alert tone="error">{error}</Alert> : <>
         <div className="refund-history-table">
           <Table rows={rows} columns={historyColumns} rowKey={(record) => String(record.id)} emptyMessage="No Refunds recorded." />
@@ -218,18 +221,18 @@ function RefundSession({ order, onPosted }: WorkspaceProps) {
 function RefundDetailContent({ detail }: { detail: RefundDetail }) {
   const isCash = detail.payment_method === 'cash'
   return <div className="refund-dialog">
-    <dl className="refund-facts">
-      <div><dt>Original O.R.</dt><dd>{detail.or_number ?? 'â€”'}</dd></div><div><dt>Original Sale Date</dt><dd>{date(detail.ordered_at)}</dd></div>
-      <div><dt>Station</dt><dd>{detail.station_name}</dd></div><div><dt>Payment</dt><dd>{detail.payment_method === 'credit' ? 'Credit / Utang' : 'Cash'}</dd></div>
+    <TransactionMetadata>
+      <div><dt>O.R Number</dt><dd>{detail.or_number ?? 'â€”'}</dd></div><div><dt>Original Sale Date</dt><dd>{date(detail.ordered_at)}</dd></div>
+      <div><dt>Station</dt><dd>{detail.station_name}</dd></div><div><dt>Mode of Payment</dt><dd>{detail.payment_method === 'credit' ? 'Credit / Utang' : 'Cash'}</dd></div>
       {detail.misc_reference_number ? <div><dt>MISC Reference</dt><dd>{detail.misc_reference_number}</dd></div> : null}
       <div><dt>Refund Date</dt><dd>{date(detail.refunded_at)}</dd></div><div><dt>Processed By</dt><dd>{detail.processor_name}</dd></div>
-      <div><dt>Payout Status</dt><dd>{payoutLabel[detail.payout.status]}</dd></div>
+      <div><dt>Payout Status</dt><dd><RefundPayoutBadge status={detail.payout.status} /></dd></div>
       {detail.payout.funding_source ? <div><dt>Funding Source</dt><dd>{fundingLabel(detail.payout.funding_source)}</dd></div> : null}
       {detail.payout.paid_at ? <>
         <div><dt>Handover Confirmed By</dt><dd>{detail.payout.paid_by_name}</dd></div><div><dt>Confirmed At</dt><dd>{date(detail.payout.paid_at)}</dd></div>
         <div><dt>Handover Reference</dt><dd>{detail.payout.handover_reference}</dd></div>
       </> : null}
-    </dl>
+    </TransactionMetadata>
     {detail.payout.status === 'PENDING_PAYOUT' && !detail.payout.can_confirm ? <Alert tone="warning">Cash payout is still pending. Confirmation is unavailable in this session.</Alert> : null}
     <p className="refund-reason"><strong>Reason</strong><br />{detail.reason}</p>
     <Table rows={detail.items} columns={resultColumns} rowKey={(item) => String(item.order_item_id)} />

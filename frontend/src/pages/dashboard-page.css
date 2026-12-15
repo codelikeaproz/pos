@@ -4,10 +4,6 @@
 
 .dashboard-page__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .dashboard-sales-table.is-refreshing { opacity: .62; }
-.dashboard-page__kpi { display: grid; gap: 2px; min-width: 0; padding: var(--space-3); background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.dashboard-page__kpi-label { color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
-.dashboard-page__kpi strong { color: var(--color-brand-green); font-size: 1.1rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
-.dashboard-page__kpi small { margin-top: var(--space-1); color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
 .dashboard-page__refund-notice { display: grid; gap: var(--space-2); }
 .dashboard-page__refund-notice :is(p, dl, dd) { margin: 0; }
 .dashboard-page__refund-notice dl { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
@@ -18,7 +14,6 @@
 .dashboard-page__operations h2 { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-label); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .dashboard-page__secondary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .dashboard-page__secondary--manager { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
-.dashboard-page__kpi--warning { border-left: 3px solid var(--color-warning); }
 .dashboard-page__stock-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .dashboard-page__stock-counts > div { display: grid; }
 .dashboard-page__stock-counts > div + div { border-inline-start: 1px solid var(--color-border); padding-inline-start: var(--space-2); }

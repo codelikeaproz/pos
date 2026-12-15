@@ -32,7 +32,7 @@ export async function confirmRefundPayout(refundId: number, body: PayoutIntent):
 export function loadPendingRefundPayouts(page: number, search: string, stationId: string, signal: AbortSignal) {
   const params = new URLSearchParams({ page: String(page), search })
   if (stationId) params.set('station_id', stationId)
-  return apiRequest<{ data: RefundRecord[]; meta: { current_page: number; last_page: number } }>(
+  return apiRequest<{ data: RefundRecord[]; meta: { current_page: number; last_page: number; total: number } }>(
     '/api/refunds/pending-payouts?' + params, { signal }
   )
 }

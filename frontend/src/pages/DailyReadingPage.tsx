@@ -6,7 +6,8 @@ import { Input } from '../components/ui/Input'
 import { Label } from '../components/ui/Label'
 import { Table, type TableColumn } from '../components/ui/Table'
 import { useAuth } from '../features/auth/AuthContext'
-import { currentManilaDateTimeLocal, formatManilaDate } from '../lib/dateTime'
+import { currentManilaDateTimeLocal } from '../lib/dateTime'
+import { ListPeriodSummary } from '../components/ui/ListPeriodSummary'
 import { AppIcons, iconSize } from '../lib/icons'
 import { canAccessWorkspaceRoute } from '../lib/navigation'
 import { apiRequest, getUserFacingApiMessage } from '../services/apiClient'
@@ -137,6 +138,7 @@ export function DailyReadingPage() {
           ) : <Input id="reading-station" disabled value={currentUser?.station?.name ?? 'Not assigned'} />}
         </div>
       </div>
+      {validRange ? <ListPeriodSummary from={report?.from ?? from} to={report?.to ?? to} /> : null}
       {stationError ? <Alert tone="error">{stationError} <Button variant="outline" onClick={() => setStationRetry((value) => value + 1)}>Retry Stations</Button></Alert> : null}
       {!admin && !currentUser?.station ? <Alert tone="error">This account is not assigned to a Station.</Alert> : null}
       {!validRange ? <Alert tone="error">Choose a valid date range ending today or earlier.</Alert> : null}
@@ -144,12 +146,7 @@ export function DailyReadingPage() {
       {canLoad && !current ? <LoadingState label="Loading Daily Reading…" /> : null}
       {current?.error ? <Alert tone="error">{current.error}</Alert> : null}
       {feedback ? <Alert tone={feedback.status === 'cancelled' ? 'info' : feedback.status}>{feedback.message}</Alert> : null}
-      {report ? (
-        <div>
-          <p>{formatManilaDate(report.from)} – {formatManilaDate(report.to)}</p>
-          <Table columns={columns} rows={dailyReadingRows(report)} rowKey={(row) => row.key} />
-        </div>
-      ) : null}
+      {report ? <Table columns={columns} rows={dailyReadingRows(report)} rowKey={(row) => row.key} /> : null}
     </section>
   )
 }

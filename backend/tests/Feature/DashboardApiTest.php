@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\Order;
+use App\Models\OrderItemVoid;
 use App\Models\Production;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Date;
 use Laravel\Sanctum\Sanctum;
@@ -116,6 +118,29 @@ class DashboardApiTest extends TestCase
         $this->getJson('/api/dashboard?search=CASH-11')->assertOk()->assertJsonPath('orders.meta.total', 1);
         $this->getJson('/api/dashboard?per_page=15')->assertUnprocessable();
         Date::setTestNow();
+    }
+
+    public function test_dashboard_void_sales_match_full_and_partial_voids_for_the_selected_manila_day_and_station(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-10 10:00:00', 'Asia/Manila'));
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        $otherStation = Station::query()->create(['name' => 'Gate', 'location' => 'Gate']);
+        $cashier = User::factory()->endUser()->create(['station_id' => $station->id]);
+        $this->order($station, $cashier, 'FULL-VOID', '2026-10-09 16:00:00', 'cash', '30.00')->update(['status' => 'VOIDED']);
+        $this->order($station, $cashier, 'OLD-VOID', '2026-10-09 15:59:59', 'cash', '100.00')->update(['status' => 'VOIDED']);
+        $this->order($otherStation, $cashier, 'OTHER-VOID', '2026-10-09 16:05:00', 'cash', '10.00')->update(['status' => 'VOIDED']);
+        $partial = $this->order($station, $cashier, 'PARTIAL-VOID', '2026-10-09 16:05:00', 'cash', '50.00');
+        $partial->update(['status' => 'PARTIALLY_VOIDED']);
+        $item = Item::query()->create(['item_code' => 'RICE', 'name' => 'Rice', 'units_backup' => 'cup', 'unit' => 'cup']);
+        $line = $partial->orderItems()->create(['item_id' => $item->id, 'item_code' => 'RICE', 'item_name' => 'Rice',
+            'unit' => 'cup', 'quantity' => '2.00', 'unit_price' => '25.00', 'subtotal' => '50.00']);
+        OrderItemVoid::query()->create(['order_id' => $partial->id, 'order_item_id' => $line->id, 'quantity' => '1.00', 'amount' => '25.00',
+            'reason' => 'Test void', 'voided_by_id' => $cashier->id, 'voided_at' => now()]);
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('summary.voidSales', '65.00');
+        $this->getJson("/api/dashboard?station_id={$station->id}&payment_method=credit")->assertOk()
+            ->assertJsonPath('summary.voidSales', '55.00')->assertJsonPath('summary.sales', '25.00');
     }
 
     private function order(Station $station, User $cashier, string $number, string $time, string $method, string $total, ?Customer $customer = null): Order

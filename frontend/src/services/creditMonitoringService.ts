@@ -1,3 +1,4 @@
+import type { DateRangePaginationMeta } from '../types/pagination'
 import { apiRequest } from './apiClient'
 import type { CreditMonitoringList, CreditOrder } from '../types/creditMonitoring'
 
@@ -8,8 +9,8 @@ export async function loadCreditMonitoring(search: string, fromDate: string, toD
   if (toDate) params.set('to_date', toDate)
   if (customerSort) params.set('customer_sort', customerSort)
   if (status) params.set('status', status)
-  const response = await apiRequest<{ data: CreditOrder[]; meta: { current_page: number; last_page: number; total: number }; totalOutstanding: string; reconciliation: CreditMonitoringList['reconciliation'] }>(`/api/credit-monitoring?${params}`, { signal })
-  return { orders: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total, totalOutstanding: response.totalOutstanding, reconciliation: response.reconciliation }
+  const response = await apiRequest<{ data: CreditOrder[]; meta: DateRangePaginationMeta; totalOutstanding: string; reconciliation: CreditMonitoringList['reconciliation'] }>(`/api/credit-monitoring?${params}`, { signal })
+  return { orders: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total, matchingRange: response.meta.date_range, totalOutstanding: response.totalOutstanding, reconciliation: response.reconciliation }
 }
 
 export async function loadCreditOrder(id: number, signal?: AbortSignal): Promise<CreditOrder> { return (await apiRequest<{ order: CreditOrder }>(`/api/credit-orders/${id}`, { signal })).order }

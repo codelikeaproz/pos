@@ -112,9 +112,11 @@ class CreditMonitoringController extends Controller
             ]);
         }
 
+        $dateRange = $this->matchingDateRange($orders, 'ordered_at');
         $page = $orders->paginate($this->pageSize($request))->withQueryString();
 
         return CreditMonitoringResource::collection($page)->additional([
+            'meta' => ['date_range' => $dateRange],
             'totalOutstanding' => $totalAmount, 'totalAmount' => $totalAmount, 'reconciliation' => $reconciliation,
         ])->response();
     }

@@ -1,3 +1,4 @@
+import type { DateRangePaginationMeta } from '../types/pagination'
 import { apiRequest } from './apiClient'
 import type { OrderDetail, OrderHistoryList, OrderHistoryRow } from '../types/order'
 
@@ -14,8 +15,8 @@ function query(filters: OrderFilters): URLSearchParams {
 }
 
 async function loadHistory(endpoint: string, filters: OrderFilters, signal?: AbortSignal): Promise<OrderHistoryList> {
-  const response = await apiRequest<{ data: OrderHistoryRow[]; meta: { current_page: number; last_page: number; total: number } }>(`${endpoint}?${query(filters)}`, { signal })
-  return { orders: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total }
+  const response = await apiRequest<{ data: OrderHistoryRow[]; meta: DateRangePaginationMeta }>(`${endpoint}?${query(filters)}`, { signal })
+  return { orders: response.data, currentPage: response.meta.current_page, lastPage: response.meta.last_page, total: response.meta.total, matchingRange: response.meta.date_range }
 }
 
 export function loadOrderHistory(filters: OrderFilters, signal?: AbortSignal): Promise<OrderHistoryList> {

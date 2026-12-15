@@ -44,7 +44,8 @@ class OrderHistoryApiTest extends TestCase
         $other = $this->order($secondStation, $secondCashier, 'OTHER-001', '2026-09-02 08:00:00');
         Sanctum::actingAs($firstCashier);
 
-        $this->getJson("/api/orders?station_id={$secondStation->id}")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->id);
+        $this->getJson("/api/orders?station_id={$secondStation->id}")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->id)
+            ->assertJsonPath('meta.date_range', ['from' => '2026-09-01', 'to' => '2026-09-01']);
         $this->getJson("/api/orders/{$own->id}")->assertOk();
         $this->getJson("/api/orders/{$other->id}")->assertNotFound();
     }
@@ -67,10 +68,12 @@ class OrderHistoryApiTest extends TestCase
         Sanctum::actingAs(User::factory()->admin()->create());
 
         foreach (['BRAVO', $secondCashier->name, $secondStation->name] as $search) {
-            $this->getJson('/api/orders?search='.urlencode($search))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $target->id);
+            $this->getJson('/api/orders?search='.urlencode($search))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $target->id)
+                ->assertJsonPath('meta.date_range', ['from' => '2026-09-15', 'to' => '2026-09-15']);
         }
         $this->getJson('/api/orders?from_date=2026-09-10&to_date=2026-09-20&search=BRAVO')->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/orders?from_date=2026-09-16')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/orders?from_date=2026-09-16')->assertOk()->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.date_range', ['from' => null, 'to' => null]);
         $this->getJson('/api/orders?to_date=2026-09-10')->assertOk()->assertJsonCount(1, 'data');
     }
 
@@ -80,6 +83,8 @@ class OrderHistoryApiTest extends TestCase
         $order = $this->order($station, $cashier, 'ORD-MANILA-MIDNIGHT', '2026-09-30 16:30:00');
         Sanctum::actingAs(User::factory()->admin()->create());
 
+        $this->getJson('/api/orders')->assertOk()
+            ->assertJsonPath('meta.date_range', ['from' => '2026-10-01', 'to' => '2026-10-01']);
         $this->getJson('/api/orders?from_date=2026-10-01&to_date=2026-10-01')
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $order->id);
         $this->getJson('/api/orders?from_date=2026-09-30&to_date=2026-09-30')
@@ -93,8 +98,10 @@ class OrderHistoryApiTest extends TestCase
             $this->order($station, $cashier, "ORD-{$number}", '2026-09-'.str_pad((string) $number, 2, '0', STR_PAD_LEFT).' 08:00:00');
         }
         Sanctum::actingAs(User::factory()->admin()->create());
+        $range = ['from' => '2026-09-01', 'to' => '2026-09-11'];
         $this->getJson('/api/orders')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('data.0.orderNumber', 'ORD-11')
-            ->assertJsonPath('meta.total', 11)->assertJsonPath('meta.last_page', 2);
+            ->assertJsonPath('meta.total', 11)->assertJsonPath('meta.last_page', 2)->assertJsonPath('meta.date_range', $range);
+        $this->getJson('/api/orders?page=2')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.date_range', $range);
     }
 
     public function test_details_use_historical_snapshots_and_expose_no_credentials(): void

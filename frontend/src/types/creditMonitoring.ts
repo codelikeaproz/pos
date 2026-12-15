@@ -1,3 +1,5 @@
+import type { MatchingDateRange } from './pagination'
+
 export type CreditOrder = {
   id: number
   orderNumber: string
@@ -53,6 +55,7 @@ export type CreditMonitoringList = {
   currentPage: number
   lastPage: number
   total: number
+  matchingRange?: MatchingDateRange
   totalOutstanding: string
   reconciliation?: CreditReconciliation
 }

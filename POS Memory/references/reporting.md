@@ -1,5 +1,7 @@
 # Reporting Context
 
+Sales Report uses a shared Dashboard-style KPI card layout. The first row is Total Net Sales, Cash / Product Sale, Customer Receivable, and MISC. The second row is Sales Before Refunds, Senior Discounts, Void Sales, and Refunds. The amounts and counts use the existing report response. Export Excel retains the workbook contract and uses the standard primary action with a spreadsheet icon.
+
 Admin and Manager Sales Overview displays Today’s Net Sales and separate Refunds Posted Today and Sales Before Refunds cards. The amounts retain their current Manila date basis and Station authorization.
 
 [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] uses Total Net Sales on screen and in Excel. Technical cash timing and historical debt totals are preserved in relevant Refund details and the supporting Payout Reconciliation worksheet.
@@ -17,6 +19,8 @@ Phase 10.29O.4D counts Manager Credit Payments in Accounting collections for the
 Accounting Sales Report and Excel exports use the authenticated Station for metadata, totals, and rows. Cashier Report uses the recorded Order Station, including Orders from cashiers transferred afterward.
 
 Admin and Manager Dashboard cards reconcile with Daily Reading for the same Station and Manila date. They include eligible Cash and Credit MISC in the MISC card only. The Dashboard table retains regular sale history including fully voided rows, with a separate row count and table-only Payment Method filter. Sales Report and Cashier Report retain their own existing populations.
+
+The Admin Dashboard includes a Void Sales card for the value removed by full and partial voids on orders from the current Manila business date, scoped to the selected Station or All Stations.
 
 ## Read
 
@@ -42,6 +46,7 @@ Admin and Manager Dashboard cards reconcile with Daily Reading for the same Stat
 - Credit payments are collections against existing sales and never increase Sales Report revenue; Accounting collection KPIs read `credit_payments` separately.
 - MISC Orders have separate read-only history and retain their distinct category in Sales Report/export and Daily Reading. Dashboard Product Sales excludes MISC. Cashier Report includes its actual item lines. Inventory quantity continues to reflect the original sale movements.
 - Cashier Report is Station-scoped and Manila-period-aware. It renders one table per historical Cashier using Order Item snapshots and void rows from regular and MISC Cash and Credit / Utang sales.
+- The full Cashier Report opens on All Cashiers. Admin, Manager, Accounting, and Costing can select a single cashier to display and print that cashier’s report. Choices come from active cashiers at the authorized Station and cashiers with qualifying historical activity there for the selected period.
 - Item rows retain the historical Unit Price and subtract recorded void quantities and amounts from stored line values. Each cashier group shows the sum of displayed amounts as Subtotal, the stored Senior Discounts counted once per eligible Order, and the existing net Total. Order-level discounts remain separate from item rows.
 - PDF, CSV, formal report printing, advanced charts, and comparative analytics remain deferred.
 # Daily Reading reconciliation
@@ -51,3 +56,11 @@ See [[references/daily-reading]] for the separate Station/day report. For the sa
 ## Phase 10.29O.6
 
 Daily Reading presents pre-discount amounts after applicable voids, Subtotal, the count and amount of stored Senior Discounts, and the unchanged net TOTAL. Daily Reading, Cashier Report, Credit Monitoring and POS receipts share a Manila timestamp and actual page numbering in Courier New. See [[phases/10.29O.6-stakeholder-feedback-print-standardization/CONTEXT|Phase 10.29O.6]].
+
+Credit Monitoring, Daily Reading, and Cashier Report print the supplied CMU logo at 28 mm wide on the left beside three lines in 12 pt Arial identifying the Republic of the Philippines, Central Mindanao University in bold, and Musuan, Maramag, Bukidnon. A light gray 0.5 px rule sits 1.5 px below this heading, above the centered TIN 621-400-00 and report title. Station and Business Period appear below, aligned left.
+
+Those three printed reports end with a dashed rule and one centered, italic “Nothing Follows” below the final content.
+
+Credit Monitoring, O.R. Transactions, MISC Orders, Sale Remittance, Production, and Spoilage default to This Month so the selected bounds are visible even for empty lists. Transaction History and POS F6/F7 default to All Dates. Today, Yesterday, This Week, and This Month use Manila dates, with Monday as the start of the week. Custom reveals From and To. Sales Report, Cashier Report, and Daily Reading retain their default periods and show the selected dates before report data loads. Spoilage filters use the stored incident date and preserve Station scope.
+
+List summaries show the record count on the left and the period on the right. On-screen period dates use uppercase month abbreviations, for example DEC 1, 2026 to DEC 8, 2026. All Dates shows the earliest and latest Manila dates across matching records in the authorized scope, independent of pagination. With no matches the summary shows All Dates. A dated filter shows its selected bounds even when there are no matches. Production uses the recorded Production Date or the Manila delivery date for legacy records. Individual transaction rows continue to show their recorded time.

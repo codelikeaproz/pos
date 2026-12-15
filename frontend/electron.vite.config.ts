@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
@@ -26,7 +27,10 @@ function apiConnectionPolicy(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   main: {
-    define: { CREDIT_REPORT_API_BASE: JSON.stringify(loadEnv(mode, process.cwd()).VITE_API_BASE_URL ?? '') },
+    define: {
+      CREDIT_REPORT_API_BASE: JSON.stringify(loadEnv(mode, process.cwd()).VITE_API_BASE_URL ?? ''),
+      CMU_REPORT_LOGO: JSON.stringify(`data:image/png;base64,${readFileSync(resolve(__dirname, 'public/cmulogo.png')).toString('base64')}`)
+    },
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {

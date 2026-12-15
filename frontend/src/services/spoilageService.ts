@@ -1,12 +1,15 @@
+import type { DateRangePaginationMeta } from '../types/pagination'
 import { apiRequest } from './apiClient'
 import type { Spoilage, SpoilageList, SpoilageOptions } from '../types/spoilage'
 
-export async function loadSpoilages(search: string, stationId: string, page: number, perPage: number, signal?: AbortSignal): Promise<SpoilageList> {
+export async function loadSpoilages(search: string, stationId: string, page: number, perPage: number, { fromDate, toDate }: { fromDate: string; toDate: string }, signal?: AbortSignal): Promise<SpoilageList> {
   const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
   if (search) params.set('search', search)
   if (stationId) params.set('station_id', stationId)
-  const result = await apiRequest<{ data: Spoilage[]; meta: { current_page: number; last_page: number; total: number } }>(`/api/spoilages?${params}`, { signal })
-  return { spoilages: result.data, currentPage: result.meta.current_page, lastPage: result.meta.last_page, total: result.meta.total }
+  if (fromDate) params.set('from_date', fromDate)
+  if (toDate) params.set('to_date', toDate)
+  const result = await apiRequest<{ data: Spoilage[]; meta: DateRangePaginationMeta }>(`/api/spoilages?${params}`, { signal })
+  return { spoilages: result.data, currentPage: result.meta.current_page, lastPage: result.meta.last_page, total: result.meta.total, matchingRange: result.meta.date_range }
 }
 
 export function loadSpoilageOptions(stationId: string, search: string, signal?: AbortSignal): Promise<SpoilageOptions> {

@@ -1,7 +1,9 @@
+import type { MatchingDateRange } from './pagination'
+
 export type OrderParty = { id: number; name: string }
 export type OrderStatus = 'COMPLETED' | 'PARTIALLY_VOIDED' | 'VOIDED'
 export type OrderHistoryRow = { id: number; transactionType: 'SALE' | 'MISC'; orderNumber: string | null; orNumber: string | null; orderedAt: string; station: OrderParty; cashier: OrderParty; customer: OrderParty | null; paymentMethod: string; miscReferenceNumber: string | null; miscPayerName: string | null; miscDescription: string | null; status: OrderStatus; discountAmount: string; totalAmount: string; voidAmount: string; netAmount: string; remittedAt: string | null }
-export type OrderHistoryList = { orders: OrderHistoryRow[]; currentPage: number; lastPage: number; total: number }
+export type OrderHistoryList = { orders: OrderHistoryRow[]; currentPage: number; lastPage: number; total: number; matchingRange?: MatchingDateRange }
 export type OrderDetail = OrderHistoryRow & {
   hasRefunds: boolean
   refundAmount: string

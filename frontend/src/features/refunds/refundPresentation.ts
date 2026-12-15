@@ -3,16 +3,16 @@ import { ApiError } from '../../services/apiClient'
 import type { RefundFunding, RefundRecord, RefundStatus } from '../../types/refund'
 
 export const refundStatusLabel: Record<Exclude<RefundStatus, 'NOT_REFUNDED'>, string> = {
-  PARTIALLY_REFUNDED: 'Partially Refunded',
-  FULLY_REFUNDED: 'Fully Refunded'
+  PARTIALLY_REFUNDED: 'PARTIALLY REFUNDED',
+  FULLY_REFUNDED: 'FULLY REFUNDED'
 }
 
-export const payoutLabel: Record<RefundRecord['payout']['status'], string> = {
-  NOT_REQUIRED: 'Payout Not Required',
-  PENDING_PAYOUT: 'Pending Payout',
-  PAID_OUT: 'Paid Out',
-  UNRECORDED: 'Payout Requires Review'
-}
+export const payoutStatus = {
+  PAID_OUT: { label: 'COMPLETE', tone: 'success' },
+  PENDING_PAYOUT: { label: 'PENDING', tone: 'warning' },
+  NOT_REQUIRED: { label: 'NO CASH PAYOUT', tone: 'neutral' },
+  UNRECORDED: { label: 'NEEDS REVIEW', tone: 'warning' }
+} as const satisfies Record<RefundRecord['payout']['status'], { label: string; tone: string }>
 
 export const refundStatusTone = {
   PARTIALLY_REFUNDED: 'warning',

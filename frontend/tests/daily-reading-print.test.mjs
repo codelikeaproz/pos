@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { buildSync } from 'esbuild'
 
+const logo = 'data:image/png;base64,' + readFileSync(new URL('../public/cmulogo.png', import.meta.url)).toString('base64')
 const source = buildSync({
   entryPoints: [fileURLToPath(new URL('../electron/ipc/dailyReadingDocument.ts', import.meta.url))],
-  bundle: true, format: 'esm', write: false
+  bundle: true, format: 'esm', write: false, define: { CMU_REPORT_LOGO: JSON.stringify(logo) }
 }).outputFiles[0].text
 const { dailyReadingDocument } = await import(`data:text/javascript,${encodeURIComponent(source)}`)
 
@@ -27,7 +29,15 @@ const fixture = () => ({
 
 test('renders the supplied report snapshot with independent Manila print time', () => {
   const html = dailyReadingDocument(fixture(), new Date('2026-12-09T01:30:00Z'))
-  for (const value of ['CENTRAL MINDANAO UNIVERSITY', 'UNIVERSITY HOMESTAY', 'DAILY READING', 'Main Gate', 'Business Period: Dec 4, 2026 – Dec 4, 2026',
+  assert.ok(html.includes(`class="report-header__logo" src="${logo}"`))
+  assert.match(html, /<div>Republic of the Philippines<\/div>\s*<div><strong>CENTRAL MINDANAO UNIVERSITY<\/strong><\/div>\s*<div>Musuan, Maramag, Bukidnon<\/div>/)
+  assert.match(html, /\.report-header__identity[^}]+font: 400 12pt\/1\.2 Arial, sans-serif[^}]+margin-bottom: 1\.5px/)
+  assert.match(html, /\.report-header__logo[^}]+width: 28mm/)
+  assert.match(html, /\.report-header > hr[^}]+border-top: 1px solid #777[^}]+transform: scaleY\(0\.5\)/)
+  assert.match(html, /<hr>\s*<p>TIN: 621-400-00<\/p>\s*<h1>DAILY READING<\/h1>/)
+  assert.match(html, /\.report-end hr[^}]+border-top: 1pt dashed/)
+  assert.match(html, /<\/tfoot><\/table>\s*<p>Currency: PHP<\/p>\s*<div class="report-end"><hr><em>Nothing Follows<\/em><\/div>\s*<\/html>$/)
+  for (const value of ['Main Gate', 'Business Period: Dec 4, 2026 – Dec 4, 2026',
     'Cash / Product Sale', 'Customer Receivable', 'MISC', 'TOTAL', '166', '10,359.00', '5,350.00', '630.00',
     '188', '16,339.00', 'Subtotal', 'Senior Discounts', 'Date and Time Printed: December 9, 2026 – 9:30 AM', 'Currency: PHP']) {
     assert.ok(html?.includes(value), value)
@@ -40,7 +50,8 @@ test('escapes station names and uses fixed report labels', () => {
   payload.report.total.label = '<img src=x onerror=bad()>'
   const html = dailyReadingDocument(payload)
   assert.ok(html?.includes('&lt;script&gt;bad()&lt;/script&gt;'))
-  assert.doesNotMatch(html, /<script|<img/)
+  assert.equal(/<script|<[^>]+\sonerror=/.test(html), false)
+  assert.equal(html.match(/<img\b/g)?.length, 1)
 })
 
 test('rejects invalid payloads before a document is generated', () => {

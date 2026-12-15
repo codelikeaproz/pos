@@ -1,9 +1,10 @@
+import { ListPeriodSummary } from '../components/ui/ListPeriodSummary'
+import { DatePeriodFilter, useDatePeriod } from '../components/ui/DatePeriodFilter'
 import { useSearchParams } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
-import { Input } from '../components/ui/Input'
 import { Label } from '../components/ui/Label'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { SearchField } from '../components/ui/SearchField'
@@ -29,8 +30,8 @@ export function OrTransactionsPage() {
   const initialSearch = params.get('search') ?? ''
   const [searchInput, setSearchInput] = useState(initialSearch)
   const [search, setSearch] = useState(initialSearch)
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
+  const datePeriod = useDatePeriod('this_month')
+  const { fromDate, toDate } = datePeriod
   const [stationId, setStationId] = useState(() => stationScoped ? '' : params.get('station_id') ?? '')
   const [customerSort, setCustomerSort] = useState<CustomerSort>('')
   const [stations, setStations] = useState<InventoryOption[]>([])
@@ -40,6 +41,8 @@ export function OrTransactionsPage() {
   const [error, setError] = useState<string | null>(null)
   const [detail, setDetail] = useState<OrderDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [pendingRevision, setPendingRevision] = useState(0)
+  const refreshPending = () => setPendingRevision((revision) => revision + 1)
   const detailAbort = useRef<AbortController | null>(null)
 
   useEffect(() => () => detailAbort.current?.abort(), [])
@@ -81,17 +84,16 @@ export function OrTransactionsPage() {
   const filtered = Boolean(search || fromDate || toDate || stationId)
 
   return <section className="page transactions-page">
-    <header className="page__header"><div><h1 className="page__title">O.R Transactions</h1><p className="page__description">Review completed POS Orders and their Refund history.</p></div><PendingRefundPayouts stationId={stationId} initiallyOpen={params.get('pending_refunds') === '1'} onView={(id, isMisc) => void view(id, isMisc)} /></header>
+    <header className="page__header"><div><h1 className="page__title">O.R Transactions</h1><p className="page__description">Review completed POS Orders and their Refund history.</p></div><PendingRefundPayouts key={stationId} stationId={stationId} revision={pendingRevision} initiallyOpen={params.get('pending_refunds') === '1'} onView={(id, isMisc) => void view(id, isMisc)} /></header>
     <div className="transaction-filters page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search Order number, Customer, Station, or Cashier..." label="Search O.R transactions" className="transaction-search" />
       {!stationScoped ? <div><Label htmlFor="or-station">Station</Label><select id="or-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
-      <div><Label htmlFor="or-from-date">From</Label><Input id="or-from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div>
-      <div><Label htmlFor="or-to-date">To</Label><Input id="or-to-date" type="date" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} /></div>
+      <DatePeriodFilter id="or-period" value={datePeriod.value} onChange={(value) => { datePeriod.setValue(value); setPage(1) }} />
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
-    <div className="transaction-summary">{list.total} O.R transaction{list.total === 1 ? '' : 's'}</div>
+    <ListPeriodSummary total={!loading && !error ? list.total : undefined} label="O.R transaction" from={fromDate} to={toDate} matchingRange={list.matchingRange} />
     {loading ? <LoadingState label="Loading O.R transactions…" /> : <OrTransactionTable orders={list.orders} emptyMessage={filtered ? 'No O.R transactions found.' : 'No completed transactions yet.'} customerSort={customerSort} onCustomerSort={(value) => { setCustomerSort(value); setPage(1) }} onView={(order) => void view(order.id)} />}
     {!loading ? <Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="O.R Transaction" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /> : null}
-    <Modal open={detail !== null || detailLoading} title="O.R Transaction Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>{detailLoading ? <LoadingState label="Loading transaction details…" /> : detail ? <OrderDetailView order={detail} showOrNumber refunds /> : null}</Modal>
+    <Modal open={detail !== null || detailLoading} title="O.R Transaction Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null); refreshPending() }}>{detailLoading ? <LoadingState label="Loading transaction details…" /> : detail ? <OrderDetailView order={detail} showOrNumber refunds onRefundActivity={refreshPending} /> : null}</Modal>
   </section>
 }

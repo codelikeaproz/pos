@@ -97,10 +97,12 @@ class OrderController extends Controller
             ->when(isset($validated['customer_sort']), fn ($query) => $query->orderBy(
                 Customer::query()->select('first_name')->whereColumn('customers.id', 'orders.customer_id'),
                 $validated['customer_sort']
-            ))
-            ->orderByDesc('ordered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+            ));
 
-        return OrderHistoryResource::collection($orders)->response();
+        $dateRange = $this->matchingDateRange($orders, 'ordered_at');
+        $page = $orders->orderByDesc('ordered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+
+        return OrderHistoryResource::collection($page)->additional(['meta' => ['date_range' => $dateRange]])->response();
     }
 
     public function show(Request $request, Order $order): JsonResponse

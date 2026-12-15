@@ -1,0 +1,5 @@
+.kpi-card { display: grid; gap: 2px; min-width: 0; padding: var(--space-3); background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.kpi-card__label { color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
+.kpi-card strong { color: var(--color-brand-green); font-size: 1.1rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.kpi-card small { margin-top: var(--space-1); color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
+.kpi-card--warning { border-left: 3px solid var(--color-warning); }

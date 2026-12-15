@@ -1,18 +1,17 @@
-.sales-report__summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
-.sales-report__summary article { display: grid; gap: 2px; padding: var(--space-3); background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.sales-report__summary span, .sales-report__summary small { color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
-.sales-report__summary strong { color: var(--color-brand-green); font-size: 1.1rem; overflow-wrap: anywhere; }
-.sales-report__adjustments {
-  grid-column: 1 / -1;
-  justify-self: start;
-  box-sizing: border-box;
-  inline-size: min(100%, 70rem);
-  max-inline-size: 100%;
-  min-inline-size: 0;
+.sales-report-page { container-type: inline-size; }
+.sales-report__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--space-3);
 }
-.sales-report__adjustment-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2) 0; }
-.sales-report__adjustment-values > div { display: grid; gap: var(--space-1); min-inline-size: 0; padding-inline: var(--space-3); }
-.sales-report__adjustment-values > div + div { border-inline-start: 1px solid var(--color-border);  }
+.sales-report__summary .kpi-card { align-content: start; }
+@container (min-width: 60rem) {
+  .sales-report__summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 27rem) {
+  .sales-report__summary { grid-template-columns: 1fr; }
+}
 .sales-report__transactions { min-width: 0; padding: var(--space-4); background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .sales-report__transactions-head { margin-bottom: var(--space-3); }
 .sales-report__transactions-head h2 { margin: 0; color: var(--color-brand-green); font-size: var(--font-size-section); }
@@ -42,15 +41,3 @@
   font-weight: 600;
 }
 .sales-report__refund-total dd { margin: 0; color: var(--color-brand-green); white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (max-width: 1100px) { .sales-report__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .sales-report__summary { grid-template-columns: 1fr; } }
-
-.sales-report__adjustments h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-section); color: var(--color-brand-green); }
-.sales-report__reconciliation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
-.sales-report__reconciliation dt { color: var(--color-text-secondary); font-size: var(--font-size-secondary); }
-.sales-report__reconciliation dd { margin: var(--space-1) 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-@media (max-width: 530px) {
-  .sales-report__reconciliation { grid-template-columns: 1fr; }
-  .sales-report__reconciliation > div { display: flex; justify-content: space-between; gap: var(--space-2); }
-  .sales-report__reconciliation dd { margin: 0; }
-}

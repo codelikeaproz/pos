@@ -1,8 +1,9 @@
+import { ListPeriodSummary } from '../components/ui/ListPeriodSummary'
+import { DatePeriodFilter, useDatePeriod } from '../components/ui/DatePeriodFilter'
 import { useCallback, useEffect, useState } from 'react'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
-import { Input } from '../components/ui/Input'
 import { Label } from '../components/ui/Label'
 import { SearchField } from '../components/ui/SearchField'
 import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
@@ -23,8 +24,8 @@ export function TransactionsPage() {
   const [list, setList] = useState(EMPTY)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
+  const datePeriod = useDatePeriod()
+  const { fromDate, toDate } = datePeriod
   const [stationId, setStationId] = useState('')
   const [stations, setStations] = useState<InventoryOption[]>([])
   const [page, setPage] = useState(1)
@@ -48,7 +49,7 @@ export function TransactionsPage() {
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError(null)
-    try { setList(await loadOrderHistory({ search, fromDate, toDate, stationId, page, perPage: pageSize }, signal)) }
+    try { const result = await loadOrderHistory({ search, fromDate, toDate, stationId, page, perPage: pageSize }, signal); if (!signal?.aborted) setList(result) }
     catch (loadError) { if (!signal?.aborted) { setList(EMPTY); setError(getUserFacingApiMessage(loadError)) } }
     finally { if (!signal?.aborted) setLoading(false) }
   }, [fromDate, page, pageSize, search, stationId, toDate])
@@ -69,11 +70,10 @@ export function TransactionsPage() {
     <div className="transaction-filters page-filter-bar">
       <SearchField value={searchInput} onChange={setSearchInput} onClear={() => { setSearchInput(''); setSearch(''); setPage(1) }} placeholder="Search order number, cashier, or Station..." label="Search transactions" className="transaction-search" />
       {currentUser?.role === 'admin' ? <div><Label htmlFor="history-station">Station</Label><select id="history-station" className="ui-input" value={stationId} onChange={(event) => { setStationId(event.target.value); setPage(1) }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></div> : null}
-      <div><Label htmlFor="from-date">From</Label><Input id="from-date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} /></div>
-      <div><Label htmlFor="to-date">To</Label><Input id="to-date" type="date" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} /></div>
+      <DatePeriodFilter id="history-period" value={datePeriod.value} onChange={(value) => { datePeriod.setValue(value); setPage(1) }} />
     </div>
     {error ? <Alert tone="warning">{error}</Alert> : null}
-    <div className="transaction-summary">{list.total} transaction{list.total === 1 ? '' : 's'}</div>
+    <ListPeriodSummary total={!loading && !error ? list.total : undefined} label="transaction" from={fromDate} to={toDate} matchingRange={list.matchingRange} />
     {loading ? <LoadingState label="Loading transactions…" /> : <TransactionTable orders={list.orders} emptyMessage={filtered ? 'No transactions found.' : 'No transactions yet.'} onView={(order) => void view(order)} />}
     {!loading && <Pagination currentPage={list.currentPage} lastPage={list.lastPage} label="Transaction" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} />}
     <Modal open={detail !== null || detailLoading} title="Order Details" size="large" onClose={() => { if (!detailLoading) setDetail(null) }}>{detailLoading ? <LoadingState label="Loading order details…" /> : detail ? <OrderDetailView order={detail} /> : null}</Modal>

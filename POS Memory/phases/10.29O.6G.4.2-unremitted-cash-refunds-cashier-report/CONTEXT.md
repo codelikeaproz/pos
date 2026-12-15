@@ -1,5 +1,21 @@
 # Phase 10.29O.6G.4.2 — Unremitted Cash Refunds and Cashier Report
 
+## Reporting and print layout closeout
+
+The developer accepted the final report print layout on December 15, 2026. Credit Monitoring, Daily Reading, and Cashier Report share a left-aligned 28 mm CMU logo from `frontend/public/cmulogo.png` and three 12 pt Arial lines, with the university name in bold. A 0.5 px light gray rule sits 1.5 px below the heading. The TIN and report title are centered. Station and Business Period are left-aligned. The closing dashed rule and italic *Nothing Follows* appear once after each report's content. Manila print timestamps and pagination remain in the page footer.
+
+The full Cashier Report offers All Cashiers or one cashier within the authorized Station and period. The print uses the same selected cashier groups as the screen. The Admin Dashboard now shows Void Sales for the selected Station or All Stations. It includes full and partial voids on orders from the current Manila business date and reconciles with the existing net sales calculation.
+
+Latest verification passed 319 backend tests with 3,902 assertions, 42 frontend tests, TypeScript, and the Electron production build. The print lab ran all three native print buttons. Each captured PDF verified the 28 mm logo and 1.5 px gap, and the selected-cashier print contained only that cashier. The lab captured PDFs without dispatching a physical print job. The rebuilt manual app uses the disposable two-cashier lab database via `http://127.0.0.1:8806`. The latest lab evidence is under `pos-o6g42-ui-verification/cashier-print-bd2fa75c/logo-spacing-lab-1692cafa`.
+
+This acceptance covers the report print presentation. O.6G.5 and operational activation await separate direction.
+
+## Date filter follow-up
+
+Credit Monitoring, O.R. Transactions, MISC Orders, Sale Remittance, Production, Spoilage, Transaction History, and POS F6/F7 show the count beside the selected or matching date range. All Dates uses the server’s earliest and latest authorized matching dates before pagination. Custom retains its selected dates, and individual transactions show their recorded time. Sales Report, Cashier Report, and Daily Reading use the same on-screen range format.
+
+The sidebar lists default to This Month. The selected range remains visible for empty lists, and reports show the date before results or Station selection. Month abbreviations are uppercase in on-screen period summaries.
+
 ## Business rule
 
 New Refunds require an eligible unremitted regular Cash or Cash MISC Order. Full and partial Refunds, repeated partial Refunds, eligible partial Voids, Senior Discount allocation, and optional zero-default restock retain their rules. Review and posting use the original Order’s unremitted Cash. The server rejects client funding overrides. Recorded payouts still require separate authorized cash handover.
@@ -40,3 +56,13 @@ Cash fixtures include `OR-LAB-PENDING` (unremitted), `OR-LAB-CASH-REMITTED` (rem
 - Graphify refreshed to 2,808 nodes, 8,010 edges, and 146 communities.
 
 Eligible review (`refund-acceptance-o6g41/dashboard-kpi-verification/o6g42-eligible-refund-1366.png`) · Remitted denial (`refund-acceptance-o6g41/dashboard-kpi-verification/o6g42-remitted-denial-1366.png`) · Cashier Report (`refund-acceptance-o6g41/dashboard-kpi-verification/o6g42-cashier-report-1366.png`) · POS F11 (`refund-acceptance-o6g41/dashboard-kpi-verification/o6g42-pos-f11-1366.png`) · Printed PDF (`refund-acceptance-o6g41/dashboard-kpi-verification/o6g42-cashier-report-print.pdf`)
+
+## Sales Report KPIs and primary actions
+
+Sales Report uses eight cards in this order: Total Net Sales, Cash / Product Sale, Customer Receivable, MISC, Sales Before Refunds, Senior Discounts, Void Sales, and Refunds. The four-column layout responds to available workspace width and becomes two columns at 1024 pixels. The Sales Adjustments container and its repeated amounts were removed. The report uses its authoritative period totals, including a negative result for a Refund-only period. Sales Before Refunds already reflects discounts and voids. Recorded Credit sales are separate from outstanding debt. Excel keeps its spreadsheet icon, authorization, filter scope, and workbook structure, with the shared CMU primary styling.
+
+The O.R. header shows Pending Refunds with a positive-only yellow indicator. It reads the unsearched pagination total from the existing Station-authorized pending payout endpoint. History and queue search and pagination do not change the indicator. Posting and confirmed handover, returning from details or history, Station changes, and session changes refresh the count. Obsolete responses are discarded. The Refund ledger, Sales and Refund Transactions tables, remittance rules, and all backend contracts retain their behavior.
+
+Verification passed with 38 frontend/Electron tests, 58 targeted SQLite Laravel tests (1,240 assertions), TypeScript, and the Electron production build. Native Electron verified the grid at 1920×1080, 1366×768, and 1024×640. The disposable fixture demonstrated badge updates after recording and confirming the same pending obligation, and no Main Gate count in an Annex Manager session. The exported workbook reconciled the original disposable fixture amounts of ₱6,350.00 before Refunds, ₱50.00 in Refunds, and ₱6,300.00 net. The earlier clean fixture was unavailable on this machine. The separate verification database is pos-refund-ui-c25243efd67e41eeab7c56fea2a03ee3.sqlite at http://127.0.0.1:8804. No operational database was used. O.6G.5 still awaits manual acceptance.
+
+O.R. and Sales order details, Credit Payment History, Record Credit Payment, and Refund dialogs share the same borderless transaction metadata layout at the top. The Refunds section below order details retains its boxed financial breakdown and cell dividers. Order, Credit and Refund states use uppercase badges in the details and related tables. COMPLETE refund handover and COMPLETED sale are green. Pending and partial states keep their warning tones. This is a display-only refinement.

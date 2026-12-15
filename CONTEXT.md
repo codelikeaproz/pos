@@ -1,6 +1,10 @@
 # University HomeStay POS Context Router
 
+For the approved print headers, Cashier Report cashier filter, Admin Void Sales card, and date range follow-up, start with the O.6G.4.2 phase context and `POS Memory/references/reporting.md`.
+
 For unremitted-only Cash Refunds, the Cashier Report summary, Sales Report Refund Transactions, and Sale Remittance columns, start with `POS Memory/phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT.md`.
+
+For the eight-card Sales Report and O.R. Pending Refunds indicator, use the same O.6G.4.2 phase context and the reporting and refunds references.
 
 For the seven sales KPIs, six-card Accounting Dashboard, Cash Ready for Remittance, conditional pending Refund notice, compact Sales Report, and Cash-only manual lab, start with `POS Memory/phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT.md`.
 

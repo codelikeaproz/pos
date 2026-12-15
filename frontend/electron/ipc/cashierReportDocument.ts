@@ -1,4 +1,5 @@
-import { printFooter } from './printFooter'
+import { printFooter, printReportEnd, printReportEndStyles } from './printFooter'
+import { printReportHeader, printReportHeaderStyles } from './printReportHeader'
 
 const record = (value: unknown) => value && typeof value === 'object' ? value as Record<string, unknown> : undefined
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255
@@ -56,11 +57,13 @@ export function cashierReportDocument(value: unknown, now = new Date()): string 
   const formatDate = (date: string) => businessDate.format(new Date(`${date}T00:00:00+08:00`))
 
   return `<!doctype html><html lang="en"><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
     <title>Cashier Report</title><style>
       ${printFooter(now)}
+      ${printReportHeaderStyles}
+      ${printReportEndStyles}
       body { color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; margin: 0; overflow-wrap: anywhere; }
-      header { text-align: center; } h1 { font-size: 13pt; } p, h1 { margin: 0 0 4pt; }
+      p { margin: 0 0 4pt; }
       h2 { font-size: inherit; margin: 8pt 0 4pt; break-after: avoid; }
       table { width: 100%; border-collapse: collapse; margin: 8pt 0; }
       th, td { text-align: left; vertical-align: top; padding: 3pt; }
@@ -70,8 +73,8 @@ export function cashierReportDocument(value: unknown, now = new Date()): string 
       tfoot th { text-align: right; }
       tfoot tr:not(:last-child) th { font-weight: normal; } tfoot tr:last-child { font-weight: bold; }
       thead { display: table-header-group; } tfoot { display: table-row-group; }
-    </style><header><strong>CENTRAL MINDANAO UNIVERSITY</strong><p>UNIVERSITY HOMESTAY</p><p>Musuan, Maramag, Bukidnon</p><h1>CASHIER REPORT</h1></header>
-    <p>Station: ${escape(station.name)}</p><p>Business Period: ${formatDate(filters.from)} to ${formatDate(filters.to)}</p>
+    </style>${printReportHeader('CASHIER REPORT', station.name, `${formatDate(filters.from)} to ${formatDate(filters.to)}`)}
     ${sections.join('') || '<p>No cashier activity found for this period.</p>'}
+    ${printReportEnd}
     </html>`
 }

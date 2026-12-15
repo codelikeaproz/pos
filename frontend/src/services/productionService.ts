@@ -1,3 +1,4 @@
+import type { DateRangePaginationMeta } from '../types/pagination'
 import { apiRequest } from './apiClient'
 import type { Production, ProductionList, ProductionOptions } from '../types/production'
 
@@ -6,8 +7,8 @@ export async function loadProductions(search: string, stationId: string, page: n
   if (search) params.set('search', search)
   for (const [key, value] of Object.entries(filters ?? {})) if (value) params.set(key, value)
   if (stationId) params.set('station_id', stationId)
-  const result = await apiRequest<{ data: Production[]; meta: { current_page: number; last_page: number; total: number } }>(`/api/productions?${params}`, { signal })
-  return { productions: result.data, currentPage: result.meta.current_page, lastPage: result.meta.last_page, total: result.meta.total }
+  const result = await apiRequest<{ data: Production[]; meta: DateRangePaginationMeta }>(`/api/productions?${params}`, { signal })
+  return { productions: result.data, currentPage: result.meta.current_page, lastPage: result.meta.last_page, total: result.meta.total, matchingRange: result.meta.date_range }
 }
 
 export async function loadProductionOptions(_stationId: string, search: string, signal?: AbortSignal): Promise<ProductionOptions> {

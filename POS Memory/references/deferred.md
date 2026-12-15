@@ -1,6 +1,6 @@
 # Deferred Work Register
 
-[[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]] awaits developer acceptance before O.6G.5. Historical Accounting-funded obligations remain visible and separately gated. Operational activation, Audit Logs, System Error Logs, and BIR 10.30 remain on hold.
+The developer accepted the print layout follow-up in [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]]. O.6G.5 awaits separate direction. Historical Accounting-funded obligations remain visible and separately gated. Operational activation, Audit Logs, System Error Logs, and BIR 10.30 remain on hold.
 
 [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] records the dashboard, pending Refund notice, and remittance terminology refinement reviewed before O.6G.4.2.
 

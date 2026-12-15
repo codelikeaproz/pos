@@ -44,14 +44,15 @@ class DashboardController extends Controller
         $stationOrders = Order::query()->when($stationId, fn ($query) => $query->where('station_id', $stationId));
         $todayOrders = (clone $stationOrders)
             ->where('ordered_at', '>=', $start)->where('ordered_at', '<', $end);
-        $netCents = 'ROUND(('.Order::effectiveAmountSql().') * 100)';
+        $effectiveAmount = Order::effectiveAmountSql();
+        $netCents = "ROUND(({$effectiveAmount}) * 100)";
         $totals = (clone $todayOrders)->selectRaw("
             COUNT(CASE WHEN status != 'VOIDED' THEN 1 END) AS transactions,
             COALESCE(SUM(CASE WHEN transaction_type = 'SALE' AND payment_method = 'cash' THEN {$netCents} ELSE 0 END), 0) AS cash,
             COALESCE(SUM(CASE WHEN transaction_type = 'SALE' AND payment_method = 'credit' THEN {$netCents} ELSE 0 END), 0) AS credit,
             COALESCE(SUM(CASE WHEN transaction_type = 'MISC' THEN {$netCents} ELSE 0 END), 0) AS misc,
             COALESCE(SUM(CASE WHEN status != 'VOIDED' THEN ROUND(discount_amount * 100) ELSE 0 END), 0) AS senior,
-            COALESCE(SUM(CASE WHEN status = 'VOIDED' THEN ROUND(total_amount * 100) ELSE 0 END), 0) AS void_sales
+            COALESCE(SUM(ROUND((total_amount - ({$effectiveAmount})) * 100)), 0) AS void_sales
         ")->toBase()->first();
         $refunds = RefundReportingService::summary(RefundReportingService::period($start, $end, $stationId));
         $salesBeforeRefunds = (int) $totals->cash + (int) $totals->credit + (int) $totals->misc;

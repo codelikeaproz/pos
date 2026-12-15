@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import { buildSync } from 'esbuild'
 
+const logo = 'data:image/png;base64,' + readFileSync(new URL('../public/cmulogo.png', import.meta.url)).toString('base64')
 const source = buildSync({
   entryPoints: [fileURLToPath(new URL('../electron/ipc/printing.ts', import.meta.url))],
   bundle: true,
   platform: 'node',
   external: ['electron'],
+  define: { CMU_REPORT_LOGO: JSON.stringify(logo) },
   write: false
 }).outputFiles[0].text
 
@@ -263,9 +266,13 @@ test('Cashier Report prints the selected Station snapshot and escapes historical
   assert.doesNotMatch(windows[0].html, /Foreign Station|<Bread>/)
   assert.doesNotMatch(windows[0].html, /Currency: PHP/)
   assert.match(windows[0].html, /font: 10pt\/1\.35 "Courier New", monospace/)
-  assert.match(windows[0].html, /h1 \{ font-size: 13pt; \}/)
-  assert.match(windows[0].html, /<header><strong>CENTRAL MINDANAO UNIVERSITY<\/strong><p>UNIVERSITY HOMESTAY<\/p><p>Musuan, Maramag, Bukidnon<\/p><h1>CASHIER REPORT<\/h1><\/header>/)
+  assert.match(windows[0].html, /\.report-header h1 \{ font-size: 13pt;/)
+  assert.ok(windows[0].html.includes(`class="report-header__logo" src="${logo}"`))
+  assert.match(windows[0].html, /img-src data:/)
+  assert.match(windows[0].html, /<hr>\s*<p>TIN: 621-400-00<\/p>\s*<h1>CASHIER REPORT<\/h1>/)
   assert.match(windows[0].html, /<p>Station: Main Gate<\/p><p>Business Period: Dec 1, 2026 to Dec 4, 2026<\/p>/)
+  assert.match(windows[0].html, /<\/section>\s*<div class="report-end"><hr><em>Nothing Follows<\/em><\/div>\s*<\/html>$/)
+  assert.equal(windows[0].html.match(/Nothing Follows/g)?.length, 1)
   assert.match(windows[0].html, /@bottom-left[^}]+Date and Time Printed:/)
   assert.equal(windows[0].printOptions.silent, false)
 })
@@ -292,13 +299,14 @@ test('Credit Monitoring fetches authorized rows and prints exactly ten columns o
   assert.deepEqual([...html.matchAll(/<th scope="col">([^<]+)/g)].map(([, label]) => label),
     ['O.R Number', 'Station', 'Type', 'Date', 'Customer', 'Credit Amount', 'Total Paid', 'Outstanding', 'Age', 'Status'])
   for (const value of [orNumber, 'Main Gate', 'Homestay &amp; Annex', '&lt;Customer&gt;', '₱400.00']) assert.ok(html.includes(value), value)
-  assert.match(html, /<strong>CENTRAL MINDANAO UNIVERSITY<\/strong>/)
-  assert.match(html, /<strong>CREDIT MONITORING REPORT<\/strong>/)
+  assert.ok(html.includes(`class="report-header__logo" src="${logo}"`))
+  assert.match(html, /<hr>\s*<p>TIN: 621-400-00<\/p>\s*<h1>CREDIT MONITORING<\/h1>/)
   assert.match(html, /<p>Station: All Stations<\/p>/)
   assert.match(html, /<p>Business Period: Dec 1, 2026 to Dec 9, 2026<\/p>/)
+  assert.match(html, /<div class="total">[\s\S]*<\/div>\s*<div class="report-end"><hr><em>Nothing Follows<\/em><\/div><\/html>$/)
   assert.doesNotMatch(html, /Order No\.|Printed by|Spoofed|Actions/i)
   assert.match(html, /font: 10pt\/1\.35 "Courier New", monospace/)
-  assert.match(html, /font: 400 11pt\/1\.45 "Courier New", monospace/)
+  assert.match(html, /\.report-header h1 \{ font-size: 13pt;/)
   assert.match(html, /font: italic 400 8pt "Courier New", monospace/)
   assert.match(html, /@bottom-left[^}]+Date and Time Printed:[^}]+italic 400 8pt/)
   assert.match(html, /@bottom-right[^}]+counter\(page\)/)

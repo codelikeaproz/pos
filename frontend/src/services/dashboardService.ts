@@ -10,7 +10,7 @@ export type HeldCashRefundSummary = {
 export type DashboardData = {
   date: string
   stations: { id: number; name: string }[]
-  summary: HeldCashRefundSummary & { salesBeforeRefunds: string; economicRefunds: string; refundCount: number; seniorDiscounts: string; unremittedCashPayouts: string; sales: string; transactions: number; cash: string; credit: string; misc: string; activeCashiers?: number; pendingProduction: number; unremittedCash: string; lowStock: number; outOfStock: number }
+  summary: HeldCashRefundSummary & { salesBeforeRefunds: string; economicRefunds: string; refundCount: number; seniorDiscounts: string; voidSales: string; unremittedCashPayouts: string; sales: string; transactions: number; cash: string; credit: string; misc: string; activeCashiers?: number; pendingProduction: number; unremittedCash: string; lowStock: number; outOfStock: number }
   orders: { data: OrderHistoryRow[]; meta: { current_page: number; last_page: number; total: number } }
 }
 

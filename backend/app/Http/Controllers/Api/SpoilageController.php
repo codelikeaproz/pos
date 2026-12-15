@@ -28,20 +28,28 @@ class SpoilageController extends Controller
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'from_date' => ['nullable', 'date_format:Y-m-d'],
+            'to_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from_date'],
             'station_id' => ['nullable', 'integer', 'exists:stations,id'],
         ]);
         $stationId = $this->stationAccess->stationId($request->user(), isset($validated['station_id']) ? (int) $validated['station_id'] : null);
         $search = trim($validated['search'] ?? '');
         $spoilages = Spoilage::query()->with(['station', 'recordedBy'])->withCount('items')
             ->when($stationId, fn ($query) => $query->where('station_id', $stationId))
+            ->when(isset($validated['from_date']), fn ($query) => $query->where('spoiled_at', '>=',
+                CarbonImmutable::parse($validated['from_date'], 'Asia/Manila')->startOfDay()->utc()))
+            ->when(isset($validated['to_date']), fn ($query) => $query->where('spoiled_at', '<',
+                CarbonImmutable::parse($validated['to_date'], 'Asia/Manila')->addDay()->startOfDay()->utc()))
             ->when($search !== '', fn ($query) => $query->where(fn ($matches) => $matches
                 ->where('spoilage_number', 'like', "%{$search}%")
                 ->orWhere('reason', 'like', "%{$search}%")
                 ->orWhereHas('station', fn ($station) => $station->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('recordedBy', fn ($user) => $user->where('name', 'like', "%{$search}%"))))
-            ->orderByDesc('spoiled_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+                ->orWhereHas('recordedBy', fn ($user) => $user->where('name', 'like', "%{$search}%"))));
 
-        return SpoilageResource::collection($spoilages)->response();
+        $dateRange = $this->matchingDateRange($spoilages, 'spoiled_at');
+        $page = $spoilages->orderByDesc('spoiled_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+
+        return SpoilageResource::collection($page)->additional(['meta' => ['date_range' => $dateRange]])->response();
     }
 
     public function options(Request $request): JsonResponse

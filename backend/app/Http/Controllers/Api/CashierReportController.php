@@ -27,23 +27,25 @@ class CashierReportController extends Controller
         $filters = $this->filters($request);
         [$from, $to] = $this->dateRange($filters['period'] ?? 'today', $filters);
         $stationId = $stationAccess->stationId($request->user(), $filters['station_id'] ?? null);
-        $costing = $request->user()->role === UserRole::Costing;
+        // The full report supports cashier selection. The cashier's POS report keeps its Station view.
+        $canSelectCashier = $stationId !== null && $request->user()->role !== UserRole::EndUser;
+        $cashierId = $canSelectCashier && isset($filters['cashier_id']) ? (int) $filters['cashier_id'] : null;
         $refunds = RefundReportingService::period($from->toDateTimeString(), $to->toDateTimeString(), $stationId);
         $cashiers = collect($stationId ? $this->cashierReports($stationId, $from, $to, clone $refunds) : []);
-        $cashierOptions = $costing
+        $cashierOptions = $canSelectCashier
             ? User::query()->where(fn ($query) => $query
                 ->whereIn('id', $cashiers->pluck('cashier.id'))
                 ->orWhere(fn ($active) => $active->where('station_id', $stationId)
                     ->where('role', UserRole::EndUser->value)->where('is_active', true)))
                 ->orderBy('name')->orderBy('id')->get(['id', 'name'])
             : [];
-        if ($costing && isset($filters['cashier_id'])) {
-            $cashiers = $cashiers->where('cashier.id', (int) $filters['cashier_id']);
+        if ($cashierId !== null) {
+            $cashiers = $cashiers->where('cashier.id', $cashierId);
         }
 
         $page = $stationId === null ? null : $refunds
-            ->when($costing && isset($filters['cashier_id']), fn ($query) => $query
-                ->whereHas('order', fn ($order) => $order->where('cashier_id', $filters['cashier_id'])))
+            ->when($cashierId !== null, fn ($query) => $query
+                ->whereHas('order', fn ($order) => $order->where('cashier_id', $cashierId)))
             ->with(['order:id,cashier_id,or_number', 'processor:id,name', 'payout.paidBy:id,name'])
             ->latest('refunded_at')->orderByDesc('id')->paginate(20, ['*'], 'refund_page');
         $adjustments = $page ? $page->getCollection()->groupBy(fn ($refund) => $refund->order->cashier_id) : collect();

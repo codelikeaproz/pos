@@ -39,10 +39,12 @@ class SaleRemittanceController extends Controller
             ->when(isset($validated['to_date']), fn ($query) => $query->where('ordered_at', '<', CarbonImmutable::parse($validated['to_date'], 'Asia/Manila')->addDay()->startOfDay()->utc()))
             ->when(isset($validated['status_sort']), fn ($query) => $query->orderByRaw(
                 'CASE WHEN remitted_at IS NULL THEN 0 ELSE 1 END '.($validated['status_sort'] === 'asc' ? 'ASC' : 'DESC')
-            ))
-            ->orderByDesc('ordered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+            ));
 
-        return SaleRemittanceResource::collection($orders)->response();
+        $dateRange = $this->matchingDateRange($orders, 'ordered_at');
+        $page = $orders->orderByDesc('ordered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+
+        return SaleRemittanceResource::collection($page)->additional(['meta' => ['date_range' => $dateRange]])->response();
     }
 
     public function store(StoreSaleRemittanceRequest $request): JsonResponse

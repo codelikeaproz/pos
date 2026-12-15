@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { KpiCard, type Kpi } from '../components/ui/KpiCard'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Modal } from '../components/feedback/Modal'
+import { OrderStatusBadge } from '../features/orders/OrderStatusBadge'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { SearchField } from '../components/ui/SearchField'
@@ -19,7 +21,6 @@ import type { OrderDetail, OrderHistoryRow } from '../types/order'
 import '../components/layout/page.css'
 import './dashboard-page.css'
 
-type Kpi = { label: string; value: string | number; context: string; tone?: 'warning' }
 
 export function DashboardPage() {
   const { currentUser } = useAuth()
@@ -88,17 +89,18 @@ export function DashboardPage() {
     { label: 'MISC', value: peso(summary.misc), context: 'Miscellaneous sales before Refunds' },
     { label: 'Refunds Today', value: peso(summary.economicRefunds), context: `${summary.refundCount} Refund${summary.refundCount === 1 ? '' : 's'} today` },
     { label: 'Sales Before Refunds', value: peso(summary.salesBeforeRefunds), context: 'After Discounts and Voids' },
-    { label: 'Senior Discounts', value: peso(summary.seniorDiscounts), context: 'Total discounts today' }
+    { label: 'Senior Discounts', value: peso(summary.seniorDiscounts), context: 'Total discounts today' },
+    ...(currentUser?.role === 'admin' ? [{ label: 'Void Sales', value: peso(summary.voidSales), context: 'Voided amount for today’s sales' }] : [])
   ] : []
   const columns: TableColumn<OrderHistoryRow>[] = [
-    { key: 'number', header: 'Order Number', render: (row) => <div className="dashboard-sales-table__order">{row.orderNumber}{row.status === 'VOIDED' ? <Badge tone="error">Voided</Badge> : row.status === 'PARTIALLY_VOIDED' ? <Badge tone="warning">Partially voided</Badge> : null}</div> },
+    { key: 'number', header: 'Order Number', render: (row) => <div className="dashboard-sales-table__order">{row.orderNumber}{row.status !== 'COMPLETED' ? <OrderStatusBadge status={row.status} /> : null}</div> },
     { key: 'time', header: 'Time', render: (row) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date(row.orderedAt)) },
     { key: 'customer', header: 'Customer', render: (row) => row.customer?.name ?? 'Walk-in' },
     { key: 'method', header: 'Payment Method', render: (row) => <Badge tone={row.paymentMethod === 'cash' ? 'success' : 'info'}>{row.paymentMethod === 'cash' ? 'Cash' : 'Credit / Utang'}</Badge> },
     ...(!stationScoped ? [{ key: 'station', header: 'Station', render: (row: OrderHistoryRow) => row.station.name }] : []),
     { key: 'cashier', header: 'Cashier', render: (row) => row.cashier.name },
     { key: 'total', header: 'Total', align: 'right', render: (row) => peso(row.totalAmount) },
-    { key: 'remittance', header: 'Remittance Status', render: (row) => row.paymentMethod === 'credit' || row.status === 'VOIDED' ? 'Not applicable' : <Badge tone={row.remittedAt ? 'success' : 'warning'}>{row.remittedAt ? 'Remitted' : 'Unremitted'}</Badge> },
+    { key: 'remittance', header: 'Remittance Status', render: (row) => row.paymentMethod === 'credit' || row.status === 'VOIDED' ? 'Not applicable' : <Badge tone={row.remittedAt ? 'success' : 'warning'}>{row.remittedAt ? 'REMITTED' : 'UNREMITTED'}</Badge> },
     { key: 'view', header: 'View', align: 'right', render: (row) => <Button variant="outline" className="table-icon-action" icon={<AppIcons.view size={18} strokeWidth={iconStroke} />} aria-label={`View ${row.orderNumber}`} title={`View ${row.orderNumber}`} onClick={() => void view(row)} /> }
   ]
 
@@ -126,8 +128,8 @@ export function DashboardPage() {
           <h2 id="operational-attention-title">Operational Attention</h2>
           <div className={stationScoped ? 'dashboard-page__secondary dashboard-page__secondary--manager' : 'dashboard-page__secondary'}>
             <KpiCard kpi={{ label: 'Cash Ready for Remittance', value: peso(summary.unremittedCash), context: 'Awaiting turnover to Accounting', tone: summary.unremittedCash !== '0.00' ? 'warning' : undefined }} />
-            <article className={`dashboard-page__kpi${summary.lowStock || summary.outOfStock ? ' dashboard-page__kpi--warning' : ''}`}>
-              <span className="dashboard-page__kpi-label">Stock Alerts</span>
+            <article className={`kpi-card${summary.lowStock || summary.outOfStock ? ' kpi-card--warning' : ''}`}>
+              <span className="kpi-card__label">Stock Alerts</span>
               <div className="dashboard-page__stock-counts">
                 <div><strong>{summary.lowStock}</strong><small>Low Stock</small></div>
                 <div><strong>{summary.outOfStock}</strong><small>Out of Stock</small></div>
@@ -158,9 +160,4 @@ export function DashboardPage() {
       </Modal>
     </section>
   )
-}
-
-function KpiCard({ kpi }: { kpi: Kpi }) {
-  const classes = ['dashboard-page__kpi', kpi.tone ? `dashboard-page__kpi--${kpi.tone}` : ''].filter(Boolean).join(' ')
-  return <article className={classes}><span className="dashboard-page__kpi-label">{kpi.label}</span><strong>{kpi.value}</strong><small>{kpi.context}</small></article>
 }

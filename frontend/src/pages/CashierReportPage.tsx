@@ -8,7 +8,7 @@ export function CashierReportPage() {
     <section className="page">
       <CashierReportView
         pageDescription={costing || currentUser?.role === 'manager' ? `Station: ${currentUser.station?.name ?? 'Not assigned'}` : 'Review all item-based sales grouped by cashier and Station.'}
-        cashierSelection={costing}
+        cashierSelection
         stationScoped={currentUser?.role !== 'admin'}
         fixedStationId={currentUser?.role !== 'admin' ? currentUser?.station?.id : undefined}
       />

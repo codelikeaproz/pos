@@ -1,5 +1,7 @@
 # POS Memory Context Router
 
+The approved print layouts, Cashier Report selection, Admin Void Sales card, and date range controls are documented in [[references/reporting|Reporting]] and the O.6G.4.2 phase context.
+
 For the current unremitted Cash Refund restriction and refinements to Cashier Report, Sales Report Refund Transactions, and Sale Remittance, see [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].
 
 Start with [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] for the seven sales KPIs, six-card Accounting Dashboard, Cash Ready for Remittance, the pending Cash Refund notice, and the current isolated manual lab.

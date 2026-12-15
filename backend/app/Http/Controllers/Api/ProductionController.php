@@ -49,7 +49,7 @@ class ProductionController extends Controller
         } elseif (isset($validated['station_id'])) {
             $query->where('station_id', $validated['station_id']);
         }
-        $productions = $query
+        $query
             ->when(isset($validated['status']), fn ($q) => $q->whereIn('status', Production::storageStatuses($validated['status'])))
             ->when(isset($validated['from']), fn ($q) => $q->where(fn ($date) => $date
                 ->where('production_date', '>=', $validated['from'])
@@ -60,10 +60,12 @@ class ProductionController extends Controller
             ->when($search !== '', fn ($q) => $q->where(fn ($matches) => $matches->where('delivery_number', 'like', "%{$search}%")
                 ->orWhereHas('station', fn ($station) => $station->where('name', 'like', "%{$search}%"))
                 ->orWhereHas('recordedBy', fn ($recorder) => $recorder->where('name', 'like', "%{$search}%"))
-                ->orWhereHas('items', fn ($items) => $items->where('item_name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%"))))
-            ->orderByDesc('delivered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+                ->orWhereHas('items', fn ($items) => $items->where('item_name', 'like', "%{$search}%")->orWhere('item_code', 'like', "%{$search}%"))));
 
-        return ProductionResource::collection($productions)->response();
+        $dateRange = $this->matchingDateRange($query, 'delivered_at', 'production_date');
+        $page = $query->orderByDesc('delivered_at')->orderByDesc('id')->paginate($this->pageSize($request))->withQueryString();
+
+        return ProductionResource::collection($page)->additional(['meta' => ['date_range' => $dateRange]])->response();
     }
 
     public function options(Request $request): JsonResponse

@@ -29,11 +29,19 @@ export function formatManilaDate(value: string | Date): string {
   return manilaDate.format(typeof value === 'string' ? new Date(value) : value)
 }
 
-export function currentManilaDateTimeLocal(): string {
+export function formatManilaDateRange(from: string, to: string): string {
+  const formatDay = (day: string) => formatManilaDate(day + 'T00:00:00+08:00').toUpperCase()
+  if (from && to) return from === to ? formatDay(from) : formatDay(from) + ' to ' + formatDay(to)
+  if (from) return 'From ' + formatDay(from)
+  if (to) return 'Through ' + formatDay(to)
+  return 'All Dates'
+}
+
+export function currentManilaDateTimeLocal(now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: MANILA_TIME_ZONE,
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).formatToParts(new Date()).reduce<Record<string, string>>((result, part) => ({ ...result, [part.type]: part.value }), {})
+  }).formatToParts(now).reduce<Record<string, string>>((result, part) => ({ ...result, [part.type]: part.value }), {})
 
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
 }

@@ -1,3 +1,5 @@
+import { ListPeriodSummary } from '../components/ui/ListPeriodSummary'
+import { DatePeriodFilter, useDatePeriod } from '../components/ui/DatePeriodFilter'
 import { useCallback, useEffect, useState } from 'react'
 import { Alert } from '../components/feedback/Alert'
 import { LoadingState } from '../components/feedback/LoadingState'
@@ -12,16 +14,16 @@ import { AppIcons, iconStroke } from '../lib/icons'
 import { formatPrice } from '../lib/posCalculations'
 import { getUserFacingApiMessage } from '../services/apiClient'
 import { loadMiscOrder, loadMiscOrders } from '../services/miscCollectionService'
-import type { OrderDetail, OrderHistoryRow } from '../types/order'
+import type { OrderDetail, OrderHistoryList, OrderHistoryRow } from '../types/order'
 
 export function MiscCollectionsPage() {
+  const datePeriod = useDatePeriod('this_month')
+  const { fromDate, toDate } = datePeriod
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
-  const [rows, setRows] = useState<OrderHistoryRow[]>([])
-  const [lastPage, setLastPage] = useState(1)
-  const [total, setTotal] = useState(0)
+  const [list, setList] = useState<OrderHistoryList>({ orders: [], currentPage: 1, lastPage: 1, total: 0 })
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState<OrderDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -30,10 +32,10 @@ export function MiscCollectionsPage() {
   useEffect(() => { const timer = window.setTimeout(() => { setSearch(searchInput.trim()); setPage(1) }, 300); return () => window.clearTimeout(timer) }, [searchInput])
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError(null)
-    try { const result = await loadMiscOrders(search, page, pageSize, signal); setRows(result.orders); setLastPage(result.lastPage); setTotal(result.total) }
+    try { const result = await loadMiscOrders(search, page, pageSize, { fromDate, toDate }, signal); if (!signal?.aborted) setList(result) }
     catch (failure) { if (!signal?.aborted) setError(getUserFacingApiMessage(failure)) }
     finally { if (!signal?.aborted) setLoading(false) }
-  }, [page, pageSize, search])
+  }, [fromDate, page, pageSize, search, toDate])
   useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort() }, [load])
 
   async function view(row: OrderHistoryRow): Promise<void> {
@@ -57,10 +59,11 @@ export function MiscCollectionsPage() {
   ]
 
   return <section className="page"><header className="page__header"><div><h1 className="page__title">MISC Orders</h1><p className="page__description">Review item-based MISC Orders separately from regular Product Sales.</p></div></header>
-    <SearchField value={searchInput} onChange={setSearchInput} onClear={() => setSearchInput('')} placeholder="Search O.R, Order, reference, payer, or description…" label="Search MISC Orders" />
-    {error ? <Alert tone="warning">{error}</Alert> : null}<p className="transaction-summary">{total} MISC Order{total === 1 ? '' : 's'}</p>
-    {loading ? <LoadingState label="Loading MISC Orders…" /> : <Table columns={columns} rows={rows} rowKey={(row) => String(row.id)} emptyMessage="No MISC Orders found." />}
-    {!loading ? <Pagination currentPage={page} lastPage={lastPage} label="MISC Order" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /> : null}
+    <div className="page-filter-bar"><SearchField value={searchInput} onChange={setSearchInput} onClear={() => setSearchInput('')} placeholder="Search O.R, Order, reference, payer, or description…" label="Search MISC Orders" /><DatePeriodFilter id="misc-period" value={datePeriod.value} onChange={(value) => { datePeriod.setValue(value); setPage(1) }} /></div>
+    {error ? <Alert tone="warning">{error}</Alert> : null}
+    <ListPeriodSummary total={!loading && !error ? list.total : undefined} label="MISC Order" from={fromDate} to={toDate} matchingRange={list.matchingRange} />
+    {loading ? <LoadingState label="Loading MISC Orders…" /> : <Table columns={columns} rows={list.orders} rowKey={(row) => String(row.id)} emptyMessage="No MISC Orders found." />}
+    {!loading ? <Pagination currentPage={page} lastPage={list.lastPage} label="MISC Order" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} /> : null}
     <Modal open={detail !== null || detailLoading} title="MISC Order Details" size="large" onClose={() => setDetail(null)}>{detailLoading ? <LoadingState label="Loading MISC Order…" /> : detail ? <OrderDetailView order={detail} showOrNumber refunds /> : null}</Modal>
   </section>
 }

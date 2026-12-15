@@ -13,7 +13,10 @@ import type { OrderDetail } from '../../types/order'
 import type { RefundDetail, RefundEligibility, RefundIntent, RefundLine, RefundPreview, RefundSelection } from '../../types/refund'
 import { buildSelection, quantityError } from './refundSelection'
 import { pendingPayouts, pendingRefunds } from './refundIntents'
-import { cents, payoutLabel, refundDocumentLabel, uncertainWrite, units } from './refundPresentation'
+import { Badge } from '../../components/ui/Badge'
+import { TransactionMetadata } from '../../components/ui/TransactionMetadata'
+import { RefundPayoutBadge } from './RefundPayoutBadge'
+import { cents, refundDocumentLabel, uncertainWrite, units } from './refundPresentation'
 
 type Props = {
   order: OrderDetail
@@ -212,25 +215,25 @@ export function RefundDraftDialog({
       <Button disabled={!currentPreview || !reason.trim()} onClick={() => setReviewing(true)}>Review Refund</Button>
     </>}>
     <div className="refund-dialog">
-      <dl className="refund-facts">
-        <div><dt>Original O.R.</dt><dd>{order.orNumber ?? '—'}</dd></div>
+      <TransactionMetadata>
+        <div><dt>O.R Number</dt><dd>{order.orNumber ?? '—'}</dd></div>
         <div><dt>Station</dt><dd>{order.station.name}</dd></div>
-        <div><dt>Payment</dt><dd>{order.paymentMethod === 'credit' ? 'Credit / Utang' : 'Cash'}</dd></div>
+        <div><dt>Mode of Payment</dt><dd>{order.paymentMethod === 'credit' ? 'Credit / Utang' : 'Cash'}</dd></div>
         {order.miscReferenceNumber ? <div><dt>MISC Reference</dt><dd>{order.miscReferenceNumber}</dd></div> : null}
         {!record && eligibility ? <div><dt>Refundable Amount</dt><dd>{cents(eligibility.remaining_cents)}</dd></div> : null}
-      </dl>
+      </TransactionMetadata>
       {record ? <>
         <h3 tabIndex={-1} ref={stageHeading}>{verifiedPayout ? 'Refund Completed' : 'Refund Recorded — Pending Payout'}</h3>
         <div className="refund-cash-amount">
           <span>{verifiedPayout ? 'Cash Returned' : payoutIntent ? 'Cash Payout Under Review' : 'Amount to Return to Customer'}</span>
           <strong>{formatPrice(verifiedPayout ? record.payout.confirmed_amount : record.payout.pending_amount)}</strong>
         </div>
-        <dl className="refund-facts">
+        <TransactionMetadata>
           <div><dt>Refund Number</dt><dd>{record.refund_number}</dd></div>
           <div><dt>{record.payment_method === 'cash' ? 'Total Cash Refund' : 'Cash Component'}</dt><dd>{formatPrice(record.cash_refund_amount)}</dd></div>
-          <div><dt>Refund Status</dt><dd>Recorded</dd></div>
-          <div><dt>Payout Status</dt><dd>{payoutLabel[record.payout.status]}</dd></div>
-        </dl>
+          <div><dt>Refund Status</dt><dd><Badge tone="info">RECORDED</Badge></dd></div>
+          <div><dt>Payout Status</dt><dd><RefundPayoutBadge status={record.payout.status} /></dd></div>
+        </TransactionMetadata>
         {verifiedPayout ? <Alert tone="success">Cash handover confirmed.</Alert>
           : payoutIntent ? <Alert tone="warning">Confirmation may already be recorded. Do not hand over cash again. Verify the physical handover and check the recorded status before taking further action.</Alert>
           : <>

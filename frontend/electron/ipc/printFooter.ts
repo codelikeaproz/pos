@@ -5,6 +5,13 @@ const manilaTime = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true
 })
 
+export const printReportEndStyles = `
+  .report-end { margin-top: 12pt; text-align: center; break-before: avoid; break-inside: avoid; }
+  .report-end hr { border: 0; border-top: 1pt dashed #000; margin: 0 0 4pt; }
+`
+
+export const printReportEnd = '<div class="report-end"><hr><em>Nothing Follows</em></div>'
+
 export function printFooter(now: Date, paper: 'report' | 'a4-landscape' | 'receipt' = 'report'): string {
   const receipt = paper === 'receipt'
   const date = manilaDate.format(now)

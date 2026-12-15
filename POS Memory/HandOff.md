@@ -1,6 +1,16 @@
 ## Phase 10.29O.6G.4.2 — Unremitted Cash Refunds and Cashier Report
 
-New Cash Refunds require unremitted regular Cash or Cash MISC. Historical Accounting-funded payouts and exact authorized replays remain available under the existing policy. Cashier Report, POS F11, and printed output retain the item sales table and financial summary. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]] for the revised rules, verification, and existing Refund Lab. O.6G.5 awaits the developer’s manual acceptance.
+The developer accepted the final report print layout on December 15, 2026. Credit Monitoring, Daily Reading, and Cashier Report use the 28 mm CMU logo, 12 pt Arial identity text, a light gray 0.5 px line with a 1.5 px gap, and a dashed closing line above italic *Nothing Follows*.
+
+The full Cashier Report opens on All Cashiers and can display and print an individual cashier within the authorized Station and period. The Admin Dashboard shows Void Sales for full and partial voids on orders from the current Manila business date. The latest verification covered 319 backend tests, 42 frontend tests, and all three Electron print buttons.
+
+Sales Report uses eight equal KPI cards and a primary Export Excel button with its icon. O.R. Transactions uses a text-only primary Pending Refunds button. Its yellow count comes from the authorized queue total and updates after posting or cash handover.
+
+Operational listings and POS F6/F7 now place the record count and date range above the table. All Dates displays the full matching range within the existing authorization and filters. When no records match, the summary displays All Dates. Sales Report, Cashier Report, and Daily Reading use the same on-screen date wording.
+
+The six date-filtered sidebar lists open on This Month so their selected dates are visible even when empty. Period dates use uppercase month abbreviations. Sales Report, Cashier Report, and Daily Reading show selected dates while waiting for report results or required Station selection.
+
+New Cash Refunds require unremitted regular Cash or Cash MISC. Historical Accounting-funded payouts and exact authorized replays remain available under the existing policy. Cashier Report, POS F11, and printed output retain the item sales table and financial summary. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]] for the rules, verification, and Refund Lab. O.6G.5 awaits separate direction.
 
 Sales Report shows eight Refund Transactions columns and the filtered Total Refunds across all pages. Sale Remittance shows confirmed Refunds beside Cash Amount. Pending Refund orders remain outside selection. Detailed authorized Excel data and backend financial calculations are preserved.
 

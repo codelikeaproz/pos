@@ -364,7 +364,7 @@ class ProductionApiTest extends TestCase
         $id = DB::table('item_deliveries')->insertGetId([
             'delivery_number' => 'DEL-LEGACY-1', 'status' => 'RECEIVED_WITH_VARIANCE',
             'station_id' => $station->id, 'delivered_by_id' => $recorder->id,
-            'delivered_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            'delivered_at' => '2026-12-08 16:30:00', 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('item_delivery_items')->insert([
             'item_delivery_id' => $id, 'item_id' => $item->id, 'item_code' => $item->item_code,
@@ -373,6 +373,8 @@ class ProductionApiTest extends TestCase
         ]);
 
         Sanctum::actingAs($recorder);
+        $this->getJson('/api/productions')->assertOk()
+            ->assertJsonPath('meta.date_range', ['from' => '2026-12-09', 'to' => '2026-12-09']);
         $this->getJson("/api/productions/{$id}")
             ->assertOk()
             ->assertJsonPath('production.productionNumber', 'DEL-LEGACY-1')

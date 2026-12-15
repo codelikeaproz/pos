@@ -1,6 +1,7 @@
 import { dailyReadingRows, type ReadingTotal } from '../../src/types/dailyReading'
 
-import { printFooter } from './printFooter'
+import { printFooter, printReportEnd, printReportEndStyles } from './printFooter'
+import { printReportHeader, printReportHeaderStyles } from './printReportHeader'
 
 const categories = [
   ['CASH_PRODUCT_SALE', 'Cash / Product Sale'],
@@ -73,22 +74,24 @@ export function dailyReadingDocument(input: unknown, now = new Date()): string |
 
   return `<!doctype html>
 <html lang="en"><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>Daily Reading</title>
 <style>
   ${printFooter(now)}
+  ${printReportHeaderStyles}
+  ${printReportEndStyles}
   body { color: #000; background: #fff; font: 10pt/1.35 "Courier New", monospace; margin: 0; }
-  header { text-align: center; } h1 { font-size: 13pt; } p, h1 { margin: 0 0 4pt; }
+  p { margin: 0 0 4pt; }
   p { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; margin: 8pt 0; }
   th, td { padding: 3pt; text-align: right; white-space: nowrap; }
   thead { display: table-header-group; } tfoot { display: table-row-group; }
   th:first-child { text-align: left; white-space: normal; } tbody th { font-weight: normal; }
   thead, tfoot { border-block: 1px solid; } tr { break-inside: avoid; }
 </style>
-<header><strong>CENTRAL MINDANAO UNIVERSITY</strong><p>UNIVERSITY HOMESTAY</p><p>Musuan, Maramag, Bukidnon</p><h1>DAILY READING</h1></header>
-<p>Station: ${escapeHtml(station.name)}</p><p>Business Period: ${dateLabel}</p>
+${printReportHeader('DAILY READING', station.name, dateLabel)}
 <table><thead><tr><th>Particulars</th><th>Count</th><th>Amount</th></tr></thead>
 <tbody>${displayRows.slice(0, -1).map(rowHtml).join('')}</tbody><tfoot>${displayRows.slice(-1).map(rowHtml).join('')}</tfoot></table>
-<p>Currency: PHP</p><p>END OF DAILY READING</p>
+<p>Currency: PHP</p>
+${printReportEnd}
 </html>`
 }

@@ -90,7 +90,7 @@ export function DashboardPage() {
     { label: 'Refunds Today', value: peso(summary.economicRefunds), context: `${summary.refundCount} Refund${summary.refundCount === 1 ? '' : 's'} today` },
     { label: 'Sales Before Refunds', value: peso(summary.salesBeforeRefunds), context: 'After Discounts and Voids' },
     { label: 'Senior Discounts', value: peso(summary.seniorDiscounts), context: 'Total discounts today' },
-    ...(currentUser?.role === 'admin' ? [{ label: 'Void Sales', value: peso(summary.voidSales), context: 'Voided amount for today’s sales' }] : [])
+    { label: 'Void Sales', value: peso(summary.voidSales), context: 'Voided amount for today’s sales' }
   ] : []
   const columns: TableColumn<OrderHistoryRow>[] = [
     { key: 'number', header: 'Order Number', render: (row) => <div className="dashboard-sales-table__order">{row.orderNumber}{row.status !== 'COMPLETED' ? <OrderStatusBadge status={row.status} /> : null}</div> },

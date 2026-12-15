@@ -1,17 +1,17 @@
 # Graph Report - pos  (2026-12-15)
 
 ## Corpus Check
-- 458 files · ~301,882 words
+- 458 files · ~297,832 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 73 file(s) not represented in the graph (top: .css 49, (none) 18, .ico 3)
 
 ## Summary
-- 3934 nodes · 9789 edges · 228 communities (154 shown, 74 thin omitted)
+- 3934 nodes · 9793 edges · 219 communities (145 shown, 74 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 294 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `aac9cc34`
+- Built from commit: `cf3815b7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -25,7 +25,7 @@
 - Development Handoff
 - UserRole
 - Rules.md
-- SalesReportPage.tsx
+- Alert
 - package.json
 - CustomerManagementPage.tsx
 - SchemaReconciliationTest
@@ -51,13 +51,13 @@
 - AccountingStationScopeApiTest
 - CashierReportApiTest
 - Development Rules
-- POS Memory Context.md
+- Database Schema.md
 - Architecture
 - Phase 10.29N.2 — Admin & Manager Dashboard Refinement
 - 2026_09_27_060000_create_order_items_table.php
 - SalesReportController.php
 - Phase 10.29B — Station-Specific Selling Price
-- 10.29O.6D-refund-ui-receipt-printing/CONTEXT.md
+- deferred.md
 - Controller
 - Phase 10.29I — Daily Reading
 - Illuminate\Database\Schema\Blueprint
@@ -97,7 +97,7 @@
 - User
 - Deferred Work Register
 - CreditMonitoringController.php
-- AppHeader.tsx
+- Phase 10.29O.6G.5 — Cash-only Refund security and acceptance
 - RefundPostingService
 - dependencies
 - Illuminate\Validation\Rule
@@ -123,7 +123,7 @@
 - Phase 10.29O.4F — Manager Authority & Security Verification
 - Phase 10.23A — Accounting Role, Customer Normalization, Credit Payments, and O.R Number
 - SpoilagesPage.tsx
-- SaleRemittancesPage.tsx
+- Phase 10.23H — Security, Data Integrity, and Code Health
 - Phase 10.25 — MISC Payment and Cashier Report
 - printing.ts
 - University HomeStay POS Context Router
@@ -166,7 +166,7 @@
 - Production Workflow Reference
 - Phase 10.29J — Daily Reading Printing
 - Phase 10.28D — Delivery Role & Access Boundary
-- Phase 10.22C — Inventory Reconciliation
+- Inventory Context
 - ItemManagementApiTest
 - Phase 10.28C — Manager Operational Access & UI Reconciliation
 - Refund Management design
@@ -189,7 +189,6 @@
 - refundDocument.ts
 - Phase 10.29O.6G.1 — Cash-only Refund Architecture & Business Rules
 - PosItemApiTest
-- Phase 10.22D — Excel Report Export
 - RefundEligibilityService
 - Phase 10.26A — Remove Privilege and Privilege Assignment
 - SalesReportApiTest
@@ -210,25 +209,17 @@
 - Phase 10.29O.6C.3 — Collected Credit and Remitted Cash Refunds
 - Phase 10.29O.6C.4 — Complete Refund Eligibility & Inventory Restoration
 - Phase 10.29O.6G.4.2 — Unremitted Cash Refunds and Cashier Report
-- Phase 10.29O.6G.4 — Cash-only Refund Financial Reporting and UI Reconciliation
 - Phase 10.29N — Navigation & Role UX Reconciliation
 - StoreItemRequest
-- Phase 10.24 — POS Transaction Controls and Legacy Workflow Refinement
 - Customer
-- Phase 10.29L — Costing Cashier Report Access
-- Phase 10.29O.5 — Credit Monitoring Print Report
 - PosTransactionControlsApiTest
 - 2026_09_27_040000_create_station_items_table.php
 - 2026_12_12_010000_create_refund_payouts_table.php
-- Phase 10.29O.6E — Refund Financial Reporting & Reconciliation
 - TaxSettingController.php
-- Phase 10.29O.6G.5 — Manual acceptance
 - Requirement.md
 - Manager Authority Implementation Matrix
-- Role workspaces
 - 3. Application Layers
 - Phase 10.29O.4B — Manager User Management
-- Checkout Context
 - 14. URL / API Naming
 
 ## God Nodes (most connected - your core abstractions)
@@ -258,11 +249,11 @@
 ## Import Cycles
 - None detected.
 
-## Communities (228 total, 74 thin omitted)
+## Communities (219 total, 74 thin omitted)
 
 ### Community 0 - "apiRequest"
-Cohesion: 0.09
-Nodes (33): EMPTY, EMPTY_OPTIONS, money, PricesPage(), activate(), onItemKeyDown(), save(), selectItem() (+25 more)
+Cohesion: 0.08
+Nodes (37): useToast(), OrderVoidActions(), submit(), Selection, Target, EMPTY, EMPTY_OPTIONS, money (+29 more)
 
 ### Community 1 - "Table"
 Cohesion: 0.11
@@ -292,24 +283,24 @@ Nodes (10): UserRole, Accounting, Admin, Costing, EndUser, Manager, Production, 
 Cohesion: 0.05
 Nodes (41): Deferred / out of scope, Goal, Inputs, Invariants and process, Outputs, Phase 10.21 — Non-VAT / Tax Foundation, Verification, Goal (+33 more)
 
-### Community 9 - "SalesReportPage.tsx"
-Cohesion: 0.19
-Nodes (14): Kpi, KpiCard(), salesRefundColumns, SalesReportKpis(), SalesReportPage(), exportExcel(), view(), exportSalesReport() (+6 more)
+### Community 9 - "Alert"
+Cohesion: 0.10
+Nodes (30): Alert(), Badge(), BadgeProps, BadgeTone, Kpi, KpiCard(), OrderStatusBadge(), PendingCashRefundNotice() (+22 more)
 
 ### Community 10 - "package.json"
 Cohesion: 0.13
 Nodes (13): description, main, name, private, version, electron-vite, lucide-react, @types/node (+5 more)
 
 ### Community 11 - "CustomerManagementPage.tsx"
-Cohesion: 0.10
-Nodes (31): activeDialog(), isAvailable(), Modal(), ModalProps, useToast(), OrderVoidActions(), submit(), Selection (+23 more)
+Cohesion: 0.13
+Nodes (24): activeDialog(), isAvailable(), Modal(), ModalProps, CustomerSelector(), EMPTY, CashierReportDialog(), blank() (+16 more)
 
 ### Community 13 - "SalesReportPage.tsx"
 Cohesion: 0.07
-Nodes (71): LoadingState(), Badge(), BadgeProps, BadgeTone, CustomerSort, CustomerSortHeader(), DatePeriod, DatePeriodFilter() (+63 more)
+Nodes (72): LoadingState(), CustomerSort, CustomerSortHeader(), DatePeriod, DatePeriodFilter(), Period, periods, resolveDatePeriod() (+64 more)
 
 ### Community 16 - "PRD.md"
-Cohesion: 0.05
+Cohesion: 0.06
 Nodes (34): 10. Consignee Requirements, 11. Consignment Requirements, 12. Orders / POS Requirements, 13. Payment Flow, 14. Hardware Requirements, 15. Initial Release Boundary, 16. Future Expansion, 1. Product Overview (+26 more)
 
 ### Community 17 - "DashboardController.php"
@@ -333,8 +324,8 @@ Cohesion: 0.15
 Nodes (5): {closure#4}(), {closure#5}(), {closure#6}(), CustomerController, CustomerResource
 
 ### Community 23 - "POS Memory Context.md"
-Cohesion: 0.09
-Nodes (14): Cashier Report, Phase 10.29O.6, Credit Monitoring report, Credit Payments Context, Current Manager policy, Customer Context, Daily Reading, Phase 10.29O.6 (+6 more)
+Cohesion: 0.08
+Nodes (26): 10. Future Architecture, 11. Architecture Principle, 1. Project Overview, 2. Technology Architecture, 4. Initial Application Flow, 5. POS Order Flow, 6. Hardware Architecture, 7. Database Structure (+18 more)
 
 ### Community 25 - "EmployeesPage.tsx"
 Cohesion: 0.05
@@ -356,9 +347,9 @@ Nodes (10): Database decision, Goal, Known gaps, Manager role rule, Manual verif
 Cohesion: 0.05
 Nodes (38): API-only backend, Cash drawer integration POC, Current POS interaction rules (2026-10-01), Developer context architecture, Development Rules, Historical Phase 10.17 Privilege rules (retired by Phase 10.26A), Historical Phase 10.22B — Monthly End Inventory rules (inactive), Historical Phase 10.22D — Excel export rules (Monthly End portion inactive) (+30 more)
 
-### Community 35 - "POS Memory Context.md"
+### Community 35 - "Database Schema.md"
 Cohesion: 0.06
-Nodes (35): 10. Future Architecture, 11. Architecture Principle, 1. Project Overview, 2. Technology Architecture, 4. Initial Application Flow, 5. POS Order Flow, 6. Hardware Architecture, 7. Database Structure (+27 more)
+Nodes (29): Phase 10.24 Schema, Critical invariants, Goal, Inputs, Out of scope, Phase 10.22C — Inventory Reconciliation, Verification, Goal (+21 more)
 
 ### Community 36 - "Architecture"
 Cohesion: 0.06
@@ -376,9 +367,9 @@ Nodes (16): AccountingDashboardController, {closure#1}(), {closure#1}(), {closur
 Cohesion: 0.09
 Nodes (21): ACTIVE PRICE AUTHORITY, ADMIN PRICE ACCESS, BUSINESS REVISION, COSTING PRICE ACCESS, CREDIT / DISCOUNT REGRESSION, DATA AUDIT, DATABASE MIGRATION, EXISTING IMPLEMENTATION FOUND (+13 more)
 
-### Community 41 - "10.29O.6D-refund-ui-receipt-printing/CONTEXT.md"
-Cohesion: 0.29
-Nodes (6): Follow-on, Phase 10.29O.6D — Refund UI & Receipt Printing, Preview and recovery, Printing, UI and authority, Verification
+### Community 41 - "deferred.md"
+Cohesion: 0.07
+Nodes (24): Follow-on, Phase 10.29O.6D — Refund UI & Receipt Printing, Preview and recovery, Printing, UI and authority, Verification, Acceptance matrix, Phase 10.29O.6E — Refund Financial Reporting & Reconciliation (+16 more)
 
 ### Community 42 - "Controller"
 Cohesion: 0.09
@@ -441,8 +432,8 @@ Cohesion: 0.07
 Nodes (11): {closure#10}(), {closure#12}(), {closure#3}(), {closure#9}(), {closure#10}(), {closure#8}(), {closure#9}(), {closure#1}() (+3 more)
 
 ### Community 63 - "Alert"
-Cohesion: 0.11
-Nodes (28): Alert(), AlertProps, AlertTone, toneIcons, AuthContext, AuthContextValue, AuthNotice, useAuth() (+20 more)
+Cohesion: 0.07
+Nodes (40): AlertProps, AlertTone, toneIcons, AppHeader(), openProduction(), EMPTY_NOTIFICATIONS, productionStatusLabel(), SidebarProfileMenu() (+32 more)
 
 ### Community 65 - "Phase 10.29D — Delivery-to-Production Domain Refactor"
 Cohesion: 0.11
@@ -504,9 +495,9 @@ Nodes (15): Accounting, After Phase 10.29A, Current Manager policy, Customer ext
 Cohesion: 0.11
 Nodes (3): {closure#11}(), {closure#13}(), CreditMonitoringResource
 
-### Community 83 - "AppHeader.tsx"
-Cohesion: 0.16
-Nodes (16): AppHeader(), openProduction(), EMPTY_NOTIFICATIONS, productionStatusLabel(), SidebarProfileMenu(), saveProfile(), formatManilaDateTime(), EMPTY (+8 more)
+### Community 83 - "Phase 10.29O.6G.5 — Cash-only Refund security and acceptance"
+Cohesion: 0.33
+Nodes (6): Changed source, Current Refund policy, Developer acceptance, Phase 10.29O.6G.5 — Cash-only Refund security and acceptance, Role and permission matrix, Verification
 
 ### Community 84 - "RefundPostingService"
 Cohesion: 0.18
@@ -576,9 +567,9 @@ Nodes (11): Credit payments, Customer schema and Credit Limit, Deferred, Goal, I
 Cohesion: 0.13
 Nodes (24): formatManilaDate(), formatManilaDateRange(), manilaDate, manilaDateTime, manilaLongDateTime, CartLine, EMPTY, NO_OPTIONS (+16 more)
 
-### Community 117 - "SaleRemittancesPage.tsx"
-Cohesion: 0.24
-Nodes (10): cents(), EMPTY, money, SaleRemittancesPage(), submit(), statusLabels, loadSaleRemittances(), remitSales() (+2 more)
+### Community 117 - "Phase 10.23H — Security, Data Integrity, and Code Health"
+Cohesion: 0.40
+Nodes (5): Phase 10.23H — Security, Data Integrity, and Code Health, Preserved boundaries, Read next, Scope completed, Verification
 
 ### Community 118 - "Phase 10.25 — MISC Payment and Cashier Report"
 Cohesion: 0.29
@@ -589,8 +580,8 @@ Cohesion: 0.16
 Nodes (19): center(), decimal(), escapeHtml(), formatPrintReceipt(), line(), money(), obsoletePrint, parseReceipt() (+11 more)
 
 ### Community 120 - "University HomeStay POS Context Router"
-Cohesion: 0.33
-Nodes (6): Authority, Core sources, Documentation workflow, Graphify use, Task routing, University HomeStay POS Context Router
+Cohesion: 0.15
+Nodes (11): Authority, Core sources, Documentation workflow, Graphify use, Task routing, University HomeStay POS Context Router, Authorization and data, Layout (+3 more)
 
 ### Community 122 - "Manager Authority"
 Cohesion: 0.20
@@ -605,8 +596,8 @@ Cohesion: 0.29
 Nodes (6): Audit and implementation, Database and stakeholder decisions, Manual verification and next, Phase 10.29K — Accounting Station-Scope Reconciliation, Status and authority, Verification
 
 ### Community 125 - "Phase 10.29H — Production Notifications & History"
-Cohesion: 0.40
-Nodes (4): Architecture and behavior, Database and verification, Phase 10.29H — Production Notifications & History, Status and goal
+Cohesion: 0.25
+Nodes (6): Architecture and behavior, Database and verification, Phase 10.29H — Production Notifications & History, Status and goal, Current Manager policy, Production Notifications
 
 ### Community 127 - "assets.d.ts"
 Cohesion: 0.40
@@ -649,8 +640,8 @@ Cohesion: 0.18
 Nodes (11): Delivery role definition and Station decision, Final access matrix, Goal, Known gaps and next phase, Manual verification, Operational lookups, Phase 10.28D — Delivery Role & Access Boundary, Security and UI reconciliation (+3 more)
 
 ### Community 144 - "POS Memory Context.md"
-Cohesion: 0.05
-Nodes (35): 10. Consignment Screen Observed, 11. POS Screen Observed, 12. Hardware Scope, 13. Architecture Decision, 14. Database Direction, 15. Naming Decision, 16. Current Scope, 17. Future Idea — Customer Food Menu (+27 more)
+Cohesion: 0.04
+Nodes (39): 10. Consignment Screen Observed, 11. POS Screen Observed, 12. Hardware Scope, 13. Architecture Decision, 14. Database Direction, 15. Naming Decision, 16. Current Scope, 17. Future Idea — Customer Food Menu (+31 more)
 
 ### Community 146 - "University HomeStay POS"
 Cohesion: 0.17
@@ -684,9 +675,9 @@ Nodes (6): Data and regression boundaries, IPC and printer selection, Known gaps
 Cohesion: 0.12
 Nodes (16): 9.1 Authentication (Phase 8), Current module boundary — Consignee removal (2026-10-09), Phase 10.23UI — Sidebar Profile and Navigation (2026-10-22), Phase 10.28B — Manager Cashier management (2026-11-24), Consignee and Consignment Account removal (2026-10-09), Development credentials (local only — never use in production), Environment decisions (still in force), Phase 7/8 verification and hardening — 2026-09-26 (+8 more)
 
-### Community 161 - "Phase 10.22C — Inventory Reconciliation"
-Cohesion: 0.33
-Nodes (6): Critical invariants, Goal, Inputs, Out of scope, Phase 10.22C — Inventory Reconciliation, Verification
+### Community 161 - "Inventory Context"
+Cohesion: 0.67
+Nodes (3): Inventory Context, Read, Stable invariants
 
 ### Community 163 - "Phase 10.28C — Manager Operational Access & UI Reconciliation"
 Cohesion: 0.22
@@ -743,10 +734,6 @@ Nodes (11): cents(), date(), decimal(), escape(), field(), manila, money(), obje
 ### Community 183 - "Phase 10.29O.6G.1 — Cash-only Refund Architecture & Business Rules"
 Cohesion: 0.17
 Nodes (12): Cash-only eligibility and business rules, Cash remittance and funding, Employee workflow and handover, Existing architecture and affected source, Financial reporting impact, Historical Credit compatibility and database impact, Phase 10.29O.6G.1 — Cash-only Refund Architecture & Business Rules, Security and regression acceptance (+4 more)
-
-### Community 185 - "Phase 10.22D — Excel Report Export"
-Cohesion: 0.33
-Nodes (6): Goal, Inputs, Invariants, Outputs, Phase 10.22D — Excel Report Export, Verification
 
 ### Community 187 - "Phase 10.26A — Remove Privilege and Privilege Assignment"
 Cohesion: 0.22
@@ -812,65 +799,33 @@ Nodes (6): Atomic restock and lock order, Capability matrix, Historic amounts an
 Cohesion: 0.18
 Nodes (11): Additional Sales Report and Sale Remittance refinement, Business rule, Cashier Report, Date filter follow-up, Historical compatibility, Lab, Phase 10.29O.6G.4.2 — Unremitted Cash Refunds and Cashier Report, Reporting and print layout closeout (+3 more)
 
-### Community 207 - "Phase 10.29O.6G.4 — Cash-only Refund Financial Reporting and UI Reconciliation"
-Cohesion: 0.29
-Nodes (7): Automated verification, Financial presentation, Native Electron and output evidence, Phase 10.29O.6G.4 — Cash-only Refund Financial Reporting and UI Reconciliation, Readiness, Source and safeguards, Status and baseline
-
 ### Community 208 - "Phase 10.29N — Navigation & Role UX Reconciliation"
-Cohesion: 0.33
+Cohesion: 0.29
 Nodes (6): Database and financial verification, Defects and fixes, Existing behavior verified, Manual verification and next phase, Phase 10.29N — Navigation & Role UX Reconciliation, Status and goal
-
-### Community 210 - "Phase 10.24 — POS Transaction Controls and Legacy Workflow Refinement"
-Cohesion: 0.40
-Nodes (5): Delivered, Explicitly deferred, Phase 10.24 — POS Transaction Controls and Legacy Workflow Refinement, Schema ownership, Verification
 
 ### Community 211 - "Customer"
 Cohesion: 0.08
 Nodes (5): Customer, Station, DashboardApiTest, ReportExcelExportApiTest, Phase 10.14 current Spoilage architecture
 
-### Community 212 - "Phase 10.29L — Costing Cashier Report Access"
-Cohesion: 0.40
-Nodes (4): Authority and history, Manual verification and next phase, Phase 10.29L — Costing Cashier Report Access, Status and scope
-
-### Community 213 - "Phase 10.29O.5 — Credit Monitoring Print Report"
-Cohesion: 0.40
-Nodes (5): Authorization and data, Layout, Phase 10.29O.5 — Credit Monitoring Print Report, Printed columns, Verification
-
-### Community 217 - "Phase 10.29O.6E — Refund Financial Reporting & Reconciliation"
-Cohesion: 0.40
-Nodes (5): Acceptance matrix, Phase 10.29O.6E — Refund Financial Reporting & Reconciliation, Report basis, Status and boundaries, Verification evidence
-
 ### Community 219 - "TaxSettingController.php"
 Cohesion: 0.17
 Nodes (6): TaxStatus, NonVat, VatRegistered, {closure#1}(), TaxSettingController, UpdateTaxSettingRequest
 
-### Community 220 - "Phase 10.29O.6G.5 — Manual acceptance"
-Cohesion: 0.40
-Nodes (4): Before recording a Refund, Phase 10.29O.6G.5 — Manual acceptance, Restart the isolated lab, Transactions
-
 ### Community 221 - "Requirement.md"
-Cohesion: 0.06
-Nodes (31): Actual findings and corrections, Independent MySQL concurrency and integrity, Refund security verification, Role and Station authorization, 10. Authentication Requirements, 11. POS Requirements, 12. Transaction Requirements, 13. Error Handling (+23 more)
+Cohesion: 0.07
+Nodes (27): 10. Authentication Requirements, 11. POS Requirements, 12. Transaction Requirements, 13. Error Handling, 14. Hardware Compatibility, 15. Testing Requirements, 16. Deployment Requirements, 17. Environment Configuration (+19 more)
 
 ### Community 222 - "Manager Authority Implementation Matrix"
 Cohesion: 0.50
 Nodes (4): Backend endpoint inventory, Current Manager policy, Frontend page inventory, Manager Authority Implementation Matrix
-
-### Community 223 - "Role workspaces"
-Cohesion: 0.50
-Nodes (4): Current Manager policy, Module and action inventory, Phase 10.29O.6, Role workspaces
 
 ### Community 224 - "3. Application Layers"
 Cohesion: 0.40
 Nodes (5): 3.1 Electron, 3.2 React + TypeScript, 3.3 Laravel, 3.4 MySQL, 3. Application Layers
 
 ### Community 225 - "Phase 10.29O.4B — Manager User Management"
-Cohesion: 0.33
-Nodes (6): Next phase, Phase 10.29O.4B — Manager User Management, Sessions, locking and history, Status and baseline, User listing, creation and editing, Verification
-
-### Community 226 - "Checkout Context"
-Cohesion: 0.67
-Nodes (3): Checkout Context, Read, Stable invariants
+Cohesion: 0.16
+Nodes (10): Next phase, Phase 10.29O.4B — Manager User Management, Sessions, locking and history, Status and baseline, User listing, creation and editing, Verification, Current Manager policy, Module and action inventory (+2 more)
 
 ### Community 227 - "14. URL / API Naming"
 Cohesion: 0.67
@@ -885,15 +840,15 @@ Nodes (3): 14.2 Success response conventions, 14.3 Error response conventions, 1
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `StationAccessService` connect `StationAccessService` to `OrderController.php`, `UserRole`, `DashboardController.php`, `SpoilageController.php`, `ItemController`, `Phase 10.26 — Operational Roles, Station-Scoped Management & Delivery Receiving`, `CustomerController.php`, `PosCheckoutController.php`, `Phase 10.28C — Manager Operational Access & UI Reconciliation`, `Architecture`, `SalesReportController.php`, `Controller`, `Illuminate\Http\Request`, `University HomeStay POS`, `RefundEligibilityService`, `UserController.php`, `Item`, `.stationId`, `SalesReportController.php`, `TestCase`, `User`, `CreditMonitoringController.php`, `RefundPostingService`, `Illuminate\Validation\Rule`, `Phase 10.28B — Manager User Management`, `ManagerUserManagementApiTest`, `SpoilageController`, `Manager Authority`?**
-  _High betweenness centrality (0.163) - this node is a cross-community bridge._
+  _High betweenness centrality (0.161) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `User` (e.g. with `9.3 Employee Management (Phase 10.1)` and `Phase 10.1 deliverables`) actually correct?**
   _`User` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `NonVat`, `VatRegistered`, `Admin` to the rest of the system?**
   _12 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `apiRequest` be split into smaller, more focused modules?**
-  _Cohesion score 0.09191583610188261 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08244680851063829 - nodes in this community are weakly interconnected._
 - **Why does `18. Current Phase` connect `18. Current Phase` to `POS Memory Context.md`, `SalesReportPage.tsx`, `Phase 10.28D — Delivery Role & Access Boundary`?**
-  _High betweenness centrality (0.136) - this node is a cross-community bridge._
+  _High betweenness centrality (0.137) - this node is a cross-community bridge._
 - **Should `Table` be split into smaller, more focused modules?**
   _Cohesion score 0.11095305832147938 - nodes in this community are weakly interconnected._
 - **Why does `Order` connect `SalesReportController.php` to `Illuminate\Database\Eloquent\Relations\BelongsTo`, `OrderController.php`, `DashboardController.php`, `SpoilageController.php`, `DailyReadingApiTest`, `ManagerStationScopeApiTest`, `CustomerController.php`, `PosCheckoutController.php`, `AccountingStationScopeApiTest`, `CashierReportApiTest`, `Controller`, `.historicalRefund`, `Illuminate\Http\Request`, `RefundEligibilityService.php`, `CustomerCreditMonitoringApiTest`, `OrderVoidController.php`, `.admin`, `OrTransactionApiTest`, `SalesReportApiTest`, `OrderHistoryApiTest`, `Order.php`, `.recordRefund`, `.stationId`, `RefundFoundationTest.php`, `SalesReportController.php`, `ManagerAuthorityVerificationApiTest`, `TestCase`, `18. Current Phase`, `User`, `CreditMonitoringController.php`, `Customer`, `RefundPostingService`, `StationAccessService`, `financial-concurrency.php`, `RefundReportingService.php`?**

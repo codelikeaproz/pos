@@ -141,6 +141,11 @@ class DashboardApiTest extends TestCase
         $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('summary.voidSales', '65.00');
         $this->getJson("/api/dashboard?station_id={$station->id}&payment_method=credit")->assertOk()
             ->assertJsonPath('summary.voidSales', '55.00')->assertJsonPath('summary.sales', '25.00');
+
+        Sanctum::actingAs(User::factory()->manager()->create(['station_id' => $station->id]));
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('summary.voidSales', '55.00');
+        $this->getJson("/api/dashboard?station_id={$otherStation->id}")->assertOk()
+            ->assertJsonPath('summary.voidSales', '55.00');
     }
 
     private function order(Station $station, User $cashier, string $number, string $time, string $method, string $total, ?Customer $customer = null): Order

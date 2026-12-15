@@ -22,7 +22,7 @@ Accounting Sales Report and Excel exports use the authenticated Station for meta
 
 Admin and Manager Dashboard cards reconcile with Daily Reading for the same Station and Manila date. They include eligible Cash and Credit MISC in the MISC card only. The Dashboard table retains regular sale history including fully voided rows, with a separate row count and table-only Payment Method filter. Sales Report and Cashier Report retain their own existing populations.
 
-The Admin Dashboard includes a Void Sales card for the value removed by full and partial voids on orders from the current Manila business date, scoped to the selected Station or All Stations.
+The Admin and Manager Dashboards show Void Sales for amounts removed by full and partial voids on orders from the current Manila business date. Admin uses the selected Station or All Stations. Manager always uses the assigned Station. Accounting's six KPIs use the same card styling as the other Dashboards.
 
 ## Read
 

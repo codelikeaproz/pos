@@ -1,5 +1,7 @@
 
 
+Cash Refund acceptance requires a fresh signed preview and separate physical handover confirmation. New Refund requests against remitted Cash or Credit are rejected. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
+
 The isolated Refund Lab is the current manual review environment. New Refunds require eligible unremitted Cash or Cash MISC. Cashier Report, Sales Report, and Sale Remittance use the approved employee-facing summaries. Historical Credit and Accounting-funded Refunds retain separate regression coverage. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].
 
 [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] keeps ordinary Credit reporting compact and retains historical Refund detail when it is meaningful. Developer review of financial reports remains pending.

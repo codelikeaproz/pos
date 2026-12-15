@@ -1,5 +1,7 @@
 # Refund Management design
 
+The preview expires after ten minutes and binds the operator’s role and Station. Refresh a stale preview before posting. Exact authorized recovery remains available for a committed request. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
+
 [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] replaces the prior manual labs with a clean Cash-only fixture. The pending notification was tested against a separate database copy. Production gates and historical compatibility remain.
 
 [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] presents Cash Refunds without ordinary Credit settlement fields. Historical Credit adjustments continue to reconcile and remain visible when applicable.

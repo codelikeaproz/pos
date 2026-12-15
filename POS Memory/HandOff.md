@@ -1,4 +1,10 @@
+## Phase 10.29O.6G.5 — Final Cash-only Refund acceptance
+
+[[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]] records the preview expiry, role and Station verification, financial reconciliation, MySQL ledger audit, and the isolated lab. Developer acceptance is pending before operational activation or O.7A.
+
 ## Phase 10.29O.6G.4.2 — Unremitted Cash Refunds and Cashier Report
+
+The revised Sales Report Excel export has two sheets, Sales Report and Refund Transactions. The lab workbook opened normally in Microsoft Excel 16 and reconciled 16 recorded sales and three Refunds to ₱6,675.00 before Refunds and ₱6,075.00 net. The phase context records the workbook, screenshots, compatibility changes, and manual acceptance status.
 
 The developer accepted the final report print layout on December 15, 2026. Credit Monitoring, Daily Reading, and Cashier Report use the 28 mm CMU logo, 12 pt Arial identity text, a light gray 0.5 px line with a 1.5 px gap, and a dashed closing line above italic *Nothing Follows*.
 
@@ -10,9 +16,9 @@ Operational listings and POS F6/F7 now place the record count and date range abo
 
 The six date-filtered sidebar lists open on This Month so their selected dates are visible even when empty. Period dates use uppercase month abbreviations. Sales Report, Cashier Report, and Daily Reading show selected dates while waiting for report results or required Station selection.
 
-New Cash Refunds require unremitted regular Cash or Cash MISC. Historical Accounting-funded payouts and exact authorized replays remain available under the existing policy. Cashier Report, POS F11, and printed output retain the item sales table and financial summary. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]] for the rules, verification, and Refund Lab. O.6G.5 awaits separate direction.
+New Cash Refunds require unremitted regular Cash or Cash MISC. Historical Accounting-funded payouts and exact authorized replays remain available under the existing policy. Cashier Report, POS F11, and printed output retain the item sales table and financial summary. See [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]] for the rules, verification, and Refund Lab.
 
-Sales Report shows eight Refund Transactions columns and the filtered Total Refunds across all pages. Sale Remittance shows confirmed Refunds beside Cash Amount. Pending Refund orders remain outside selection. Detailed authorized Excel data and backend financial calculations are preserved.
+The on-screen Sales Report shows eight Refund Transactions columns and the filtered Total Refunds across all pages. Sale Remittance shows confirmed Refunds beside Cash Amount. Pending Refund orders remain outside selection. Detailed payout evidence remains in authorized Refund History.
 
 O.6G.4.1 now shows seven Admin and Manager Sales Overview cards, including Refunds Today, Sales Before Refunds, and Senior Discounts. All three Dashboards use Cash Ready for Remittance. A conditional warning distinguishes cash due to customers from the remaining value of held Orders. Accounting also shows separate pending payouts outside current remittance. The clean manual lab was reused.
 
@@ -22,7 +28,7 @@ O.6G.4.1 now shows seven Admin and Manager Sales Overview cards, including Refun
 
 ## Phase 10.29O.6G.4 — Cash-only Refund reporting
 
-O.6G.3 manual UI acceptance was reported by the developer. Read [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] for the financial presentation changes, scope, and isolated verification. O.6G.5 awaits developer review and direction.
+O.6G.3 manual UI acceptance was reported by the developer. Read [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] for the financial presentation changes, scope, and isolated verification.
 
 Refund History rows stay on one line. View Details opens the authorized pending handover directly. Closing leaves the payout pending.
 

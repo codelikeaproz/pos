@@ -1,5 +1,9 @@
 # POS Memory Context Router
 
+For current Cash-only Refund controls, verification evidence, and the isolated developer lab, see [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
+
+The two-sheet Sales Report export, encoding correction, and native Excel evidence are documented in [[references/reporting|Reporting]] and the O.6G.4.2 phase context.
+
 The approved print layouts, Cashier Report selection, Admin Void Sales card, and date range controls are documented in [[references/reporting|Reporting]] and the O.6G.4.2 phase context.
 
 For the current unremitted Cash Refund restriction and refinements to Cashier Report, Sales Report Refund Transactions, and Sale Remittance, see [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]].

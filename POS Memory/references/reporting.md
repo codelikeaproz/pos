@@ -1,10 +1,12 @@
 # Reporting Context
 
-Sales Report uses a shared Dashboard-style KPI card layout. The first row is Total Net Sales, Cash / Product Sale, Customer Receivable, and MISC. The second row is Sales Before Refunds, Senior Discounts, Void Sales, and Refunds. The amounts and counts use the existing report response. Export Excel retains the workbook contract and uses the standard primary action with a spreadsheet icon.
+The O.6G.5 Cash-only Refund acceptance lab reconciles Sales Report, Daily Reading and Cashier Report at ₱6,075.00 net. Microsoft Excel reopened the current two-sheet workbook. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
+
+Sales Report uses a shared Dashboard-style KPI card layout. The first row is Total Net Sales, Cash / Product Sale, Customer Receivable, and MISC. The second row is Sales Before Refunds, Senior Discounts, Void Sales, and Refunds. The amounts and counts use the existing report response. Export Excel uses the standard primary action with a spreadsheet icon and exports those same figures to two tabs, Sales Report and Refund Transactions.
 
 Admin and Manager Sales Overview displays Today’s Net Sales and separate Refunds Posted Today and Sales Before Refunds cards. The amounts retain their current Manila date basis and Station authorization.
 
-[[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]] uses Total Net Sales on screen and in Excel. Technical cash timing and historical debt totals are preserved in relevant Refund details and the supporting Payout Reconciliation worksheet.
+Total Net Sales uses the same economic measure on screen and in Excel. Technical cash timing and historical debt totals remain available in authorized Refund details and reconciliation records.
 
 [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] retains economic Refund posting-date reporting and payout confirmation-date reporting. Cash-only Sales workbooks omit the debt reduction column.
 
@@ -43,6 +45,7 @@ The Admin Dashboard includes a Void Sales card for the value removed by full and
 - Monthly End Inventory, reconciliation, their Excel export, and their table-creation migration are removed and stakeholder-deferred.
 - Sales Report remains independent, read-only, and active. Its Excel export reuses the screen filters and includes all matches.
 - Sales export iterates matching Orders in bounded chunks instead of materializing the full history in PHP memory.
+- The workbook uses numeric peso values, Manila Excel datetime cells, and a Sales Before Refunds table total. Its Refund tab presents posting-date activity and confirmation status as of the selected period end, with settlement context for applicable historical records. Payout reconciliation and handover evidence remain in their existing authorized records.
 - Credit payments are collections against existing sales and never increase Sales Report revenue; Accounting collection KPIs read `credit_payments` separately.
 - MISC Orders have separate read-only history and retain their distinct category in Sales Report/export and Daily Reading. Dashboard Product Sales excludes MISC. Cashier Report includes its actual item lines. Inventory quantity continues to reflect the original sale movements.
 - Cashier Report is Station-scoped and Manila-period-aware. It renders one table per historical Cashier using Order Item snapshots and void rows from regular and MISC Cash and Credit / Utang sales.

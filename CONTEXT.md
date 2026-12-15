@@ -1,5 +1,9 @@
 # University HomeStay POS Context Router
 
+For the latest Cash-only Refund controls, MySQL verification and the isolated developer lab, see `POS Memory/phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT.md`.
+
+For the two-sheet Sales Report Excel export, workbook compatibility, and encoding verification, start with the Sales Report Excel refinement in the O.6G.4.2 phase context and `POS Memory/references/reporting.md`.
+
 For the approved print headers, Cashier Report cashier filter, Admin Void Sales card, and date range follow-up, start with the O.6G.4.2 phase context and `POS Memory/references/reporting.md`.
 
 For unremitted-only Cash Refunds, the Cashier Report summary, Sales Report Refund Transactions, and Sale Remittance columns, start with `POS Memory/phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT.md`.

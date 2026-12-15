@@ -25,6 +25,8 @@ class RefundPostingService
 
     public const REMITTED_MESSAGE = 'This transaction has already been remitted. Refunds are only allowed before remittance.';
 
+    private const PREVIEW_LIFETIME_SECONDS = 600;
+
     public function __construct(
         private StationAccessService $stationAccess,
         private RefundEligibilityService $eligibility,
@@ -76,7 +78,9 @@ class RefundPostingService
             }
         }
 
-        return $draft + ['funding_source' => RefundPayout::UNREMITTED_CASH, 'preview_token' => $this->previewToken($actor, $order, $draft)];
+        $expiresAt = now()->timestamp + self::PREVIEW_LIFETIME_SECONDS;
+
+        return $draft + ['funding_source' => RefundPayout::UNREMITTED_CASH, 'preview_token' => $this->previewToken($actor, $order, $draft, $expiresAt)];
     }
 
     public function post(User $actor, Order $order, array $request): array
@@ -109,9 +113,7 @@ class RefundPostingService
                 $this->authorizeNewRefund($locked, $request);
                 $soldItems = OrderItem::query()->where('order_id', $locked->id)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
                 $draft = $this->calculateDraft($current, $locked, $scope, $items);
-                abort_unless(isset($request['preview_token'])
-                    && hash_equals($this->previewToken($current, $locked, $draft), $request['preview_token']),
-                    409, 'A current Refund preview is required. Refresh the preview and confirm again.');
+                $this->assertCurrentPreview($current, $locked, $draft, $request['preview_token'] ?? '');
                 $restockItems = [];
                 foreach ($draft['lines'] as $line) {
                     if ($line['restock_quantity'] !== '0.00') {
@@ -183,14 +185,28 @@ class RefundPostingService
         return $draft;
     }
 
-    private function previewToken(User $actor, Order $order, array $draft): string
+    private function assertCurrentPreview(User $actor, Order $order, array $draft, string $token): void
+    {
+        $parts = explode('.', $token, 2);
+        $expiresAt = (int) $parts[0];
+        abort_unless(count($parts) === 2 && $expiresAt > now()->timestamp
+            && hash_equals($this->previewToken($actor, $order, $draft, $expiresAt), $token),
+            409, 'A current Refund preview is required. Refresh the preview and confirm again.');
+    }
+
+    private function previewToken(User $actor, Order $order, array $draft, int $expiresAt): string
     {
         unset($draft['policy_blocks']);
 
         $key = config('app.key');
         abort_unless(is_string($key) && $key !== '', 503, 'Refund preview signing is unavailable.');
 
-        return hash_hmac('sha256', json_encode([$actor->id, $order->id, $draft, RefundPayout::UNREMITTED_CASH], JSON_THROW_ON_ERROR), $key);
+        $signed = json_encode([
+            $expiresAt, $actor->id, $actor->role->value, $actor->station_id, $order->id, $order->station_id,
+            $draft, RefundPayout::UNREMITTED_CASH,
+        ], JSON_THROW_ON_ERROR);
+
+        return $expiresAt.'.'.hash_hmac('sha256', $signed, $key);
     }
 
     public function confirmPayout(User $actor, Refund $refund, string $key, string $reference): Refund

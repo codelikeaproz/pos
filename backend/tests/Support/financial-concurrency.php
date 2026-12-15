@@ -66,7 +66,10 @@ function job(User $user, string $url, array $body): Process
         try {
             $preview = app(RefundPostingService::class)->preview($user, Order::findOrFail($matches[1]), $body);
             $body['preview_token'] = $preview['preview_token'];
-        } catch (HttpExceptionInterface) {
+        } catch (HttpExceptionInterface $error) {
+            if ($error->getStatusCode() === 503) {
+                throw $error;
+            }
             // The request itself still exercises write-boundary authorization and validation.
         }
     }
@@ -124,7 +127,9 @@ function race(string $label, string $table, int|string|array $key, array $worker
     }
     $statuses = array_column($results, 0);
     sort($statuses);
-    verify($waiting === count($workers) && in_array($statuses, $expected, true), "$label: waiters=$waiting, HTTP ".implode('/', $statuses));
+    $errors = array_filter(array_map(fn ($result) => $result[1]['message'] ?? null, $results));
+    verify($waiting === count($workers) && in_array($statuses, $expected, true),
+        "$label: waiters=$waiting, HTTP ".implode('/', $statuses).' '.implode(' | ', $errors));
     echo "$label: $waiting InnoDB waiters, HTTP ".implode('/', $statuses).PHP_EOL;
 
     return $results;
@@ -300,7 +305,7 @@ if (RefundPostingService::cashTestingEnabled()) {
     $cashOrder = function (string $number) use ($stationB, $b, $item): Order {
         $sale = Order::query()->create([
             'order_number' => $number, 'ordered_at' => now(), 'station_id' => $stationB->id, 'cashier_id' => $b->id,
-            'payment_method' => 'cash', 'total_amount' => '100.00', 'cash_received' => '100.00',
+            'payment_method' => 'cash', 'subtotal_amount' => '100.00', 'total_amount' => '100.00', 'cash_received' => '100.00',
         ]);
         $sale->orderItems()->create([
             'item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name,
@@ -529,6 +534,19 @@ if (RefundPostingService::completeEligibilityTestingEnabled()) {
     verify($already === '60.00' && bcadd((string) $sale->refunds()->sum('refund_amount'), '0', 2) === '90.01',
         'Discounted concurrent Refunds did not preserve the final cent.');
 
+    $sale = $createSale('C4-PARTIAL-OVERLAP');
+    race('Competing partial Refunds exceed the remaining quantity', 'orders', $sale->id, [
+        $post($sale, $partial($sale, '2.00')), $post($sale, $partial($sale, '2.00')),
+    ], [[201, 422]]);
+    verify($sale->refunds()->sole()->refundItems()->sole()->refunded_quantity === '2.00', 'Competing partial Refunds exceeded sold quantity.');
+
+    $sale = $createSale('C4-CLIENT-FUNDING');
+    race('Concurrent Accounting-funded Refund requests are denied', 'orders', $sale->id, [
+        $post($sale, $full() + ['funding_source' => RefundPayout::ACCOUNTING_REFUND_FUNDS]),
+        $post($sale, $full() + ['funding_source' => RefundPayout::ACCOUNTING_REFUND_FUNDS]),
+    ], [[422, 422]]);
+    verify(! $sale->refunds()->exists(), 'Client funding choice posted a Refund.');
+
     $sale = $createSale('C4-MISC-COMPETING', type: 'MISC');
     race('Competing Cash MISC Refunds', 'orders', $sale->id, [
         $post($sale, $full()), $post($sale, $full()),
@@ -613,6 +631,15 @@ if (RefundPostingService::completeEligibilityTestingEnabled()) {
         $post($sale, $partial($sale), $manager),
     ], [[401]], beforeRelease: fn () => $manager->tokens()->delete());
     verify(! $sale->refunds()->exists(), 'A revoked bearer session posted a Refund.');
+
+    foreach ([['role' => 'accounting'], ['is_active' => false]] as $change) {
+        $sale = $createSale('C4-OPERATOR-'.array_key_first($change));
+        $manager = User::factory()->manager()->create(['station_id' => $station->id]);
+        race('Operator '.array_key_first($change).' changes during Refund', 'users', $manager->id, [
+            $post($sale, $partial($sale), $manager),
+        ], [[403]], beforeRelease: fn () => DB::table('users')->where('id', $manager->id)->update($change));
+        verify(! $sale->refunds()->exists(), 'An operator whose access changed posted a Refund.');
+    }
 
     $sale = $createSale('C4-PAYOUT-DUPLICATE', 'cash', discount: '5.00');
     $id = $finish($post($sale, $full()), 201)['data']['id'];

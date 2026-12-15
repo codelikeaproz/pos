@@ -1,5 +1,7 @@
 # University HomeStay POS
 
+The Refund write boundary verifies a ten-minute signed preview inside the locked transaction. Current authorization applies before committed-request recovery, independently of preview lifetime. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
+
 Admin and Manager share the seven-card Sales Overview. Refunds Today, Sales Before Refunds, and Senior Discounts use the existing Station-scoped dashboard snapshot.
 
 The Accounting Dashboard derives confirmed monthly Cash Refunds from the existing two Cash funding aggregates. Pending Cash and historical obligations remain scoped. The sales workbook keeps payout reconciliation in a supporting sheet. See [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]].

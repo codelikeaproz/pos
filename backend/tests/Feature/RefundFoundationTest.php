@@ -978,9 +978,13 @@ class RefundFoundationTest extends TestCase
             $this->assertStringContainsString('<v>1550</v>', $salesSheet);
             $this->assertStringContainsString('Total Net Sales', $salesSheet);
             $this->assertStringNotContainsString('Historical Credit Debt Reduction', $salesSheet);
-            $this->assertStringContainsString('Historical Credit Debt Reduction', $zip->getFromName('xl/worksheets/sheet3.xml'));
+            $this->assertFalse($zip->getFromName('xl/worksheets/sheet3.xml'));
+            $this->assertStringContainsString('Refund Transactions', $zip->getFromName('xl/workbook.xml'));
             $this->assertStringContainsString('<v>250</v>', $refundSheet);
-            $this->assertStringContainsString('Historical Credit Debt Reduction', $refundSheet);
+            $this->assertStringContainsString('Credit reduction', $refundSheet);
+            $this->assertStringContainsString('Processed By', $refundSheet);
+            $this->assertStringContainsString('Completed', $refundSheet);
+            $this->assertStringNotContainsString('Funding', $refundSheet);
             $this->assertStringNotContainsString('Cash Obligation', $refundSheet);
             $this->assertStringContainsString('=1+1', $refundSheet);
             $this->assertMatchesRegularExpression('/<t[^>]*>00001234<\/t>/', $refundSheet);
@@ -994,7 +998,7 @@ class RefundFoundationTest extends TestCase
         $this->assertTrue($zip->open($cashExport));
         try {
             $this->assertStringNotContainsString('Historical Credit Debt Reduction', $zip->getFromName('xl/worksheets/sheet2.xml'));
-            $this->assertStringContainsString('Confirmed by Period End', $zip->getFromName('xl/worksheets/sheet2.xml'));
+            $this->assertStringContainsString('Date Confirmed', $zip->getFromName('xl/worksheets/sheet2.xml'));
         } finally {
             $zip->close();
             unlink($cashExport);
@@ -1088,6 +1092,10 @@ class RefundFoundationTest extends TestCase
         $this->assertTrue($zip->open($file));
         try {
             $this->assertStringContainsString('<v>-250</v>', $zip->getFromName('xl/worksheets/sheet1.xml'));
+            $refundSheet = $zip->getFromName('xl/worksheets/sheet2.xml');
+            $this->assertStringContainsString('Pending (Credit reduction)', $refundSheet);
+            $this->assertStringContainsString('Total Refunds (1)', $refundSheet);
+            $this->assertStringNotContainsString('Completed', $refundSheet);
         } finally {
             $zip->close();
             unlink($file);
@@ -1242,6 +1250,66 @@ class RefundFoundationTest extends TestCase
         $this->postJson($url, $intent)->assertOk()->assertJsonPath('data.id', $id);
         $manager->update(['is_active' => false]);
         $this->postJson($url, $intent)->assertForbidden();
+        $this->assertDatabaseCount('refunds', 1);
+    }
+
+    public function test_cash_sale_refund_handover_and_remittance_reconcile_across_four_manila_days(): void
+    {
+        config(['refunds.cash_before_remittance_testing' => true]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'Asia/Manila'));
+        [$order, $line, $manager] = $this->sale();
+        Sanctum::actingAs($manager);
+
+        $this->travel(1)->day();
+        $id = $this->submitRefund("/api/orders/{$order->id}/refunds", $this->refundRequest($line, '2.00'))
+            ->assertCreated()->assertJsonPath('data.refund_amount', '100.00')->json('data.id');
+        $this->postJson('/api/sale-remittances', ['order_ids' => [$order->id]])->assertConflict();
+
+        $this->travel(1)->day();
+        $this->postJson("/api/refunds/{$id}/confirm-payout", ['idempotency_key' => Str::uuid()->toString(), 'handover_reference' => 'FOUR-DAY'])
+            ->assertOk()->assertJsonPath('data.payout.confirmed_amount', '100.00');
+        $this->getJson('/api/reports/sales?period=today')->assertOk()->assertJsonPath('summary.economicRefunds', '0.00')
+            ->assertJsonPath('summary.payoutsConfirmedInPeriod', '100.00');
+
+        $this->travel(1)->day();
+        $this->postJson('/api/sale-remittances', ['order_ids' => [$order->id], 'expected_total' => '400.00'])
+            ->assertOk()->assertJsonPath('remitTotal', '400.00');
+        $this->getJson('/api/daily-reading?date=2026-12-01')->assertOk()->assertJsonPath('total.amount', '500.00');
+        $this->getJson('/api/daily-reading?date=2026-12-02')->assertOk()->assertJsonPath('total.amount', '-100.00');
+        $this->getJson('/api/daily-reading?date=2026-12-03')->assertOk()->assertJsonPath('total.amount', '0.00');
+        $this->getJson('/api/reports/sales?period=custom&from=2026-12-02&to=2026-12-02')->assertOk()
+            ->assertJsonPath('refunds.data.0.payout.status', 'PENDING_PAYOUT');
+        $this->assertSame('500.00', $order->fresh()->total_amount);
+        $this->assertSame('2026-12-04', $order->fresh()->remitted_at->setTimezone('Asia/Manila')->toDateString());
+        $this->assertDatabaseEmpty('inventory_movements');
+    }
+
+    public function test_refund_preview_expires_and_role_changes_require_a_fresh_preview(): void
+    {
+        config(['refunds.cash_before_remittance_testing' => true]);
+        $this->freezeTime();
+        [$order, $line, $manager] = $this->sale();
+        Sanctum::actingAs($manager);
+        $url = "/api/orders/{$order->id}";
+        $intent = $this->refundRequest($line);
+        $selection = array_intersect_key($intent, array_flip(['scope', 'items']));
+        $token = $this->postJson($url.'/refund-preview', $selection)->assertOk()->json('data.preview_token');
+        [$expiry, $signature] = explode('.', $token, 2);
+        $this->travel(10)->minutes();
+        $this->postJson($url.'/refunds', $intent + ['preview_token' => $token])->assertConflict();
+        $this->postJson($url.'/refunds', $intent + ['preview_token' => ((int) $expiry + 600).'.'.$signature])->assertConflict();
+
+        $token = $this->postJson($url.'/refund-preview', $selection)->assertOk()->json('data.preview_token');
+        $manager->update(['role' => 'admin']);
+        Sanctum::actingAs($manager->fresh());
+        $this->postJson($url.'/refunds', $intent + ['preview_token' => $token])->assertConflict();
+        $this->assertDatabaseEmpty('refunds');
+        $this->assertDatabaseEmpty('refund_payouts');
+
+        $token = $this->postJson($url.'/refund-preview', $selection)->assertOk()->json('data.preview_token');
+        $id = $this->postJson($url.'/refunds', $intent + ['preview_token' => $token])->assertCreated()->json('data.id');
+        $this->travel(10)->minutes();
+        $this->postJson($url.'/refunds', $intent + ['preview_token' => $token])->assertOk()->assertJsonPath('data.id', $id);
         $this->assertDatabaseCount('refunds', 1);
     }
 

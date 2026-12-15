@@ -26,7 +26,7 @@ const amount = (value: string) => formatPrice(value)
 const date = (value: string) => formatManilaLongDateTime(value)
 
 const resultColumns: TableColumn<RefundDetail['items'][number]>[] = [
-  { key: 'item', header: 'Product', render: (item) => <>{item.item_name_snapshot}<small>{item.item_code_snapshot} Â· {item.unit_snapshot}</small></> },
+  { key: 'item', header: 'Product', render: (item) => <>{item.item_name_snapshot}<small>{item.item_code_snapshot} · {item.unit_snapshot}</small></> },
   { key: 'quantity', header: 'Refunded', render: (item) => formatQuantity(item.refunded_quantity) },
   { key: 'price', header: 'Historical Price', render: (item) => amount(item.historical_unit_price) },
   { key: 'gross', header: 'Gross', render: (item) => amount(item.gross_refund_amount) },
@@ -222,12 +222,12 @@ function RefundDetailContent({ detail }: { detail: RefundDetail }) {
   const isCash = detail.payment_method === 'cash'
   return <div className="refund-dialog">
     <TransactionMetadata>
-      <div><dt>O.R Number</dt><dd>{detail.or_number ?? 'â€”'}</dd></div><div><dt>Original Sale Date</dt><dd>{date(detail.ordered_at)}</dd></div>
+      <div><dt>O.R Number</dt><dd>{detail.or_number ?? '—'}</dd></div><div><dt>Original Sale Date</dt><dd>{date(detail.ordered_at)}</dd></div>
       <div><dt>Station</dt><dd>{detail.station_name}</dd></div><div><dt>Mode of Payment</dt><dd>{detail.payment_method === 'credit' ? 'Credit / Utang' : 'Cash'}</dd></div>
       {detail.misc_reference_number ? <div><dt>MISC Reference</dt><dd>{detail.misc_reference_number}</dd></div> : null}
       <div><dt>Refund Date</dt><dd>{date(detail.refunded_at)}</dd></div><div><dt>Processed By</dt><dd>{detail.processor_name}</dd></div>
       <div><dt>Payout Status</dt><dd><RefundPayoutBadge status={detail.payout.status} /></dd></div>
-      {detail.payout.funding_source ? <div><dt>Funding Source</dt><dd>{fundingLabel(detail.payout.funding_source)}</dd></div> : null}
+      {detail.payout.funding_source === 'ACCOUNTING_REFUND_FUNDS' ? <div><dt>Historical Funding</dt><dd>{fundingLabel(detail.payout.funding_source)}</dd></div> : null}
       {detail.payout.paid_at ? <>
         <div><dt>Handover Confirmed By</dt><dd>{detail.payout.paid_by_name}</dd></div><div><dt>Confirmed At</dt><dd>{date(detail.payout.paid_at)}</dd></div>
         <div><dt>Handover Reference</dt><dd>{detail.payout.handover_reference}</dd></div>

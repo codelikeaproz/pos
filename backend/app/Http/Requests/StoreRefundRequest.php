@@ -21,7 +21,7 @@ class StoreRefundRequest extends FormRequest
         return [
             'idempotency_key' => [$this->routeIs('refunds.preview') ? 'prohibited' : 'required', 'uuid'],
             'reason' => [$this->routeIs('refunds.preview') ? 'sometimes' : 'required', 'string', 'max:500'],
-            'preview_token' => ['sometimes', 'required', 'regex:/^[a-f0-9]{64}$/D'],
+            'preview_token' => ['sometimes', 'required', 'regex:/^(?:\d{10,12}\.)?[a-f0-9]{64}$/D'],
             'funding_source' => ['sometimes', 'nullable', 'string', 'max:64'],
             'scope' => ['required', Rule::in(['FULL', 'PARTIAL'])],
             'items' => ['required_if:scope,PARTIAL', 'array', 'list', 'max:100'],

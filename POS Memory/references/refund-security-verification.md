@@ -1,5 +1,7 @@
 # Refund security verification
 
+In O.6G.5, the signed preview gained an expiry and operator role and Station binding. Independent MySQL lock tests and the ledger audit are recorded in [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
+
 [[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]] retains separate request identities and rejects stale review. When a payout response is lost, the dialog checks the authorized current status and retries only the same intent when needed. Physical handover must be reconciled before further cash is returned.
 
 O.6G.2 retains the controls documented below. New Credit preview and posting are denied. That restriction preserves authorized exact replay of committed Credit operations and existing historical payout gates. See [[phases/10.29O.6G.2-cash-only-refund-backend/CONTEXT|Phase 10.29O.6G.2]].

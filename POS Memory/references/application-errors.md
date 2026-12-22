@@ -4,12 +4,13 @@
 
 O.6H shipped a standalone React Router fallback on the login and protected workspace routes. It displays **Application Error**, the local `Application Error.webp` mascot, a manual **Reload Page** button, and advice to check transaction history before retrying. The accepted Electron lab demonstrated the fallback and reload. This reconciliation inspected source only.
 
-The current wildcard route redirects to the role landing. API handling already distinguishes network, timeout and HTTP failures, using contextual handling and existing authentication and validation paths. Refund recording and cash handover already have recovery paths for uncertain outcomes, with separate request identities. The current source has no shared classification layout, dedicated pages for the other six entries, or `Retry-After` handling in the shared API client. Local artwork is not evidence of a wired page. The 403 artwork is outside the approved scope.
+The current wildcard route redirects to the role landing. API handling already distinguishes network, timeout and HTTP failures, using contextual handling and existing authentication and validation paths. Refund recording and cash handover already have recovery paths for uncertain outcomes, with separate request identities. The current source has no shared classification layout, dedicated pages for the other seven entries, or `Retry-After` handling in the shared API client. Local artwork is not evidence of a wired page.
 
 ## Approved scope for future implementation
 
 | Classification | Exact title | Accent | Employee-facing message | Recovery |
 | --- | --- | --- | --- | --- |
+| 403 | Access Denied | `#B91C1C` | You do not have permission to access this page. | Go to Home for a denied route. Keep action-level denials contextual when the page remains usable. |
 | 404 | Page Not Found | `#00491E` | The page you are looking for does not exist or is no longer available. | Go to Home |
 | 408 | Request Timed Out | `#B45309` | The request took too long to complete. Please try again. | Try Again for safe reads |
 | 409 | Transaction Conflict | `#B45309` | The transaction information has changed. Please review it before continuing. | Review Transaction. Use an applicable business-specific message when the conflict is known. |
@@ -22,7 +23,7 @@ Offline and Application Error are application classifications. Additional brande
 
 Use a single reusable layout with code or classification, title, mascot, employee message, recovery action, and genuine diagnostic reference and timestamp when available. Use existing typography, the `#FBFBFA` background, and primary button colors `#00491E` with `#003716` hover and `#FFFFFF` text. Use approved local artwork or a local Lucide fallback. The fallback must work without the backend. Accent colors are independent of technical severity. Keep raw stacks, SQL, tokens, credentials, source paths and unrestricted exception details out of employee UI.
 
-Keep 400 invalid requests, 401 authentication and session handling, 403 authorization, 405 unsupported actions, 422 inline validation, and 502/503/504 generic API handling in existing employee-safe flows. Use a full page for a missing route, unsafe render, blocked startup, or unusable page. Use contextual messages when work can continue, including conflicts, stock shortages, expired Refund previews, rate limits, temporary network failures, validation, and printer failures. Preserve employee input and transaction state wherever safe.
+Keep 400 invalid requests, 401 authentication and session handling, 405 unsupported actions, 422 inline validation, and 502/503/504 generic API handling in existing employee-safe flows. Use a full page for a denied route, a missing route, unsafe render, blocked startup, or unusable page. Use contextual messages when work can continue, including conflicts, stock shortages, expired Refund previews, rate limits, temporary network failures, validation, and printer failures. Preserve employee input and transaction state wherever safe.
 
 ## Financial recovery
 
@@ -45,7 +46,7 @@ Please verify the transaction history before submitting it again.
 | O.7E | Audit Logs UI and Authorization |
 | O.7F | Audit Log Integrity and Verification |
 | O.7G | Centralized Backend Error Handling, including safe defaults and response metadata |
-| O.7H | Approved Custom Branded Error Pages, including the seven classifications and shared design |
+| O.7H | Approved Custom Branded Error Pages, including the eight classifications and shared design |
 | O.7I | Technical Logging Infrastructure, including genuine diagnostic references and timestamps |
 | O.7J | System Error Logs UI |
 | O.7K | Error Recovery and Final Verification, including safe read retry and uncertain financial outcomes |

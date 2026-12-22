@@ -1,6 +1,6 @@
 # Deferred Work Register
 
-The seven approved custom error classifications and financial recovery requirements are scheduled across O.7G–O.7K. See [[references/application-errors|Application errors and recovery]].
+The eight approved custom error classifications and financial recovery requirements are scheduled across O.7G–O.7K. See [[references/application-errors|Application errors and recovery]].
 
 The developer accepted [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]]. O.7A Audit Log Foundation is the next planned phase. System Error Logs, the full HTTP error page collection, and BIR changes remain deferred.
 

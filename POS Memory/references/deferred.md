@@ -1,6 +1,8 @@
 # Deferred Work Register
 
-[[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] adds a minimal application fallback and reusable sidebar groups. O.7A Audit Log Foundation, System Error Logs, the full HTTP error page collection and BIR changes remain deferred.
+The seven approved custom error classifications and financial recovery requirements are scheduled across O.7G–O.7K. See [[references/application-errors|Application errors and recovery]].
+
+The developer accepted [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]]. O.7A Audit Log Foundation is the next planned phase. System Error Logs, the full HTTP error page collection, and BIR changes remain deferred.
 
 [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]] records current Cash-only verification and the developer acceptance handoff. Operational activation, O.7A Audit Log Foundation, System Error Logs, release deployment and BIR 10.30 remain on hold.
 

@@ -1,5 +1,7 @@
 # POS Memory Context Router
 
+Use [[references/application-errors|Application errors and recovery]] for the approved custom error scope, current implementation and future phase assignments.
+
 Use [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] for the application fallback, notification checks, sidebar hierarchy, and Electron acceptance evidence.
 
 For current Cash-only Refund controls, verification evidence, and the isolated developer lab, see [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].

@@ -1,5 +1,7 @@
 # University HomeStay POS Context Router
 
+For approved error classifications, recovery rules, and O.7G–O.7K assignments, see `POS Memory/references/application-errors.md`.
+
 For the application error fallback, notification response handling, and role-aware sidebar groups, start with `POS Memory/phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT.md`.
 
 For the latest Cash-only Refund controls, MySQL verification and the isolated developer lab, see `POS Memory/phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT.md`.

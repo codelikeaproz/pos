@@ -1,6 +1,8 @@
 ## Phase 10.29O.6H — Application stability and sidebar navigation
 
-[[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] records the legacy profile crash, notification contract fixes, branded recovery screen, sidebar role matrix, and verification. Developer manual acceptance is pending before O.7A.
+The post-acceptance reconciliation is complete. [[references/application-errors|Application errors and recovery]] records the approved future requirements and the current implementation. O.7A can proceed as planned.
+
+The developer accepted [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] and reported no regressions. Phase 10.29O.7A — Audit Log Foundation is next.
 
 ## Phase 10.29O.6G.5 — Final Cash-only Refund acceptance
 

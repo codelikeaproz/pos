@@ -10,9 +10,13 @@ const source = buildSync({
     contents: [
       "export { appRoutes } from './routes'",
       "export { homePathForRole } from './types/auth'",
-      "export { canAccessWorkspaceRoute, getNavGroupsForRole } from './lib/navigation'",
+      "export { canAccessWorkspaceRoute, getSidebarNavigation } from './lib/navigation'",
+      "export { loadNotifications, markNotificationRead } from './services/notificationService'",
+      "export { renderToStaticMarkup } from 'react-dom/server'",
       "export { apiRequest, downloadApiFile } from './services/apiClient'",
-      "export { logout } from './services/authService'"
+      "export { fetchCurrentUser, logout } from './services/authService'",
+      "export { SidebarProfileMenu } from './components/layout/SidebarProfileMenu'",
+      "export { createElement } from 'react'"
     ].join('\n'),
     resolveDir: fileURLToPath(new URL('../src', import.meta.url))
   },
@@ -41,7 +45,7 @@ const access = {
 }
 
 test('all six role landings, direct routes, and sidebar destinations follow the workspace matrix', () => {
-  const { appRoutes, homePathForRole, canAccessWorkspaceRoute, getNavGroupsForRole } = workspace()
+  const { appRoutes, homePathForRole, canAccessWorkspaceRoute, getSidebarNavigation } = workspace()
   const routes = appRoutes.find((route) => route.path === '/').children[0].children
     .filter((route) => route.path && route.path !== '*')
   assert.deepEqual(new Set(Array.from(routes, (route) => `/${route.path}`)), new Set(Object.values(access).flat()))
@@ -55,23 +59,104 @@ test('all six role landings, direct routes, and sidebar destinations follow the 
     const hidden = ['/accounting-dashboard', '/notifications', '/cashier-home', '/transactions']
       .filter((path) => path !== '/accounting-dashboard' || role !== 'accounting')
     const expectedSidebar = role === 'cashier' ? ['/orders'] : allowed.filter((path) => !hidden.includes(path))
-    const groups = getNavGroupsForRole(role)
+    const { standalone, groups } = getSidebarNavigation(role)
+    assert.ok(standalone.every(({ path }) => ['/dashboard', '/accounting-dashboard', '/orders'].includes(path)))
+    assert.ok(groups.every(({ key }) => key !== 'system'))
     if (role === 'manager') {
       assert.deepEqual(Array.from(groups, (group) => [group.label, Array.from(group.items, (item) => item.label)]), [
-        ['Main', ['Dashboard', 'POS']],
-        ['Inventory & Operations', ['Product Management', 'Station Inventory', 'Price', 'Production', 'Spoilage']],
-        ['Sales & Transactions', ['Credit Monitoring', 'O.R Transactions', 'MISC Orders', 'Sale Remittance']],
-        ['Reports', ['Sales Report', 'Daily Reading', 'Cashier Report']],
-        ['Customers', ['Customer Management']],
-        ['Staff', ['User Management']]
+        ['Operations', ['Product Management', 'Station Inventory', 'Price', 'Production', 'Spoilage']],
+        ['Transactions', ['Credit Monitoring', 'O.R. Transactions', 'MISC Orders', 'Sale Remittance']],
+        ['Reports', ['Sales', 'Reading', 'Cashier']],
+        ['Management', ['Customer Management', 'User Management']]
       ])
     }
     assert.ok(groups.every((group) => group.items.length > 0))
-    assert.deepEqual(new Set(Array.from(groups.flatMap((group) => group.items), ({ path }) => path)), new Set(expectedSidebar))
+    const sidebarPaths = Array.from([...standalone, ...groups.flatMap((group) => group.items)], ({ path }) => path)
+    assert.equal(sidebarPaths.length, expectedSidebar.length)
+    assert.deepEqual(new Set(sidebarPaths), new Set(expectedSidebar))
     assert.equal(canAccessWorkspaceRoute('/item-deliveries', role), false)
     assert.equal(canAccessWorkspaceRoute('/privilege-assignment', role), false)
     assert.equal(canAccessWorkspaceRoute('/monthly-end', role), false)
   }
+})
+
+test('login and workspace routes share a branded fallback independent of the authenticated shell', () => {
+  const { appRoutes, renderToStaticMarkup } = workspace()
+  for (const route of appRoutes) {
+    const html = renderToStaticMarkup(route.errorElement)
+    assert.match(html, /Application Error/)
+    assert.match(html, /Reload Page/)
+    assert.doesNotMatch(html, /Unexpected Application Error|TypeError|stack trace/)
+  }
+})
+
+test('session restoration and the profile trigger accept the current user contract without privileges', async () => {
+  const user = {
+    id: 7, name: 'Restored Manager', email: 'manager@example.test',
+    role: 'manager', sex: 'female', station: { id: 2, name: 'Main Station' }
+  }
+  const { fetchCurrentUser, SidebarProfileMenu, createElement, renderToStaticMarkup } = workspace({
+    window: { setTimeout, clearTimeout, localStorage: { getItem: () => 'restored-session' } },
+    AbortController,
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ user }) })
+  })
+  const restored = await fetchCurrentUser()
+  assert.equal('privileges' in restored, false)
+  const profile = renderToStaticMarkup(createElement(SidebarProfileMenu, {
+    user: restored, logout: async () => {}, updateProfile: async () => {}
+  }))
+  assert.match(profile, /Restored Manager/)
+  assert.doesNotMatch(profile, /Privileges/)
+})
+
+test('notification response validation distinguishes missing, invalid and empty lists', async () => {
+  const meta = { current_page: 1, last_page: 1, total: 0 }
+  let body = { meta, unread: 0 }
+  let code = 200
+  const { loadNotifications } = workspace({
+    window: { setTimeout, clearTimeout, localStorage: { getItem: () => 'lab-session' } },
+    AbortController,
+    fetch: async () => ({ ok: code === 200, status: code, text: async () => JSON.stringify(body) })
+  })
+
+  await assert.rejects(loadNotifications(1), { kind: 'invalid' })
+  body = { meta, unread: 0, data: {} }
+  await assert.rejects(loadNotifications(1), { kind: 'invalid' })
+  body = { meta, unread: 0, data: [null] }
+  await assert.rejects(loadNotifications(1), { kind: 'invalid' })
+  body = { meta, unread: 0, data: [] }
+  assert.equal((await loadNotifications(1)).notifications.length, 0)
+  body = { meta: { ...meta, total: 1 }, unread: 1, data: [{
+    id: 1, type: 'production', title: 'Submitted', message: 'Batch is ready',
+    created_at: '2026-12-15T08:00:00Z'
+  }] }
+  const populated = await loadNotifications(1)
+  assert.equal(populated.unread, 1)
+  assert.equal(populated.notifications[0].title, 'Submitted')
+  assert.equal(populated.notifications[0].production_status, null)
+  assert.equal(populated.notifications[0].read_at, null)
+  code = 503
+  await assert.rejects(loadNotifications(1), { status: 503 })
+})
+
+test('a late notification read from the previous session does not refresh a new account', async () => {
+  let token = 'previous-session'
+  const events = []
+  let finish
+  const { markNotificationRead } = workspace({
+    window: { setTimeout, clearTimeout, localStorage: { getItem: () => token }, dispatchEvent: (event) => events.push(event.type) },
+    AbortController, Event,
+    fetch: () => new Promise((resolve) => { finish = resolve })
+  })
+  const stale = markNotificationRead(1)
+  token = 'new-session'
+  finish({ ok: true, status: 200, text: async () => '{}' })
+  await stale
+  assert.equal(events.length, 0)
+  const current = markNotificationRead(2)
+  finish({ ok: true, status: 200, text: async () => '{}' })
+  await current
+  assert.deepEqual(events, ['notifications-read'])
 })
 
 test('late unauthorized API and export replies cannot invalidate a replacement session', async () => {

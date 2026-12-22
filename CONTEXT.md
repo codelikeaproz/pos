@@ -1,5 +1,7 @@
 # University HomeStay POS Context Router
 
+For the application error fallback, notification response handling, and role-aware sidebar groups, start with `POS Memory/phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT.md`.
+
 For the latest Cash-only Refund controls, MySQL verification and the isolated developer lab, see `POS Memory/phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT.md`.
 
 For the two-sheet Sales Report Excel export, workbook compatibility, and encoding verification, start with the Sales Report Excel refinement in the O.6G.4.2 phase context and `POS Memory/references/reporting.md`.

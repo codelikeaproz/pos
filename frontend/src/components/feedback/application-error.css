@@ -1,0 +1,26 @@
+.application-error {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--color-bg-offwhite);
+  text-align: center;
+}
+
+.application-error__content {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 30rem;
+}
+
+.application-error__content h1 {
+  margin: 0;
+  color: #b91c1c;
+  font-size: var(--font-size-page-title);
+  text-transform: uppercase;
+}
+
+.application-error__content p { margin: 0; }
+.application-error__content p + p { color: var(--color-text-secondary); }
+.application-error__mascot { width: 8rem; height: 8rem; object-fit: contain; }

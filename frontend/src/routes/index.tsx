@@ -4,6 +4,7 @@ import { useAuth } from '../features/auth/AuthContext'
 import { RoleRoute } from '../features/auth/RoleRoute'
 import { LoginPage } from '../features/auth/LoginPage'
 import { AppShell } from '../layouts/AppShell'
+import { ApplicationError } from '../components/feedback/ApplicationError'
 import { CreditMonitoringPage } from '../pages/CreditMonitoringPage'
 import { CustomerManagementPage } from '../pages/CustomerManagementPage'
 import { DashboardPage } from '../pages/DashboardPage'
@@ -54,11 +55,13 @@ const workspacePages = {
 export const appRoutes: RouteObject[] = [
   {
     path: '/login',
-    element: <LoginPage />
+    element: <LoginPage />,
+    errorElement: <ApplicationError />
   },
   {
     path: '/',
     element: <ProtectedRoute />,
+    errorElement: <ApplicationError />,
     children: [
       {
         element: <AppShell />,

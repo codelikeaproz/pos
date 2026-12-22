@@ -92,13 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const user = await fetchCurrentUser(controller.signal)
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && getAuthToken() === token) {
           setCurrentUser(user)
           setStatus('authenticated')
           setBootstrapError(null)
         }
       } catch (error) {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && getAuthToken() === token) {
           setCurrentUser(null)
           setStatus('unauthenticated')
 

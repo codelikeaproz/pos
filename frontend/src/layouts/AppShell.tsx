@@ -15,7 +15,7 @@ export function AppShell() {
     <div key={`${currentUser?.id}:${currentUser?.role}:${currentUser?.station?.id}`} className={`app-shell${isPos ? ' app-shell--pos' : ''}`}>
       {!isPos ? <AppHeader /> : null}
       <div className="app-shell__body">
-        {!isPos && !missingStation && currentUser?.role !== 'cashier' ? <AppSidebar /> : null}
+        {!missingStation && currentUser?.role !== 'cashier' ? <AppSidebar hidden={isPos} /> : null}
         <div className="app-shell__workspace">
           <main className={`app-shell__content${isCashierHome ? ' app-shell__content--centered' : ''}`}>
             {missingStation ? (

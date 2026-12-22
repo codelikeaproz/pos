@@ -1,5 +1,7 @@
 # Role workspaces
 
+[[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] defines the sidebar hierarchy. Dashboard and POS remain standalone. Operations, Transactions, Reports, and Management show only the children already authorized by the route metadata. Authorized direct routes and header notification access are preserved.
+
 ## Current Manager policy
 
 [[phases/10.29O.4G-full-manager-operational-authority/CONTEXT|Phase 10.29O.4G]] supersedes the earlier O.4A–O.4F restrictions on Product creation, editing and approval, Production takeover and confirmation, global Customer Credit Limit editing, and local Production notifications. The earlier phase records describe their original behavior.

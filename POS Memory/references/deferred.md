@@ -1,5 +1,7 @@
 # Deferred Work Register
 
+[[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] adds a minimal application fallback and reusable sidebar groups. O.7A Audit Log Foundation, System Error Logs, the full HTTP error page collection and BIR changes remain deferred.
+
 [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]] records current Cash-only verification and the developer acceptance handoff. Operational activation, O.7A Audit Log Foundation, System Error Logs, release deployment and BIR 10.30 remain on hold.
 
 The developer accepted the print layout follow-up in [[phases/10.29O.6G.4.2-unremitted-cash-refunds-cashier-report/CONTEXT|Phase 10.29O.6G.4.2]]. Historical Accounting-funded obligations remain visible and separately gated. Operational activation, Audit Logs, System Error Logs, and BIR 10.30 remain on hold.

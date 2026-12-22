@@ -1,3 +1,7 @@
+## Phase 10.29O.6H — Application stability and sidebar navigation
+
+[[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] records the legacy profile crash, notification contract fixes, branded recovery screen, sidebar role matrix, and verification. Developer manual acceptance is pending before O.7A.
+
 ## Phase 10.29O.6G.5 — Final Cash-only Refund acceptance
 
 [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]] records the preview expiry, role and Station verification, financial reconciliation, MySQL ledger audit, and the isolated lab. Developer acceptance is pending before operational activation or O.7A.

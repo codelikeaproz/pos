@@ -13,13 +13,17 @@ import {
   CircleOff,
   CircleX,
   ChevronDown,
+  ChevronRight,
+  ChartNoAxesCombined,
   ClipboardList,
   FilePlus,
   Eye,
   EyeOff,
   FileSpreadsheet,
+  FileText,
   Info,
   LayoutDashboard,
+  Layers,
   LogOut,
   Package,
   PackagePlus,
@@ -31,6 +35,7 @@ import {
   Save,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Store,
   Trash2,
@@ -48,6 +53,10 @@ export const iconSizeStatus = 24
 
 export const AppIcons = {
   dashboard: LayoutDashboard,
+  navigationOperations: Layers,
+  navigationTransactions: FileText,
+  navigationReports: ChartNoAxesCombined,
+  navigationSystem: ShieldCheck,
   employee: Users,
   items: Package,
   station: Store,
@@ -87,6 +96,7 @@ export const AppIcons = {
   newOrder: FilePlus,
   exportExcel: FileSpreadsheet,
   chevronDown: ChevronDown,
+  chevronRight: ChevronRight,
   profile: UserRound
 } as const satisfies Record<string, LucideIcon>
 

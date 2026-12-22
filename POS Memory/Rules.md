@@ -1,5 +1,7 @@
 # University HomeStay POS
 
+Sidebar groups use independent disclosure buttons, current-page links, visible focus, inert collapsed children, and reduced-motion support. The Application Error screen offers a manual reload. Verify transaction history before retrying an operation whose outcome is uncertain. See [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]].
+
 A new Refund requires a current signed preview for the operator, role, Station and server-calculated decision. It expires after ten minutes. Authorized exact recovery of a committed operation remains available after expiry. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
 
 Collections remain gross Credit payments. Accounting displays confirmed Cash Refunds once on their Manila confirmation date. Sales uses Refund posting dates and subtracts economic Refunds once from sales already adjusted for Senior Discounts and Voids. See [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]].

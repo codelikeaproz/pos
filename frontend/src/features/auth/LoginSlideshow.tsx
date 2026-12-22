@@ -11,7 +11,7 @@ type LoginSlide = {
 }
 
 const SLIDES: LoginSlide[] = [
-  { image: slide1, title: 'Welcome to University HomeStay POS', subtitle: 'Your smarter way to manage sales.' },
+  { image: slide1, title: 'Welcome to University Point of Sale System', subtitle: 'Your smarter way to manage sales.' },
   { image: slide2, title: 'Food & Meal Management', subtitle: 'Manage snacks, meals, and drinks with ease.' },
   { image: slide3, title: 'Sales & Transactions', subtitle: 'Track every transaction with confidence.' }
 ]
@@ -40,13 +40,13 @@ export function LoginSlideshow() {
   }
 
   return (
-    <section className="login-slideshow" aria-label="University HomeStay POS highlights">
+    <section className="login-slideshow" aria-label="University Point of Sale System highlights">
       <div className="login-slideshow__images">
         {SLIDES.map((slide, index) => <img key={slide.image} src={slide.image} alt="" className={index === activeSlide ? 'is-active' : ''} />)}
       </div>
       <div className="login-slideshow__shade" />
       <div className="login-slideshow__caption">
-        <h2>{SLIDES[activeSlide].title}</h2>
+        <h2 className={activeSlide === 0 ? 'login-slideshow__welcome' : undefined}>{SLIDES[activeSlide].title}</h2>
         <p>{SLIDES[activeSlide].subtitle}</p>
         <div className="login-slideshow__dots" aria-label="Choose slideshow image">
           {SLIDES.map((slide, index) => <button key={slide.title} type="button" className={index === activeSlide ? 'is-active' : ''} aria-label={`Show slide ${index + 1}: ${slide.title}`} aria-current={index === activeSlide ? 'true' : undefined} onClick={() => selectSlide(index)} />)}

@@ -35,10 +35,12 @@
   right: clamp(24px, 5vw, 72px);
   bottom: clamp(28px, 6vh, 72px);
   left: clamp(24px, 5vw, 72px);
+  container-type: inline-size;
   color: #fff;
 }
 
 .login-slideshow__caption h2 { max-width: 560px; margin: 0; font-size: clamp(24px, 2vw, 28px); line-height: 1.2; }
+.login-slideshow__caption .login-slideshow__welcome { max-width: none; font-size: min(28px, 4.5cqi); white-space: nowrap; }
 .login-slideshow__caption p { margin: var(--space-2) 0 0; font-size: clamp(14px, 1.2vw, 16px); }
 .login-slideshow__dots { display: flex; gap: 8px; margin-top: var(--space-4); }
 .login-slideshow__dots button { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 999px; background: rgb(255 255 255 / 58%); cursor: pointer; transition: width 180ms ease, background-color 180ms ease; }

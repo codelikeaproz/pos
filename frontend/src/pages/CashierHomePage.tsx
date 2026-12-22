@@ -16,7 +16,7 @@ export function CashierHomePage() {
     <section className="cashier-home">
       <div className="cashier-home__brand">
         <img src={logo} alt="CMU HomeStay" />
-        <p>University HomeStay POS</p>
+        <p>University Point of Sale System</p>
       </div>
       <div className="cashier-home__heading"><div><h1>Cashier Home</h1><p>Ready for the next transaction.</p></div></div>
       <h2 className="cashier-home__section-title">Cashier Information</h2>

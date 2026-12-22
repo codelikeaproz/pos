@@ -2,7 +2,9 @@
 
 On Windows, the Electron title bar puts File, Edit, View, and Window beside the app icon, which shows “POS System” on hover. The menus use Electron's native menu roles and the title bar retains the native window controls.
 
-The green workspace header shows “University Point of Sale System” beside the logo.
+“University Point of Sale System” is the display name on Login, the welcome slideshow, Cashier Home, the green workspace header, and the Electron window title. The Windows title bar icon shows the shorter “POS System” tooltip.
+
+The login welcome heading scales to fit one line in the slideshow caption. The Electron layout was verified at 1024, 1366, and 1920 px.
 
 [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] defines the sidebar hierarchy. Dashboard and POS remain standalone. Operations, Transactions, Reports, and Management show only the children already authorized by the route metadata. Authorized direct routes and header notification access are preserved.
 

@@ -46,7 +46,7 @@ export function LoginPage() {
         <div className="login-page__panel">
         <div className="login-page__brand">
           <img src={logo} alt="CMU HomeStay" />
-          <p>University HomeStay POS</p>
+          <p>University Point of Sale System</p>
         </div>
 
         <div className="login-page__heading">

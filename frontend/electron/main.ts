@@ -66,7 +66,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 640,
     show: false,
-    title: 'University HomeStay POS',
+    title: 'University Point of Sale System',
     icon: mascotIconPath,
     backgroundColor: '#FBFBFA',
     ...(usesDesktopTitleBar ? {

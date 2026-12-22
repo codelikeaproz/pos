@@ -10,7 +10,7 @@ export type AppInfo = {
 export function registerAppIpc(): void {
   ipcMain.handle(APP_GET_INFO, (): AppInfo => {
     return {
-      name: 'University HomeStay POS',
+      name: 'University Point of Sale System',
       version: app.getVersion(),
       platform: process.platform
     }

@@ -13,6 +13,7 @@ use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class ItemController extends Controller
@@ -208,6 +209,12 @@ class ItemController extends Controller
         if ($shortcut === null) {
             DB::table('station_item_shortcuts')->where($mapping)->delete();
         } else {
+            $needsTextStorage = str_contains($shortcut, '.') || strlen($shortcut) > 10
+                || (strlen($shortcut) === 10 && strcmp($shortcut, '4294967295') > 0);
+            if ($needsTextStorage && Schema::getColumnType('station_item_shortcuts', 'shortcut') !== 'varchar') {
+                throw ValidationException::withMessages(['pos_shortcut' => 'Update the Station shortcut column to VARCHAR(32) before saving this code.']);
+            }
+
             $conflict = DB::table('station_item_shortcuts')->where('station_id', $stationId)
                 ->where('shortcut', $shortcut)->where('item_id', '!=', $item->id)->lockForUpdate()->first();
             if ($conflict) {

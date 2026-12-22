@@ -25,7 +25,7 @@ const source = buildSync({
   packages: 'external',
   loader: { '.css': 'empty', '.ico': 'text', '.png': 'text', '.webp': 'text' },
   jsx: 'automatic',
-  define: { 'import.meta.env.VITE_API_BASE_URL': '"http://pos.test"' },
+  define: { 'import.meta.env.VITE_API_BASE_URL': '"http://pos.test"', 'import.meta.env.DEV': 'false' },
   write: false
 }).outputFiles[0].text
 
@@ -71,6 +71,8 @@ test('all six role landings, direct routes, and sidebar destinations follow the 
       ])
     }
     assert.ok(groups.every((group) => group.items.length > 0))
+    const icons = [...standalone, ...groups, ...groups.flatMap((group) => group.items)].map(({ icon }) => icon)
+    assert.equal(new Set(icons).size, icons.length, `${role} has distinct sidebar icons`)
     const sidebarPaths = Array.from([...standalone, ...groups.flatMap((group) => group.items)], ({ path }) => path)
     assert.equal(sidebarPaths.length, expectedSidebar.length)
     assert.deepEqual(new Set(sidebarPaths), new Set(expectedSidebar))
@@ -87,6 +89,22 @@ test('login and workspace routes share a branded fallback independent of the aut
     assert.match(html, /Application Error/)
     assert.match(html, /Reload Page/)
     assert.doesNotMatch(html, /Unexpected Application Error|TypeError|stack trace/)
+  }
+})
+
+test('every visible sidebar module and group uses a distinct decorative Jiggicon in the public build', () => {
+  const { getSidebarNavigation, createElement, renderToStaticMarkup } = workspace()
+  for (const role of Object.keys(access)) {
+    const { standalone, groups } = getSidebarNavigation(role)
+    const names = new Set()
+    for (const { label, icon } of [...standalone, ...groups, ...groups.flatMap(({ items }) => items)]) {
+      const html = renderToStaticMarkup(createElement(icon, { size: 16 }))
+      const name = html.match(/data-jiggicon="([^"]+)"/)?.[1]
+      assert.ok(name, `${role} / ${label} has a Jiggicon`)
+      assert.ok(!names.has(name), `${role} / ${label} repeats ${name}`)
+      assert.match(html, /aria-hidden="true"/)
+      names.add(name)
+    }
   }
 })
 

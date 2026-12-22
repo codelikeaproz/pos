@@ -60,7 +60,7 @@ export function PosTransactionsDialog({ open, stationId, mode = 'station', onClo
   const showingDetail = detail !== null || detailLoading
 
   const table = isOr
-    ? <OrTransactionTable orders={list.orders} emptyMessage="No O.R transactions found." customerSort={customerSort} onCustomerSort={(value) => { setCustomerSort(value); setPage(1) }} onView={(order) => void view(order)} />
+    ? <OrTransactionTable orders={list.orders} emptyMessage="No O.R transactions found." customerSort={customerSort} onCustomerSort={(value) => { setCustomerSort(value); setPage(1) }} onView={(order) => void view(order)} showType={false} />
     : <TransactionTable orders={list.orders} emptyMessage="No Station transactions found." showDateRemitted onView={(order) => void view(order)} />
 
   return <Modal open={open} title={showingDetail ? (isOr ? 'O.R Transaction Details' : 'Order Details') : (isOr ? 'O.R Transactions' : 'Station Transactions')} size="wide" onClose={close} actions={showingDetail ? <Button variant="outline" onClick={back}>Back to Transactions</Button> : undefined}>

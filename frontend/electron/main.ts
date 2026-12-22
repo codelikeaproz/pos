@@ -1,13 +1,15 @@
-import { app, BrowserWindow, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, Menu, net, protocol, shell } from 'electron'
 import { join, relative, resolve } from 'path'
 import { pathToFileURL } from 'url'
 import { registerAppIpc } from './ipc/app'
 import { registerCashDrawerIpc } from './ipc/cashDrawer'
 import { registerPrintingIpc } from './ipc/printing'
+import { APP_OPEN_MENU } from './ipc/channels'
 
 declare const CREDIT_REPORT_API_BASE: string
 
 const isDev = !app.isPackaged
+const usesDesktopTitleBar = process.platform === 'win32'
 const rendererScheme = 'pos'
 const rendererHost = 'app'
 const mascotIconPath = isDev
@@ -67,6 +69,10 @@ function createWindow(): void {
     title: 'University HomeStay POS',
     icon: mascotIconPath,
     backgroundColor: '#FBFBFA',
+    ...(usesDesktopTitleBar ? {
+      titleBarStyle: 'hidden' as const,
+      titleBarOverlay: { height: 30, color: '#202020', symbolColor: '#fff' }
+    } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -75,6 +81,8 @@ function createWindow(): void {
     }
   })
 
+  if (usesDesktopTitleBar) installDesktopMenu(mainWindow)
+
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
@@ -82,7 +90,7 @@ function createWindow(): void {
   // Keep renderer at 100% so View/Ctrl+/- zoom cannot shrink the POS UI into a postage stamp.
   void mainWindow.webContents.setVisualZoomLevelLimits(1, 1)
   mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow.webContents.setZoomFactor(1)
+    if (mainWindow.webContents.getZoomFactor() !== 1) mainWindow.webContents.setZoomFactor(1)
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -95,6 +103,28 @@ function createWindow(): void {
   } else {
     mainWindow.loadURL(`${rendererScheme}://${rendererHost}/index.html`)
   }
+}
+
+function installDesktopMenu(window: BrowserWindow): void {
+  const menu = Menu.buildFromTemplate([
+    { id: 'File', role: 'fileMenu' },
+    { id: 'Edit', role: 'editMenu' },
+    { id: 'View', role: 'viewMenu' },
+    { id: 'Window', role: 'windowMenu' }
+  ])
+  window.setMenu(menu)
+  window.setMenuBarVisibility(false)
+
+  window.webContents.ipc.handle(APP_OPEN_MENU, (event, name: unknown, x: unknown, y: unknown) => {
+    if (event.senderFrame !== window.webContents.mainFrame || typeof name !== 'string') return
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isInteger(x) || !Number.isInteger(y)) return
+    const { width } = window.getContentBounds()
+    const zoom = window.webContents.getZoomFactor()
+    if (x < 0 || x * zoom >= width || y < 0 || y > 40) return
+
+    const submenu = menu.getMenuItemById(name)?.submenu
+    if (submenu) submenu.popup({ window, x: Math.round(x * zoom), y: Math.round(y * zoom) })
+  })
 }
 
 app.whenReady().then(() => {

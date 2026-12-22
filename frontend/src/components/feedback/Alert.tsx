@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { AppIcons, iconSizeStatus, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSizeStatus, iconStroke } from '../../lib/uiIcons'
 import './alert.css'
 
 export type AlertTone = 'success' | 'warning' | 'error' | 'info'

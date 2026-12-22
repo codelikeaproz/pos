@@ -29,6 +29,7 @@ class PosItemController extends Controller
             ->join('station_item_shortcuts', fn ($join) => $join->on('station_item_shortcuts.station_id', '=', 'station_items.station_id')
                 ->on('station_item_shortcuts.item_id', '=', 'station_items.item_id'))
             ->select('station_items.*', 'station_item_shortcuts.shortcut as station_shortcut')
+            ->when($search !== '', fn ($query) => $query->orderByRaw('CASE WHEN station_item_shortcuts.shortcut = ? THEN 0 ELSE 1 END', [$search]))
             ->orderBy('station_item_shortcuts.shortcut')->limit(100)->get();
 
         return response()->json(['items' => PosItemResource::collection($items)->resolve($request)]);

@@ -16,6 +16,10 @@ class UpdateItemRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_int($shortcut = $this->input('pos_shortcut'))) {
+            $this->merge(['pos_shortcut' => (string) $shortcut]);
+        }
+
         foreach (['item_code', 'name', 'units_backup'] as $field) {
             $value = $this->input($field);
             if (is_string($value)) {
@@ -37,9 +41,7 @@ class UpdateItemRequest extends FormRequest
             'pos_shortcut' => $this->user()->role === UserRole::Production ? ['missing'] : [
                 'nullable',
                 'required_with:shortcut_station_id',
-                'integer',
-                'min:1',
-                'max:4294967295',
+                ...StoreItemRequest::SHORTCUT_RULES,
             ],
             'shortcut_station_id' => $this->user()->role === UserRole::Production
                 ? ['missing']

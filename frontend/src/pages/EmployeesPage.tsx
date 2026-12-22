@@ -15,7 +15,7 @@ import {
 } from '../features/employees/EmployeeForm'
 import { EmployeeTable } from '../features/employees/EmployeeTable'
 import { useAuth } from '../features/auth/AuthContext'
-import { AppIcons, iconSize, iconStroke } from '../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../lib/uiIcons'
 import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
 import { getAuthToken } from '../services/authToken'
 import { roleLabel, type UserRole } from '../types/auth'

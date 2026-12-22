@@ -1,5 +1,5 @@
 import { Input } from './Input'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import './search-field.css'
 import type { Ref } from 'react'
 

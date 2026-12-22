@@ -1,4 +1,4 @@
-import { AppIcons } from '../../lib/icons'
+import { AppIcons } from '../../lib/uiIcons'
 
 export type CustomerSort = '' | 'asc' | 'desc'
 

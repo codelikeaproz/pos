@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../features/auth/AuthContext'
-import { iconSizeNav, iconStroke } from '../../lib/icons'
+import { iconSizeNav } from '../../lib/uiIcons'
 import { getSidebarNavigation } from '../../lib/navigation'
 import { SidebarGroup } from './SidebarGroup'
 import './app-sidebar.css'
@@ -14,7 +14,7 @@ export function AppSidebar({ hidden = false }: { hidden?: boolean }) {
     <nav className="app-sidebar__nav" aria-label="Modules">
       {standalone.map(({ path, label, icon: Icon }) => (
         <NavLink key={path} to={path} className={({ isActive }) => `app-sidebar__link${isActive ? ' is-active' : ''}`}>
-          <Icon size={iconSizeNav} strokeWidth={iconStroke} aria-hidden="true" />
+          <Icon size={iconSizeNav} aria-hidden="true" />
           <span className="app-sidebar__label">{label}</span>
         </NavLink>
       ))}

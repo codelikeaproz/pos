@@ -7,6 +7,8 @@ import { Input } from '../components/ui/Input'
 import { Label } from '../components/ui/Label'
 import logo from '../assets/cmuhomestaylogo.webp'
 import { useAuth } from '../features/auth/AuthContext'
+import { roleLabel } from '../types/auth'
+import { parsePosShortcutCommand } from '../lib/posShortcut'
 import { CurrentOrderTable } from '../features/pos/CurrentOrderTable'
 import { CashReceivedDialog } from '../features/pos/CashReceivedDialog'
 import { CustomerSelector } from '../features/pos/CustomerSelector'
@@ -21,7 +23,7 @@ import { blocksPosActivation } from '../features/pos/posKeyboard'
 import { usePosRows } from '../features/pos/usePosRows'
 import { SeniorDiscountDialog } from '../features/pos/SeniorDiscountDialog'
 import { CashierReportDialog } from '../features/reports/CashierReportDialog'
-import { AppIcons, iconSize, iconStroke } from '../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../lib/uiIcons'
 import { cartTotalCents, formatPesoCents, formatPosQuantity, formatQuantity, moneyToCents, normalizeQuantity, quantityToHundredths, seniorDiscountCents, validateCartQuantity, validateManualQuantity } from '../lib/posCalculations'
 import { getAuthToken } from '../services/authToken'
 import { ApiError, getUserFacingApiMessage } from '../services/apiClient'
@@ -153,15 +155,15 @@ export function OrdersPage() {
   }
 
   async function executeShortcutCommand(value: string, signal: AbortSignal): Promise<boolean> {
-    if (!/^\d+(?:\*[\d.]*)?$/.test(value)) return false
-    const match = value.match(/^(\d{1,10})(?:\*(\d{1,9}(?:\.\d{1,2})?))?$/)
-    const quantity = match?.[2] ?? '1'
-    if (!match || quantityToHundredths(quantity) === null || quantityToHundredths(quantity) === 0n) { showToast('Use shortcut*quantity, for example 1*3. Quantity must be positive and use no more than two decimal places.', 'warning'); return true }
+    const command = parsePosShortcutCommand(value)
+    if (!command) return false
+    if (!command.valid || quantityToHundredths(command.quantity) === 0n) { showToast('Use a shortcut like 1.1 or 1.1.2*3. Quantity must be positive and use no more than two decimal places.', 'warning'); return true }
+    const { code, quantity } = command
     try {
-      const items = await loadPosShortcuts(match[1], signal)
+      const items = await loadPosShortcuts(code, signal)
       if (signal.aborted) return true
-      const item = items.find((candidate) => candidate.pos_shortcut === Number(match[1]))
-      if (!item) { showToast(`No sellable Item uses POS Shortcut ${match[1]}.`, 'warning'); return true }
+      const item = items.find((candidate) => String(candidate.pos_shortcut) === code)
+      if (!item) { showToast(`No sellable Item uses POS Shortcut ${code}.`, 'warning'); return true }
       if (addItemQuantity(item, quantity)) setFocusRequest({ target: 'search' })
     } catch (failure) { if (!signal.aborted) showToast(getUserFacingApiMessage(failure), 'warning') }
     return true
@@ -338,7 +340,16 @@ export function OrdersPage() {
       event.stopPropagation()
     }
   }}>
-    <header className="pos-masthead"><div className="pos-masthead__brand"><img src={logo} alt="CMU HomeStay" /><div><p className="pos-masthead__eyebrow">POINT OF SALE AND INVENTORY SYSTEM</p><h1>CMU HomeStay</h1></div></div><div className="pos-masthead__identity"><span>Station: <strong>{stationName}</strong></span><span>User: <strong>{currentUser?.name ?? 'Unknown user'}</strong></span></div></header>
+    <header className="pos-masthead">
+      <div className="pos-masthead__brand">
+        <img src={logo} alt="CMU HomeStay" />
+        <div><p className="pos-masthead__eyebrow">POINT OF SALE AND INVENTORY SYSTEM</p><h1>{stationName}</h1></div>
+      </div>
+      <div className="pos-masthead__identity">
+        <span>Role: <strong>{currentUser ? roleLabel(currentUser.role) : 'Unknown'}</strong></span>
+        <span>User: <strong>{currentUser?.name ?? 'Unknown user'}</strong></span>
+      </div>
+    </header>
     <div className="pos-layout" inert={processingPayment}>
       <div className="pos-left-column"><section className="pos-panel pos-inventory"><div className="pos-panel__heading"><div><h2>Available Items</h2><p>{list.total} item{list.total === 1 ? '' : 's'} assigned to this Station</p></div>
         <Button

@@ -2,7 +2,7 @@ import { Button } from '../../components/ui/Button'
 import { StatusSortHeader, type StatusSort } from '../../components/ui/StatusSortHeader'
 import { Badge } from '../../components/ui/Badge'
 import { Table, type TableColumn } from '../../components/ui/Table'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import type { Item } from '../../types/item'
 
 type Props = { items: Item[]; onEdit: (item: Item) => void; onDeactivate: (item: Item) => void; onActivate: (item: Item) => void; onApprove: (item: Item) => void; role: string; statusSort: StatusSort; onStatusSortChange: (value: StatusSort) => void }

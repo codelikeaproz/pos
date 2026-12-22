@@ -97,16 +97,6 @@ class Item extends Model
         return $this->hasMany(OrderItem::class);
     }
 
-    public function productionItems(): HasMany
-    {
-        return $this->hasMany(ProductionItem::class, 'item_id');
-    }
-
-    public function spoilageItems(): HasMany
-    {
-        return $this->hasMany(SpoilageItem::class);
-    }
-
     public function prices(): HasMany
     {
         return $this->hasMany(Price::class);

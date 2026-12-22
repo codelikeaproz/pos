@@ -1,5 +1,5 @@
 import { ReactNode, RefObject, useEffect, useId, useRef } from 'react'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import { Button } from '../ui/Button'
 import './modal.css'
 

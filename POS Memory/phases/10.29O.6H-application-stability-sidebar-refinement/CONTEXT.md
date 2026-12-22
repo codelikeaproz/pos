@@ -1,5 +1,9 @@
 # Phase 10.29O.6H — Application stability and sidebar navigation
 
+See [[HandOff#Phase 10.29O.6H — Application stability and sidebar navigation|the current handoff]] for the desktop, POS, reporting, and numbering follow-ups.
+
+Follow-up verification passed 323 Laravel Feature tests and 46 frontend tests, plus PHP 8.3 Pint, TypeScript checking, and the Electron production build. The regression tests cover Manila midnight, Station isolation, independent Refund pagination, numbering, and distinct visible sidebar icons across the six roles.
+
 ## Profile and application recovery
 
 The old `SidebarProfileMenu` read `user.privileges.length` in the account menu and profile details. Git history shows that both reads were already removed before this work. Current authentication returns the user’s role and Station without a `privileges` property. The phase adds regression coverage for the actual current-user contract and the profile trigger.
@@ -10,7 +14,7 @@ Both login and workspace routes use a standalone React Router Application Error 
 
 ## Sidebar hierarchy and access
 
-Dashboard and POS remain standalone where they were already visible. Accounting’s Dashboard keeps its distinct route. Operations contains Product Management, Station Inventory, Price, Production, and Spoilage. Transactions uses a document icon and contains Credit Monitoring, O.R. Transactions, MISC Orders, and Sale Remittance. Reports uses Sales, Reading, and Cashier as sidebar labels and keeps the report URLs and page titles. Management contains Customer Management, User Management, and Station Management.
+Dashboard and POS remain standalone where they were already visible. Accounting’s Dashboard keeps its distinct route. Operations contains Product Management, Station Inventory, Price, Production, and Spoilage. Transactions contains Credit Monitoring, O.R. Transactions, MISC Orders, and Sale Remittance. Reports uses Sales, Reading, and Cashier as sidebar labels and keeps the report URLs and page titles. Management contains Customer Management, User Management, and Station Management. See [[references/role-workspaces|Role workspaces]] for the current icon choices.
 
 | Role | Standalone | Operations | Transactions | Reports | Management |
 | --- | --- | --- | --- | --- | --- |
@@ -23,7 +27,7 @@ Dashboard and POS remain standalone where they were already visible. Accounting�
 
 Notifications remain in the header and at their existing direct route. Cashier Home and Transaction History remain directly available to their existing authorized roles. Accounting Dashboard remains directly accessible to Admin through its existing route. System is defined as a reusable group with no entries and stays hidden. Station and API authorization still use the existing boundaries.
 
-`SidebarGroup` uses a native button and links. Each group controls its own state. Navigating to a child opens its group while users can collapse an active group and keep others open. Going into POS hides the sidebar while keeping its state for the current workspace. Changing role, Station, or authenticated session resets that state. The active child uses a solid CMU green treatment and its parent a soft green tint. Text-only children use a connector and indentation. Grid rows expand from `0fr` to `1fr` over 220 ms, chevrons rotate over 180 ms, collapsed content is inert, and reduced motion disables the transitions. Desktop sidebar width and header profile placement stay in use. The narrow layout uses bounded vertical scrolling.
+`SidebarGroup` uses a native button and links. Each group controls its own state. Navigating to a child opens its group while users can collapse an active group and keep others open. Going into POS hides the sidebar while keeping its state for the current workspace. Changing role, Station, or authenticated session resets that state. The active child uses a solid CMU green treatment and its parent a soft green tint. Child links use indentation and a distinct module icon. Grid rows expand from `0fr` to `1fr` over 220 ms, chevrons rotate over 180 ms, collapsed content is inert, and reduced motion disables the transitions. Desktop sidebar width and header profile placement stay in use. The narrow layout uses bounded vertical scrolling.
 
 ## Verification
 
@@ -35,7 +39,7 @@ Timed Electron frame measurements recorded 13 intermediate heights in each direc
 
 ## Changed frontend files
 
-- `AppSidebar.tsx`, `SidebarGroup.tsx`, `app-sidebar.css`, `AppShell.tsx`, `navigation.ts`, and `icons.ts` provide the groups, styling, and state.
+- `AppSidebar.tsx`, `SidebarGroup.tsx`, `app-sidebar.css`, `AppShell.tsx`, and `navigation.ts` provide the groups, styling, and state. `sidebarIcons.ts` defines animated Jiggicons for navigation, and `uiIcons.ts` provides shared Lucide icons for interface controls.
 - `AppHeader.tsx`, `NotificationsPage.tsx`, `notificationService.ts`, `notification.ts`, and `AuthContext.tsx` handle the notification contract and stale session results.
 - `ApplicationError.tsx`, `application-error.css`, and `routes/index.tsx` add the branded route fallback.
 - `workspace-access.test.mjs` covers role parity, the current profile contract, notification validation, session isolation and fallback markup.

@@ -122,6 +122,14 @@
   text-align: center;
 }
 
+@media screen {
+  .pos-page .pos-receipt { width: min(100%, 380px); font-size: 16px; }
+  .pos-page .pos-receipt__header h3 { font-size: 20px; }
+  .pos-page .pos-receipt__header p,
+  .pos-page .pos-receipt__item-line { font-size: 14px; }
+  .pos-page .pos-receipt__grand-total { font-size: 20px; }
+}
+
 @media print {
   @page {
     size: auto;

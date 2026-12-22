@@ -57,7 +57,7 @@ class RefundFoundationTest extends TestCase
 
         $header = collect($refund->getAttributes())->except('id')->all();
         $row = collect($detail->getAttributes())->except('id')->all();
-        $this->assertRejected(fn () => DB::table('refunds')->insert(array_replace($header, ['refund_number' => 'REF-20261212-999991'])));
+        $this->assertRejected(fn () => DB::table('refunds')->insert(array_replace($header, ['refund_number' => 'REF20261212999991'])));
         $this->assertRejected(fn () => DB::table('refunds')->insert(array_replace($header, ['idempotency_key' => Str::uuid()->toString()])));
         $this->assertRejected(fn () => DB::table('refunds')->where('id', $refund->id)->update(['cash_refund_amount' => '49.99']));
         $this->assertRejected(fn () => DB::table('refunds')->where('id', $refund->id)->update(['processed_by_id' => 999999]));
@@ -282,12 +282,12 @@ class RefundFoundationTest extends TestCase
     {
         $service = app(RefundNumberService::class);
         $time = CarbonImmutable::parse('2026-12-11T16:00:00Z');
-        $this->assertSame('REF-20261211-000001', DB::transaction(fn () => $service->next($time->subSecond())));
-        $this->assertSame('REF-20261212-000001', DB::transaction(fn () => $service->next($time)));
+        $this->assertSame('REF20261211000001', DB::transaction(fn () => $service->next($time->subSecond())));
+        $this->assertSame('REF20261212000001', DB::transaction(fn () => $service->next($time)));
         DB::beginTransaction();
-        $this->assertSame('REF-20261212-000002', $service->next($time));
+        $this->assertSame('REF20261212000002', $service->next($time));
         DB::rollBack();
-        $this->assertSame('REF-20261212-000002', DB::transaction(fn () => $service->next($time)));
+        $this->assertSame('REF20261212000002', DB::transaction(fn () => $service->next($time)));
         $this->assertDatabaseEmpty('official_receipt_sequences');
     }
 
@@ -885,6 +885,39 @@ class RefundFoundationTest extends TestCase
         $this->submitRefund($path, $request)->assertOk();
         $this->assertSame('10.00', StationItem::query()->sole()->quantity);
         $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_dashboard_paginates_refunds_by_manila_posting_date_and_authorized_station(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-11 23:59:59', 'Asia/Manila')->utc());
+        [$order, $line, $manager] = $this->sale('20.00', '100.00', '5.00');
+        $previousDay = $this->recordRefund($order, $line, $manager, '1.00', '5.00');
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-12 00:00:00', 'Asia/Manila')->utc());
+        $first = $this->recordRefund($order, $line, $manager, '1.00', '5.00');
+        for ($count = 0; $count < 10; $count++) {
+            $latest = $this->recordRefund($order, $line, $manager, '1.00', '5.00');
+        }
+        [$foreignOrder, $foreignLine, $foreignManager] = $this->sale();
+        $foreign = $this->recordRefund($foreignOrder, $foreignLine, $foreignManager, '1.00', '50.00');
+
+        Sanctum::actingAs($manager);
+        $this->getJson('/api/dashboard?station_id='.$foreignOrder->station_id)->assertOk()
+            ->assertJsonPath('refunds.meta.total', 11)->assertJsonCount(10, 'refunds.data')
+            ->assertJsonPath('refunds.data.0.id', $latest->id)
+            ->assertJsonMissing(['refund_number' => $foreign->refund_number])
+            ->assertJsonMissing(['refund_number' => $previousDay->refund_number]);
+        $this->getJson('/api/dashboard?refund_page=2&payment_method=credit')->assertOk()
+            ->assertJsonPath('orders.meta.current_page', 1)->assertJsonPath('orders.meta.total', 0)
+            ->assertJsonPath('summary.economicRefunds', '55.00')
+            ->assertJsonPath('refunds.meta.current_page', 2)->assertJsonCount(1, 'refunds.data')
+            ->assertJsonPath('refunds.data.0.id', $first->id);
+        $this->getJson('/api/dashboard?refund_page=0')->assertUnprocessable();
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('refunds.meta.total', 12);
+        $this->getJson('/api/dashboard?station_id='.$foreignOrder->station_id)->assertOk()
+            ->assertJsonPath('refunds.meta.total', 1)->assertJsonPath('refunds.data.0.id', $foreign->id);
     }
 
     public function test_refund_reporting_reconciles_sales_receivables_payouts_history_and_excel(): void

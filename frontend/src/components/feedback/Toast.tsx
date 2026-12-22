@@ -6,7 +6,7 @@ import {
   useMemo,
   useState
 } from 'react'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import './toast.css'
 
 export type ToastTone = 'success' | 'info' | 'warning' | 'error'

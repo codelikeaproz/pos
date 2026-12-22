@@ -1259,7 +1259,7 @@ The goal is to create a reliable system that matches the actual business workflo
 - A void transaction locks the Order, affected rows, and Station stock; restores the exact two-decimal quantity; and creates an explicit positive `VOID` Inventory Movement. Repeated or excessive void quantities are rejected.
 - Any Credit payment or Cash remittance blocks voiding. Partial void of a Senior-discounted Order is blocked because discount reallocation is not approved; full void remains allowed.
 - Refund payout, void reversal, MISC void, and Credit-payment reversal remain deferred.
-- `items.pos_shortcut` is an optional unique positive integer. Product Management may maintain it, and POS `shortcut*quantity` plus Alt+Z use only active, priced Items assigned to the signed-in Station. `1*3` means shortcut 1 with quantity 3; entering `1` alone means shortcut 1 with quantity 1. POS search is keyboard-first: Enter executes a valid shortcut command, exact Item Code, or sole matching result; the results table has no Add icon column.
+- The original Item-level shortcut field was superseded by `station_item_shortcuts.shortcut`. Use [[Database Schema]] for storage and [[references/pos-keyboard|POS Keyboard Shortcuts]] for dotted codes, exact matching, quantities, and Alt+Z.
 - The original standalone MISC collection rule is superseded by Phase 10.25. MISC now follows the shared Order checkout path.
 
 # Phase 10.25 Rules

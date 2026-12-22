@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { matchPath, NavLink, useLocation } from 'react-router-dom'
-import { AppIcons, iconSizeNav, iconStroke } from '../../lib/icons'
+import { iconSizeNav } from '../../lib/uiIcons'
 import type { SidebarGroupConfig } from '../../lib/navigation'
 
 export function SidebarGroup({ group }: { group: SidebarGroupConfig }) {
@@ -22,16 +22,19 @@ export function SidebarGroup({ group }: { group: SidebarGroupConfig }) {
       aria-controls={panelId}
       onClick={() => setExpanded((open) => !open)}
     >
-      <Icon size={iconSizeNav} strokeWidth={iconStroke} aria-hidden="true" />
+      <Icon size={iconSizeNav} aria-hidden="true" />
       <span className="app-sidebar__label">{group.label}</span>
-      <AppIcons.chevronRight className="app-sidebar__chevron" size={16} strokeWidth={iconStroke} aria-hidden="true" />
+      <span className="app-sidebar__chevron" aria-hidden="true" />
     </button>
     <div id={panelId} className="app-sidebar__group-panel" data-expanded={expanded} inert={!expanded}>
       <div className="app-sidebar__group-clip">
         <ul className="app-sidebar__children">
-          {group.items.map(({ path, label }) => (
+          {group.items.map(({ path, label, icon: ChildIcon }) => (
             <li key={path}>
-              <NavLink to={path} className={({ isActive }) => `app-sidebar__link app-sidebar__child${isActive ? ' is-active' : ''}`}>{label}</NavLink>
+              <NavLink to={path} className={({ isActive }) => `app-sidebar__link app-sidebar__child${isActive ? ' is-active' : ''}`}>
+                <ChildIcon size={16} aria-hidden="true" />
+                <span>{label}</span>
+              </NavLink>
             </li>
           ))}
         </ul>

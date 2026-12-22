@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderHistoryResource;
+use App\Http\Resources\RefundResource;
 use App\Models\Order;
 use App\Models\Production;
 use App\Models\Station;
@@ -32,6 +33,7 @@ class DashboardController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'payment_method' => ['nullable', 'in:cash,credit'],
             'per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
+            'refund_page' => ['nullable', 'integer', 'min:1'],
         ]);
         $stationId = $this->stationAccess->stationId($request->user(), isset($filters['station_id']) ? (int) $filters['station_id'] : null);
         $today = CarbonImmutable::now('Asia/Manila');
@@ -54,7 +56,11 @@ class DashboardController extends Controller
             COALESCE(SUM(CASE WHEN status != 'VOIDED' THEN ROUND(discount_amount * 100) ELSE 0 END), 0) AS senior,
             COALESCE(SUM(ROUND((total_amount - ({$effectiveAmount})) * 100)), 0) AS void_sales
         ")->toBase()->first();
-        $refunds = RefundReportingService::summary(RefundReportingService::period($start, $end, $stationId));
+        $todayRefunds = RefundReportingService::period($start, $end, $stationId);
+        $refunds = RefundReportingService::summary($todayRefunds);
+        $refundPage = $todayRefunds->with(['order.cashier:id,name', 'station:id,name', 'processor:id,name', 'payout.paidBy:id,name'])
+            ->orderByDesc('refunds.refunded_at')->orderByDesc('refunds.id')
+            ->paginate(10, ['*'], 'refund_page')->withQueryString();
         $salesBeforeRefunds = (int) $totals->cash + (int) $totals->credit + (int) $totals->misc;
         $unremittedCash = (clone $stationOrders)->pendingCashRemittance()
             ->selectRaw('COALESCE(SUM(ROUND('.Order::remittableCashSql().' * 100)), 0) AS cents')->value('cents');
@@ -100,6 +106,7 @@ class DashboardController extends Controller
                     ->when($stationId, fn ($query) => $query->where('station_id', $stationId))->count(),
             ],
             'orders' => OrderHistoryResource::collection($orders)->response()->getData(true),
+            'refunds' => RefundResource::collection($refundPage)->response()->getData(true),
         ]);
     }
 

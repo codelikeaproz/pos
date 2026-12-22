@@ -1,6 +1,6 @@
 import { Button } from '../../components/ui/Button'
 import { Table, type TableColumn } from '../../components/ui/Table'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import { formatPesoCents, formatPrice, formatPosQuantity, lineSubtotalCents } from '../../lib/posCalculations'
 import type { CartItem } from '../../types/pos'
 import { usePosRows } from './usePosRows'
@@ -8,7 +8,7 @@ import { usePosRows } from './usePosRows'
 export function CurrentOrderTable({ items, selected, onSelect, onEdit, onRemove, onEmpty }: { items: CartItem[]; selected: number | undefined; onSelect: (itemId: number) => void; onEdit: (item: CartItem) => void; onRemove: (itemId: number) => void; onEmpty: () => void }) {
   const rows = usePosRows(items.map((item) => item.itemId), selected, onSelect, onEmpty)
   const columns: TableColumn<CartItem>[] = [
-    { key: 'item', header: 'Item', render: (item) => item.name },
+    { key: 'item', header: 'Item', render: (item) => <span className="pos-table-item-name" title={item.name}>{item.name}</span> },
     { key: 'code', header: 'Item Code', render: (item) => item.itemCode },
     { key: 'quantity', header: 'Qty', render: (item) => `${formatPosQuantity(item.quantity)} ${item.unit}` },
     { key: 'price', header: 'Price', align: 'right', render: (item) => formatPrice(item.unitPrice) },

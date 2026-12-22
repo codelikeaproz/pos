@@ -6,7 +6,7 @@ import { LoadingState } from '../feedback/LoadingState'
 import { Button } from '../ui/Button'
 import { Badge } from '../ui/Badge'
 import { useAuth } from '../../features/auth/AuthContext'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import { formatManilaDateTime } from '../../lib/dateTime'
 import { loadNotifications, markAllNotificationsRead, markNotificationRead } from '../../services/notificationService'
 import { getAuthToken } from '../../services/authToken'
@@ -79,7 +79,7 @@ export function AppHeader() {
     <header className="app-header">
       <div className="app-header__brand">
         <img className="app-header__logo" src={logo} alt="CMU HomeStay" />
-        <p className="app-header__app-name">University HomeStay POS</p>
+        <p className="app-header__app-name">University Point of Sale System</p>
       </div>
       <div className="app-header__actions">
         {hasNotifications ? <button type="button" className={`app-header__notification${notificationOpen ? ' is-active' : ''}`} aria-label={`Notifications${notifications?.unread ? `, ${notifications.unread} unread` : ''}`} title="Notifications" onClick={() => { setNotificationOpen(true); setNotificationError(false); void refreshNotifications() }}>

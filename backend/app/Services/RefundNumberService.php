@@ -27,6 +27,6 @@ class RefundNumberService
             throw new OverflowException('The Manila refund sequence is exhausted for this day.');
         }
 
-        return sprintf('REF-%s-%06d', str_replace('-', '', $date), $number);
+        return sprintf('REF%s%06d', str_replace('-', '', $date), $number);
     }
 }

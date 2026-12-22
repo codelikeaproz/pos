@@ -1,7 +1,7 @@
 .app-shell {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: calc(100vh - var(--desktop-title-bar-height, 0px));
   min-height: 0;
   background: var(--color-bg-offwhite);
   color: var(--color-text);

@@ -4,12 +4,28 @@ import { fileURLToPath } from 'node:url'
 import { buildSync } from 'esbuild'
 
 const [{ text }] = buildSync({
-  entryPoints: [fileURLToPath(new URL('../src/features/pos/posKeyboard.ts', import.meta.url))],
+  stdin: {
+    contents: [
+      "export * from './features/pos/posKeyboard'",
+      "export { parsePosShortcutCommand } from './lib/posShortcut'"
+    ].join('\n'),
+    resolveDir: fileURLToPath(new URL('../src', import.meta.url))
+  },
   bundle: true,
   format: 'esm',
   write: false
 }).outputFiles
-const { movePosSelection, blocksPosActivation } = await import(`data:text/javascript;base64,${Buffer.from(text).toString('base64')}`)
+const { movePosSelection, blocksPosActivation, parsePosShortcutCommand } = await import(`data:text/javascript;base64,${Buffer.from(text).toString('base64')}`)
+
+test('POS shortcut commands preserve nested text codes and parse quantities separately', () => {
+  assert.deepEqual(parsePosShortcutCommand('1'), { valid: true, code: '1', quantity: '1' })
+  assert.deepEqual(parsePosShortcutCommand('1.1'), { valid: true, code: '1.1', quantity: '1' })
+  assert.deepEqual(parsePosShortcutCommand('1.1.2*2.25'), { valid: true, code: '1.1.2', quantity: '2.25' })
+  for (const invalid of ['1..2', '1.01', '1.1*', '1.1*2.345', '1'.repeat(33)]) {
+    assert.deepEqual(parsePosShortcutCommand(invalid), { valid: false })
+  }
+  assert.equal(parsePosShortcutCommand('RICE-1'), null)
+})
 
 test('row navigation keeps selection by ID and clamps at each end', () => {
   const ids = [41, 12, 98]

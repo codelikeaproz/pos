@@ -11,8 +11,9 @@ import { Pagination, type AdminPageSize } from '../components/ui/Pagination'
 import { Table, type TableColumn } from '../components/ui/Table'
 import { OrderDetailView } from '../features/orders/OrderDetailView'
 import { PendingCashRefundNotice } from '../features/refunds/PendingCashRefundNotice'
+import { salesRefundColumns } from '../features/refunds/RefundReportTable'
 import { useAuth } from '../features/auth/AuthContext'
-import { AppIcons, iconStroke } from '../lib/icons'
+import { AppIcons, iconStroke } from '../lib/uiIcons'
 import { formatPrice as peso } from '../lib/posCalculations'
 import { getUserFacingApiMessage } from '../services/apiClient'
 import { loadDashboard, type DashboardData } from '../services/dashboardService'
@@ -31,6 +32,7 @@ export function DashboardPage() {
   const [paymentMethod, setPaymentMethod] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
+  const [refundPage, setRefundPage] = useState(1)
   const [data, setData] = useState<DashboardData | null>(null)
   const [stations, setStations] = useState<DashboardData['stations']>([])
   const [salesLoading, setSalesLoading] = useState(true)
@@ -51,7 +53,7 @@ export function DashboardPage() {
     setSalesLoading(true)
     setError(null)
 
-    void loadDashboard({ stationId, search, paymentMethod, page, perPage: pageSize }, controller.signal)
+    void loadDashboard({ stationId, search, paymentMethod, page, perPage: pageSize, refundPage }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) { setStations(result.stations); setData(result) }
       })
@@ -60,7 +62,7 @@ export function DashboardPage() {
         if (!controller.signal.aborted) setSalesLoading(false)
       })
     return () => controller.abort()
-  }, [stationId, search, paymentMethod, page, pageSize])
+  }, [stationId, search, paymentMethod, page, pageSize, refundPage])
 
   useEffect(() => () => detailAbort.current?.abort(), [])
 
@@ -113,6 +115,7 @@ export function DashboardPage() {
           setSalesLoading(true)
           setStationId(event.target.value)
           setPage(1)
+          setRefundPage(1)
         }}><option value="">All Stations</option>{stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label> : null}
       </header>
 
@@ -154,6 +157,17 @@ export function DashboardPage() {
         {data ? <div className={`dashboard-sales-table${stationScoped ? ' dashboard-sales-table--station-scoped' : ''}${salesLoading ? ' is-refreshing' : ''}${data.orders.data.length === 0 ? ' is-empty' : ''}`} aria-busy={salesLoading}><Table columns={columns} rows={data.orders.data} rowKey={(row) => String(row.id)} emptyMessage="No regular sales match this view." /></div> : null}
         {data ? <Pagination currentPage={data.orders.meta.current_page} lastPage={data.orders.meta.last_page} label="Today's Sales" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} /> : null}
       </section>
+
+      {data ? <section className="dashboard-page__sales" aria-labelledby="dashboard-refunds-title" aria-busy={salesLoading}>
+        <div className="dashboard-page__sales-head">
+          <div>
+            <h2 id="dashboard-refunds-title">Today’s Refunds</h2>
+            <p>{data.refunds.meta.total} Refund{data.refunds.meta.total === 1 ? '' : 's'} posted today</p>
+          </div>
+        </div>
+        <Table columns={salesRefundColumns} rows={data.refunds.data} rowKey={(row) => String(row.id)} emptyMessage="No Refunds were posted today." />
+        <Pagination currentPage={data.refunds.meta.current_page} lastPage={data.refunds.meta.last_page} label="Today's Refunds" onPageChange={setRefundPage} />
+      </section> : null}
 
       <Modal open={detail !== null || detailLoading} title="Order Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>
         {detailLoading ? <LoadingState label="Loading order…" /> : detail ? <OrderDetailView order={detail} showOrNumber /> : null}

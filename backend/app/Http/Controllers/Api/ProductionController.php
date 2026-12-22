@@ -114,7 +114,7 @@ class ProductionController extends Controller
                 'sender_note' => $data['productionNote'] ?? null, 'delivered_at' => now(),
                 'production_date' => $data['productionDate'] ?? now('Asia/Manila')->toDateString(),
             ]);
-            $production->update(['delivery_number' => 'PRD-'.$production->delivered_at->setTimezone('Asia/Manila')->format('Ymd').'-'.str_pad((string) $production->id, 6, '0', STR_PAD_LEFT)]);
+            $production->update(['delivery_number' => 'PRD'.$production->delivered_at->setTimezone('Asia/Manila')->format('Ymd').str_pad((string) $production->id, 6, '0', STR_PAD_LEFT)]);
             foreach ($requested as $line) {
                 $item = $items->get($line['itemId']);
                 $production->items()->create(['item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup, 'quantity_sent' => $line['quantity']]);

@@ -8,6 +8,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreItemRequest extends FormRequest
 {
+    public const SHORTCUT_RULES = ['string', 'max:32', 'regex:/\A[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*))*\z/'];
+
     public function authorize(): bool
     {
         return true;
@@ -15,6 +17,10 @@ class StoreItemRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_int($shortcut = $this->input('pos_shortcut'))) {
+            $this->merge(['pos_shortcut' => (string) $shortcut]);
+        }
+
         foreach (['item_code', 'name', 'units_backup'] as $field) {
             $value = $this->input($field);
             if (is_string($value)) {
@@ -30,7 +36,7 @@ class StoreItemRequest extends FormRequest
             'item_code' => ['required', 'string', 'max:100', 'unique:items,item_code'],
             'pos_shortcut' => $this->user()->role === UserRole::Production || $this->routeIs('production-product-requests.store')
                 ? ['missing']
-                : ['nullable', 'integer', 'min:1', 'max:4294967295'],
+                : ['nullable', ...self::SHORTCUT_RULES],
             'shortcut_station_id' => $this->user()->role === UserRole::Admin ? ['sometimes', 'required', 'integer', 'exists:stations,id'] : ['missing'],
             'name' => ['required', 'string', 'max:255'],
             'quantity' => ['prohibited'],

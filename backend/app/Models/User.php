@@ -61,33 +61,8 @@ class User extends Authenticatable
         return $this->belongsTo(Station::class);
     }
 
-    public function ordersAsCashier(): HasMany
-    {
-        return $this->hasMany(Order::class, 'cashier_id');
-    }
-
     public function processedRefunds(): HasMany
     {
         return $this->hasMany(Refund::class, 'processed_by_id');
-    }
-
-    public function productionsRecorded(): HasMany
-    {
-        return $this->hasMany(Production::class, 'delivered_by_id');
-    }
-
-    public function productionsConfirmed(): HasMany
-    {
-        return $this->hasMany(Production::class, 'received_by_id');
-    }
-
-    public function spoilagesRecorded(): HasMany
-    {
-        return $this->hasMany(Spoilage::class, 'recorded_by_id');
-    }
-
-    public function creditPaymentsRecorded(): HasMany
-    {
-        return $this->hasMany(CreditPayment::class, 'recorded_by_id');
     }
 }

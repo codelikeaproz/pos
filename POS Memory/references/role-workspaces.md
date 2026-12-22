@@ -1,6 +1,22 @@
 # Role workspaces
 
+On Windows, the Electron title bar puts File, Edit, View, and Window beside the app icon, which shows “POS System” on hover. The menus use Electron's native menu roles and the title bar retains the native window controls.
+
+The green workspace header shows “University Point of Sale System” beside the logo.
+
 [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] defines the sidebar hierarchy. Dashboard and POS remain standalone. Operations, Transactions, Reports, and Management show only the children already authorized by the route metadata. Authorized direct routes and header notification access are preserved.
+
+Expanded groups show a single vertical line beside indented links. Every sidebar module and group uses a distinct Jiggicon within the authorized workspace. Jiggicons animate on pointer hover and keyboard focus, respect reduced motion, and have sound disabled. Each link is announced by its label. Group chevrons indicate open or closed state.
+
+`frontend/src/lib/sidebarIcons.ts` maps sidebar navigation to animated Jiggicons. `frontend/src/lib/uiIcons.ts` exports shared Lucide icons for actions and other interface controls, including controls rendered with shadcn components.
+
+Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Food Off for Spoilage, and Building Shop for Station Management. Public and production builds use distinct animated free Jiggicons. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
+
+From `frontend/`, a licensed developer can restore the outline icons for the local preview:
+
+```powershell
+npx jiggicons add dashboard toolbox data-bar-grouped settings shield-checkmark box box-multiple-search food-add food-off book-contacts people-team building-shop money-bag tag-money wallet-arrow-swap credit-card-clock cash-box building-bank cash-register --dir src/components/jiggicons/local --variants outline
+```
 
 ## Current Manager policy
 

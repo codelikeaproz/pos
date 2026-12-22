@@ -7,15 +7,22 @@
 .pos-dialog-content .ui-table-wrap { max-height: 480px; overflow-x: hidden; overflow-y: auto; }
 .pos-dialog-content .ui-table { min-width: 0; table-layout: fixed; }
 .pos-dialog-content .ui-table :is(th, td) { white-space: nowrap; overflow: hidden; overflow-wrap: normal; text-overflow: ellipsis; }
-.pos-dialog-content--or .ui-table th:nth-child(1) { width: 140px; }
-.pos-dialog-content--or .ui-table th:nth-child(2) { width: 50px; }
-.pos-dialog-content--or .ui-table th:nth-child(3) { width: 140px; }
-.pos-dialog-content--or .ui-table th:nth-child(4) { width: 130px; }
-.pos-dialog-content--or .ui-table th:nth-child(6) { width: 75px; }
-.pos-dialog-content--or .ui-table th:nth-child(7) { width: 90px; }
-.pos-dialog-content--or .ui-table th:nth-child(8) { width: 95px; }
-.pos-dialog-content--or .ui-table th:nth-child(9) { width: 70px; }
-.pos-dialog-content--or .ui-table th:nth-child(10) { width: 44px; }
+.pos-dialog-content--or .ui-table-wrap { overflow-x: auto; }
+.pos-dialog-content--or .ui-table { min-width: 1070px; table-layout: auto; }
+.pos-dialog-content--or .ui-table th:is(:nth-child(-n+2), :nth-child(8)) { width: 1%; }
+.pos-dialog-content--or .ui-table td:is(:nth-child(-n+2), :nth-child(8)) {
+  overflow: visible;
+  text-overflow: clip;
+  font-variant-numeric: tabular-nums;
+}
+.pos-dialog-content--or .ui-table th:nth-child(3) { width: 160px; }
+.pos-dialog-content--or .ui-table th:nth-child(5) { width: 90px; }
+.pos-dialog-content--or .ui-table th:nth-child(6) { width: 105px; }
+.pos-dialog-content--or .ui-table th:nth-child(7) { width: 112px; }
+.pos-dialog-content--or .ui-table th:nth-child(9) { width: 60px; }
+.pos-dialog-content--or .ui-table td:nth-child(3) { max-width: 200px; }
+.pos-dialog-content--or .ui-table td:nth-child(4) { max-width: 260px; }
+.pos-dialog-content--or .ui-table td:is(:nth-child(5), :nth-child(6)) { max-width: 130px; }
 .pos-dialog-content--station .ui-table th:nth-child(1) { width: 140px; }
 .pos-dialog-content--station .ui-table th:nth-child(2) { width: 50px; }
 .pos-dialog-content--station .ui-table th:nth-child(3) { width: 130px; }

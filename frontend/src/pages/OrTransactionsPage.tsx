@@ -16,7 +16,7 @@ import { useAuth } from '../features/auth/AuthContext'
 import { getUserFacingApiMessage } from '../services/apiClient'
 import { loadMiscOrderDetail, loadOrTransactionDetail, loadOrTransactions } from '../services/orderService'
 import { loadStationItemOptions } from '../services/stationItemService'
-import type { OrderDetail, OrderHistoryList, OrderHistoryRow } from '../types/order'
+import type { OrderDetail, OrderHistoryList } from '../types/order'
 import type { InventoryOption } from '../types/stationItem'
 import './transactions-page.css'
 

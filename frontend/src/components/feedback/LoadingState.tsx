@@ -1,4 +1,4 @@
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import './loading-state.css'
 
 export type LoadingStateProps = {

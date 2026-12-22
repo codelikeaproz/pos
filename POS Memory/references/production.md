@@ -56,7 +56,7 @@ Production lines require Approved + Active Products. Referencing a Product never
 
 ## Compatibility storage
 
-Application models, routes, resources, payloads, and UI use Production terminology. Physical `item_deliveries`/`item_delivery_items` and their legacy columns remain temporarily to preserve IDs, restrictive foreign keys, snapshots, actors, timestamps, notifications, and historical identifiers. New records use `PRD-YYYYMMDD-######`; historical `DEL-*` values are not rewritten. Old stored status values are translated at read time.
+Application models, routes, resources, payloads, and UI use Production terminology. Physical `item_deliveries`/`item_delivery_items` and their legacy columns remain temporarily to preserve IDs, restrictive foreign keys, snapshots, actors, timestamps, notifications, and historical identifiers. New records use `PRDYYYYMMDD######` with the Manila date and the ID padded to at least six digits. Previously issued dashed `PRD` and legacy `DEL` identifiers retain their stored values. Old stored status values are translated at read time.
 
 ## Deferred
 

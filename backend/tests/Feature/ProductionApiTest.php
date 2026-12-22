@@ -35,7 +35,7 @@ class ProductionApiTest extends TestCase
             ->assertJsonPath('production.items.0.quantityReported', '5.25')
             ->assertJsonMissingPath('production.items.0.quantitySent');
 
-        $this->assertStringStartsWith('PRD-', $response->json('production.productionNumber'));
+        $this->assertMatchesRegularExpression('/^PRD\d{14,}$/', $response->json('production.productionNumber'));
         $this->assertDatabaseCount('station_items', 0);
     }
 

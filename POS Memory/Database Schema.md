@@ -41,7 +41,15 @@ Phase 10.29O.2 uses existing `orders`, `order_items`, and `order_item_voids` for
 
 Phase 10.29O matched the development migration ledger to the checked-in migrations and inspected physical keys, prices, stock precision, Product approval and Production Date. A disposable MySQL install migrated and seeded successfully. The development schema uses the consolidated creation migrations; a separately verified in-place upgrade is required for any older data-bearing schema with drift.
 
-The `station_item_shortcuts` table owns POS shortcuts. Each Station and Product can have one assignment. Shortcut numbers are unique within the Station. The migration copies legacy shortcuts for Products with existing Station Inventory rows. The old Item column is retained as a migration source.
+The `station_item_shortcuts` table owns POS shortcuts. Each Station and Product can have one assignment. The `shortcut` column is `VARCHAR(32) NOT NULL`, with the existing unique key on `(station_id, shortcut)`. The creation migration copies legacy whole-number shortcuts for Products with existing Station Inventory rows. `items.pos_shortcut` remains a legacy migration source.
+
+For an existing MySQL development database, use Navicat to change `station_item_shortcuts.shortcut` from unsigned integer to `VARCHAR(32) NOT NULL`. In a query on that development database, the equivalent is:
+
+```sql
+ALTER TABLE station_item_shortcuts MODIFY COLUMN shortcut VARCHAR(32) NOT NULL;
+```
+
+This converts existing values to text and retains the Station-specific indexes. Check `SHOW CREATE TABLE station_item_shortcuts` before saving dotted codes.
 
 Phase 10.29G verified two-decimal stock and movement storage and the unique Station/Product balance in MariaDB. It uses the existing schema and rejects balances beyond DECIMAL(12,2).
 
@@ -401,7 +409,7 @@ consign_id ->int
 
 # Phase 10.24 Schema
 
-- `items.pos_shortcut`: nullable unique unsigned integer maintained in Product Management.
+- `items.pos_shortcut`: legacy nullable unique unsigned integer retained for backfill. Product Management writes active shortcuts to `station_item_shortcuts.shortcut`.
 - `orders`: adds `status`, nullable `senior_name`, `senior_id_number`, `voided_by_id`, `voided_at`, and `void_reason`.
 - `order_item_voids`: Order/Order Item FKs, two-decimal quantity and amount, reason, voiding User, void timestamp, and timestamps.
 - `orders.transaction_type`: `SALE` by default or `MISC`; indexed for report separation.

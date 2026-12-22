@@ -21,11 +21,6 @@ export function quantityToHundredths(value: string): bigint | null {
   return parseFixedDecimal(value, QUANTITY_SCALE)
 }
 
-export function addOneToQuantity(value: string): string | null {
-  const quantity = quantityToHundredths(value)
-  return quantity === null ? null : formatScaledInteger(quantity + 100n, QUANTITY_SCALE)
-}
-
 export function normalizeQuantity(value: string): string | null {
   const quantity = quantityToHundredths(value)
   return quantity === null ? null : formatScaledInteger(quantity, QUANTITY_SCALE)

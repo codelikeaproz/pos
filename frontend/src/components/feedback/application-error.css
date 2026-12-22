@@ -1,6 +1,6 @@
 .application-error {
   display: grid;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--desktop-title-bar-height, 0px));
   place-items: center;
   padding: var(--space-6);
   background: var(--color-bg-offwhite);

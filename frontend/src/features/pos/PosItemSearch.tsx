@@ -4,7 +4,6 @@ import { LoadingState } from '../../components/feedback/LoadingState'
 import { Pagination } from '../../components/ui/Pagination'
 import { SearchField } from '../../components/ui/SearchField'
 import { Table, type TableColumn } from '../../components/ui/Table'
-import { StockQuantity } from '../../components/ui/StockQuantity'
 import { formatPrice, quantityToHundredths } from '../../lib/posCalculations'
 import { getUserFacingApiMessage } from '../../services/apiClient'
 import { loadPosItems } from '../../services/posService'
@@ -104,9 +103,8 @@ export function PosItemSearch({ value, search, list, loading, error, suspended, 
   }
 
   const columns: TableColumn<PosItem>[] = [
-    { key: 'name', header: 'Name', render: (item) => item.name },
+    { key: 'name', header: 'Name', render: (item) => <span className="pos-table-item-name" title={item.name}>{item.name}</span> },
     { key: 'code', header: 'Item Code', render: (item) => item.item_code },
-    { key: 'available', header: 'Available', render: (item) => <StockQuantity quantity={item.available_quantity} unit={item.unit} isLowStock={item.is_low_stock} /> },
     { key: 'price', header: 'Unit Price', align: 'right', render: (item) => formatPrice(item.price) },
   ]
 

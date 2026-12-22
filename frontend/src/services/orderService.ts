@@ -51,10 +51,6 @@ export async function voidOrder(orderId: number, reason: string): Promise<{ mess
   return apiRequest(`/api/orders/${orderId}/void`, { method: 'POST', body: { reason } })
 }
 
-export async function voidOrderItem(orderId: number, orderItemId: number, quantity: string, reason: string): Promise<{ message: string; order: OrderDetail }> {
-  return apiRequest(`/api/orders/${orderId}/items/${orderItemId}/void`, { method: 'POST', body: { quantity, reason } })
-}
-
 export async function voidOrderItems(orderId: number, items: Array<{ orderItemId: number; quantity: string }>, reason: string): Promise<{ message: string; order: OrderDetail }> {
   return apiRequest(`/api/orders/${orderId}/items/void`, { method: 'POST', body: { items, reason } })
 }

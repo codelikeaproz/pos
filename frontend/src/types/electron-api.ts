@@ -4,7 +4,10 @@ export type AppInfo = {
   platform: string
 }
 
+export type DesktopMenu = 'File' | 'Edit' | 'View' | 'Window'
+
 export type ElectronAPI = {
+  openDesktopMenu?: (menu: DesktopMenu, x: number, y: number) => Promise<void>
   getAppInfo: () => Promise<AppInfo>
   openCashDrawer: () => Promise<{ status: 'success' | 'not_configured' | 'device_not_found' | 'controller_offline' | 'unsupported' | 'error'; message: string }>
   invalidatePendingPrints: () => void

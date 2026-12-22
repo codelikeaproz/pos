@@ -136,16 +136,36 @@ class PosTransactionControlsApiTest extends TestCase
         $this->postJson('/api/items', $base)->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
         $this->assertDatabaseMissing('items', ['item_code' => 'DUP']);
 
+        foreach (['1..2', '1.01', 1.1, '1.2.'] as $invalid) {
+            $this->putJson("/api/items/{$item->id}", $edit + ['pos_shortcut' => $invalid])
+                ->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
+        }
+        $dottedItems = [];
+        foreach (['1.1', '1.1.2'] as $shortcut) {
+            $product = [...$base, 'item_code' => "RICE-{$shortcut}", 'pos_shortcut' => $shortcut, 'initial_selling_price' => '25.00'];
+            $id = $this->postJson('/api/items', $product)->assertCreated()->assertJsonPath('item.pos_shortcut', $shortcut)->json('item.id');
+            StationItem::query()->create(['station_id' => $station->id, 'item_id' => $id, 'quantity' => '3.00']);
+            $this->putJson("/api/items/{$item->id}", $edit + ['pos_shortcut' => $shortcut])
+                ->assertUnprocessable()->assertJsonValidationErrors('pos_shortcut');
+            $dottedItems[$shortcut] = $id;
+        }
+
         Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $other->id]));
         $otherItemId = $this->postJson('/api/items', $base + ['initial_selling_price' => '25.00'])->assertCreated()->json('item.id');
         StationItem::query()->create(['station_id' => $other->id, 'item_id' => $otherItemId, 'quantity' => '3.00']);
-        $this->assertDatabaseCount('station_item_shortcuts', 2);
+        $this->assertDatabaseCount('station_item_shortcuts', 4);
 
         Sanctum::actingAs($cashier);
-        $this->getJson('/api/pos/shortcuts?search=1')->assertOk()->assertJsonPath('items.0.pos_shortcut', 1)->assertJsonPath('items.0.id', $item->id);
-        $this->getJson('/api/pos/items?search=1')->assertOk()->assertJsonPath('data.0.pos_shortcut', 1);
+        $this->getJson('/api/pos/shortcuts?search=1')->assertOk()->assertJsonPath('items.0.pos_shortcut', '1')->assertJsonPath('items.0.id', $item->id);
+        $this->getJson('/api/pos/items?search=1')->assertOk()->assertJsonFragment(['pos_shortcut' => '1']);
+        foreach ($dottedItems as $shortcut => $id) {
+            $this->getJson("/api/pos/shortcuts?search={$shortcut}")->assertOk()
+                ->assertJsonPath('items.0.id', $id)->assertJsonPath('items.0.pos_shortcut', $shortcut);
+            $this->getJson("/api/pos/items?search={$shortcut}")->assertOk()->assertJsonFragment(['pos_shortcut' => $shortcut]);
+        }
         Sanctum::actingAs($otherCashier);
         $this->getJson('/api/pos/shortcuts?search=1')->assertOk()->assertJsonPath('items.0.id', $otherItemId);
+        $this->getJson('/api/pos/shortcuts?search=1.1')->assertOk()->assertJsonCount(0, 'items');
     }
 
     public function test_misc_checkout_uses_shared_or_sequence_and_normal_order_inventory_path(): void

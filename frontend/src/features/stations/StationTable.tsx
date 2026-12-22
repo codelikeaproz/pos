@@ -1,6 +1,6 @@
 import { Button } from '../../components/ui/Button'
 import { Table, type TableColumn } from '../../components/ui/Table'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import type { Station } from '../../types/station'
 
 type StationTableProps = {

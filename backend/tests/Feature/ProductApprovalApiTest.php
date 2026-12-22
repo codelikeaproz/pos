@@ -68,7 +68,7 @@ class ProductApprovalApiTest extends TestCase
         $id = $this->postJson('/api/items', $this->product())->assertCreated()->json('item.id');
         $path = "/api/items/{$id}";
 
-        foreach ([[$first, 14], [$second, 21]] as [$station, $shortcut]) {
+        foreach ([[$first, '14'], [$second, '21']] as [$station, $shortcut]) {
             Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
             $this->putJson($path, [...$this->product(), 'pos_shortcut' => $shortcut])->assertOk();
             $this->getJson('/api/items')->assertOk()->assertJsonPath('data.0.pos_shortcut', $shortcut);

@@ -6,6 +6,8 @@ Sales Report uses a shared Dashboard-style KPI card layout. The first row is Tot
 
 Admin and Manager Sales Overview displays Today’s Net Sales and separate Refunds Posted Today and Sales Before Refunds cards. The amounts retain their current Manila date basis and Station authorization.
 
+Today’s Refunds on the Admin and Manager Dashboard lists Refunds by Manila posting date, newest first, 10 records per page. Admin Station selection scopes the table and returns it to page one. Managers see their assigned Station. Refund pagination is independent of Today’s Sales pagination and filters, and the Refund KPI covers all matching pages.
+
 Total Net Sales uses the same economic measure on screen and in Excel. Technical cash timing and historical debt totals remain available in authorized Refund details and reconciliation records.
 
 [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] retains economic Refund posting-date reporting and payout confirmation-date reporting. Cash-only Sales workbooks omit the debt reduction column.

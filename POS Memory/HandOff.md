@@ -1,12 +1,19 @@
 ## Phase 10.29O.6H — Application stability and sidebar navigation
 
-The post-acceptance reconciliation is complete. [[references/application-errors|Application errors and recovery]] records the approved future requirements and the current implementation. O.7A can proceed as planned.
+The developer accepted [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] and reported no regressions. Phase 10.29O.7A — Audit Log Foundation is next. The [[references/deferred|Deferred Work Register]] records the remaining release gates.
 
-The developer accepted [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] and reported no regressions. Phase 10.29O.7A — Audit Log Foundation is next.
+The approved cleanup removed unreferenced frontend components, styles, and helpers, plus the unrouted Tax Configuration controller and request. A separate cleanup removed eight unused inverse relationship methods on `User`, `Item`, and `TaxSetting`. Database tables, foreign keys, and registered routes were preserved. The legacy tax model and stored data remain available for historical compatibility.
+
+- [[references/role-workspaces|Role workspaces]] covers the Windows title bar, workspace branding, and silent Jiggicons.
+- [[references/pos-keyboard|POS keyboard and layout]] covers the larger POS typography, footer shortcuts, the F6 layout, and dotted shortcut entry. [[Database Schema]] contains the one-time shortcut column conversion for existing development databases.
+- [[references/reporting|Reporting]] covers dashboard Refund pagination. [[references/printing|Printing]] records the report footer wording. [[references/refunds|Refunds]] and [[references/production|Production]] document the compact reference formats.
+- [[references/application-errors|Application errors and recovery]] records the current fallback and approved later error-handling requirements.
+
+The follow-up regression checks passed 323 Laravel feature tests and 48 frontend tests. PHP 8.3 Pint, TypeScript checking, and the Electron production build also passed. Existing development databases must apply the documented shortcut column conversion before saving dotted codes.
 
 ## Phase 10.29O.6G.5 — Final Cash-only Refund acceptance
 
-[[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]] records the preview expiry, role and Station verification, financial reconciliation, MySQL ledger audit, and the isolated lab. Developer acceptance is pending before operational activation or O.7A.
+[[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]] records the preview expiry, role and Station verification, financial reconciliation, MySQL ledger audit, and the isolated lab. Operational Refund activation remains gated.
 
 ## Phase 10.29O.6G.4.2 — Unremitted Cash Refunds and Cashier Report
 

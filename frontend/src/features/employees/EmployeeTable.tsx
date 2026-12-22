@@ -2,7 +2,7 @@ import { Badge } from '../../components/ui/Badge'
 import { StatusSortHeader, type StatusSort } from '../../components/ui/StatusSortHeader'
 import { Button } from '../../components/ui/Button'
 import { Table, type TableColumn } from '../../components/ui/Table'
-import { AppIcons, iconSize, iconStroke } from '../../lib/icons'
+import { AppIcons, iconSize, iconStroke } from '../../lib/uiIcons'
 import { roleLabel } from '../../types/auth'
 import type { Employee } from '../../types/user'
 

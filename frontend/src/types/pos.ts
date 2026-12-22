@@ -3,7 +3,7 @@ export type PosStation = { id: number; name: string }
 export type PosItem = {
   id: number
   item_code: string
-  pos_shortcut: number | null
+  pos_shortcut: string | null
   name: string
   unit: string
   price: string

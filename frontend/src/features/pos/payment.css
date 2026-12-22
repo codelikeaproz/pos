@@ -1,4 +1,4 @@
-.pos-payment { display: grid; grid-template-columns: minmax(0, 1fr) minmax(175px, .85fr); align-items: start; gap: var(--space-3) var(--space-6); padding: var(--space-5); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: #fff; }
+.pos-payment { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .85fr); align-items: start; gap: var(--space-3) var(--space-6); flex-shrink: 0; padding: var(--space-5); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: #fff; }
 .pos-payment__heading { grid-column: 1 / -1; margin: 0; color: var(--color-brand-green); font-size: var(--font-size-modal-title); }
 .pos-payment__methods { display: contents; }
 .pos-payment__method { grid-column: 1; align-self: center; width: fit-content; padding: var(--space-1) 0; border: 0; background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
@@ -16,6 +16,7 @@
 .pos-payment__subtotal span, .pos-payment__discount span, .pos-payment__total span, .pos-payment__cash span, .pos-payment__change span { font-size: var(--font-size-secondary); }
 .pos-payment__subtotal strong, .pos-payment__discount strong { white-space: nowrap; }
 .pos-payment__total strong, .pos-payment__cash strong, .pos-payment__change strong { color: var(--color-brand-green); font-size: 20px; white-space: nowrap; }
+.pos-payment__total strong, .pos-payment__change strong { font-size: 24px; }
 .pos-payment__change { grid-row: 6; padding-top: var(--space-2); border-top: 1px dashed var(--color-border-strong); }
 .pos-payment__customer { grid-column: 2; grid-row: 5 / span 2; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .pos-payment__customer > span { font-size: var(--font-size-secondary); }
@@ -25,4 +26,5 @@
 .pos-payment > .ui-btn { grid-column: 1 / -1; width: 100%; min-height: 52px; margin-top: var(--space-3); background: var(--color-brand-yellow); border-color: #ddad00; color: #352900; font-size: 20px; }
 .pos-payment > .ui-btn:hover:not(:disabled) { background: #edb900; }
 .pos-payment > .ui-btn:focus-visible { outline: 2px solid var(--color-brand-green); outline-offset: 2px; }
+.pos-payment > .ui-btn { scroll-margin-block-end: var(--space-2); }
 @media (max-width: 650px) { .pos-payment { grid-template-columns: 1fr; } .pos-payment__heading, .pos-payment__method, .pos-payment__subtotal, .pos-payment__discount, .pos-payment__total, .pos-payment__cash, .pos-payment__change, .pos-payment__customer, .pos-payment > .ui-alert, .pos-payment > .ui-btn { grid-column: 1; grid-row: auto; } }

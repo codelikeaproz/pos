@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('station_item_shortcuts', function (Blueprint $table) {
             $table->foreignId('station_id')->constrained()->restrictOnDelete();
             $table->foreignId('item_id')->constrained()->restrictOnDelete();
-            $table->unsignedInteger('shortcut');
+            $table->string('shortcut', 32);
             $table->primary(['station_id', 'item_id']);
             $table->unique(['station_id', 'shortcut']);
         });

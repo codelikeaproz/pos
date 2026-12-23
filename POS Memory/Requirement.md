@@ -1,5 +1,7 @@
 
 
+Record material administrative and authentication actions automatically. Present Audit Logs through the approved six-column table with four categories in O.7E. See [[phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT|Phase 10.29O.7D]].
+
 Record authorized operational mutations atomically with bounded Product and quantity snapshots. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]].
 
 Audit successful checkout, Credit payment, Void, Refund, cash handover and Sale Remittance operations atomically. Use one entry per committed operation and preserve authorized replay. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]].

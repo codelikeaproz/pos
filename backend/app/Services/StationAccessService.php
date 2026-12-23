@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class StationAccessService
 {
@@ -48,6 +49,23 @@ class StationAccessService
         $current = User::query()->sharedLock()->findOrFail($actor->id);
         abort_unless($current->role === UserRole::Manager && $current->is_active, 403);
         abort_unless($this->stationId($current) === $actor->station_id, 409, 'Your Station assignment changed. Reload and try again.');
+    }
+
+    public function recheckActor(User $actor, ?User $locked = null): User
+    {
+        $current = $locked ?? User::query()->sharedLock()->findOrFail($actor->id);
+        abort_unless($current->is_active && $current->role === $actor->role, 403);
+        abort_unless($current->station_id === $actor->station_id, 409, 'Your Station assignment changed. Reload and try again.');
+
+        $session = $actor->currentAccessToken();
+        if ($session instanceof PersonalAccessToken && $session->exists) {
+            $token = $current->tokens()->sharedLock()->find($session->getKey());
+            $expiration = config('sanctum.expiration');
+            abort_unless($token && ! $token->expires_at?->isPast()
+                && (! $expiration || $token->created_at->gt(now()->subMinutes($expiration))), 401, 'This session is no longer valid.');
+        }
+
+        return $current;
     }
 
     public function authorizeManagedUser(User $actor, User $target): void

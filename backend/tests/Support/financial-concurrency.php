@@ -2,6 +2,7 @@
 
 use App\Enums\AuditAction;
 use App\Enums\AuditModule;
+use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\InventoryMovement;
@@ -19,6 +20,7 @@ use App\Services\RefundPostingService;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Process\Process;
@@ -64,7 +66,7 @@ function fixture(string $name, Item $item, string $quantity): array
     return [$station, $stock, User::factory()->endUser()->create(['station_id' => $station->id])];
 }
 
-function job(User $user, string $url, array $body, string $method = 'POST'): Process
+function job(?User $user, string $url, array $body, string $method = 'POST'): Process
 {
     if (preg_match('~^/api/orders/(\d+)/refunds$~D', $url, $matches) && ! isset($body['preview_token'])) {
         try {
@@ -78,7 +80,7 @@ function job(User $user, string $url, array $body, string $method = 'POST'): Pro
         }
     }
     $process = new Process([PHP_BINARY, __FILE__, 'worker']);
-    $process->setInput(json_encode([$url, $user->createToken('finance-probe')->plainTextToken, $body, $method], JSON_THROW_ON_ERROR));
+    $process->setInput(json_encode([$url, $user?->createToken('finance-probe')->plainTextToken, $body, $method], JSON_THROW_ON_ERROR));
     $process->setTimeout(20);
 
     return $process;
@@ -141,7 +143,11 @@ function race(string $label, string $table, int|string|array $key, array $worker
     $expectedKeys = DB::table('credit_payments')->where('id', '>', $lastPaymentId)->pluck('id')
         ->map(fn ($id) => 'payment:'.$id)->all();
     $voidOrders = [];
+    $expectedAccountEvents = 0;
     foreach ($results as [$status, $payload, $url, $remittanceIds]) {
+        if ($status === 200 && ($url === '/api/login' || preg_match('~^/api/users/\d+(?:/status)?$~D', $url))) {
+            $expectedAccountEvents++;
+        }
         if ($status === 201 && $url === '/api/items') {
             $expectedKeys[] = 'product:'.$payload['item']['id'].':created';
         }
@@ -183,7 +189,9 @@ function race(string $label, string $table, int|string|array $key, array $worker
         }
     }
     $expectedKeys = array_values(array_unique($expectedKeys));
-    $recordedKeys = $events->where('module', '!==', AuditModule::OrTransactions)->where('action', '!==', AuditAction::TakenOver)->pluck('event_key')->all();
+    $accountEvents = $events->filter(fn (AuditLog $event) => in_array($event->module, [AuditModule::UserManagement, AuditModule::Authentication], true));
+    verify($accountEvents->count() === $expectedAccountEvents, "$label: account audit count differed from committed outcomes.");
+    $recordedKeys = $events->diff($accountEvents)->where('module', '!==', AuditModule::OrTransactions)->where('action', '!==', AuditAction::TakenOver)->pluck('event_key')->all();
     $recordedVoids = $events->where('module', AuditModule::OrTransactions)->pluck('entity_id')->all();
     sort($expectedKeys);
     sort($recordedKeys);
@@ -810,4 +818,77 @@ race('Historical Price activation versus checkout', 'stations', $priceRaceStatio
 verify($activationPrice->fresh()->is_active && $item->prices()->where('station_id', $priceRaceStation->id)->where('is_active', true)->count() === 1,
     'Checkout contention caused conflicting active Prices.');
 
-echo 'Financial and Production concurrency checks passed.'.PHP_EOL;
+$adminStation = Station::create(['name' => 'Admin audit probe home', 'location' => 'Probe']);
+$otherStation = Station::create(['name' => 'Admin audit probe away', 'location' => 'Probe']);
+$managementActor = User::factory()->manager()->create(['station_id' => $adminStation->id]);
+$employeeData = fn (User $employee, string $name) => [
+    'name' => $name, 'role' => $employee->role->value, 'email' => $employee->email,
+    'sex' => $employee->sex, 'station_id' => $employee->station_id,
+];
+
+foreach ([
+    ['Admin promotion versus Manager edit', ['role' => 'manager'], AuditAction::RoleChanged],
+    ['Admin transfer versus Manager edit', ['station_id' => $otherStation->id], AuditAction::StationChanged],
+] as [$label, $changes, $action]) {
+    $target = User::factory()->endUser()->create(['station_id' => $adminStation->id]);
+    $url = '/api/users/'.$target->id;
+    race($label, 'users', $target->id, [
+        job($admin, $url, array_replace($employeeData($target, 'Admin edit'), $changes), 'PUT'),
+        job($managementActor, $url, $employeeData($target, 'Manager edit'), 'PUT'),
+    ], [[200, 404]], queueInOrder: true);
+    $event = AuditLog::where('entity_type', 'USER')->where('entity_id', $target->id)->sole();
+    verify($event->action === $action && $event->user_id === $admin->id
+        && $event->new_values['role'] === $target->fresh()->role->value
+        && $event->new_values['station_id'] === $target->fresh()->station_id
+        && $target->fresh()->name === 'Admin edit', "$label: final account and audit did not agree.");
+}
+
+$target = User::factory()->endUser()->create(['station_id' => $adminStation->id]);
+$url = '/api/users/'.$target->id;
+race('Competing authorized account updates', 'users', $target->id, [
+    job($admin, $url, $employeeData($target, 'First committed edit'), 'PUT'),
+    job($managementActor, $url, $employeeData($target, 'Second committed edit'), 'PUT'),
+], [[200, 200]], queueInOrder: true);
+$events = AuditLog::where('entity_type', 'USER')->where('entity_id', $target->id)->orderBy('id')->get();
+verify($events[0]->new_values['name'] === 'First committed edit'
+    && $events[1]->old_values['name'] === 'First committed edit'
+    && $events[1]->new_values['name'] === $target->fresh()->name, 'Authorized account updates did not preserve the committed before/after chain.');
+
+foreach ([
+    ['Role changes during Manager request', ['role' => UserRole::EndUser->value]],
+    ['Account deactivation during Manager request', ['is_active' => false]],
+] as [$label, $change]) {
+    $actor = User::factory()->manager()->create(['station_id' => $adminStation->id]);
+    $target = User::factory()->endUser()->create(['station_id' => $adminStation->id]);
+    race($label, 'users', $actor->id, [
+        job($actor, '/api/users/'.$target->id, $employeeData($target, 'Stale actor edit'), 'PUT'),
+    ], [[403]], beforeRelease: function () use ($actor, $change) {
+        $actor->update($change);
+        $actor->tokens()->delete();
+    });
+    verify($target->fresh()->name === $target->name, "$label: stale authority changed the employee.");
+}
+
+$target = User::factory()->endUser()->create(['station_id' => $adminStation->id]);
+race('Sign-in queued before account deactivation', 'users', $target->id, [
+    job(null, '/api/login', ['email' => $target->email, 'password' => 'password']),
+    job($admin, '/api/users/'.$target->id.'/status', ['is_active' => false], 'PATCH'),
+], [[200, 200]], queueInOrder: true);
+$event = AuditLog::where('entity_id', $target->id)->where('module', AuditModule::UserManagement)->sole();
+verify(! $target->fresh()->is_active && $target->tokens()->count() === 0
+    && $event->metadata['sessions_revoked'] === 1, 'Deactivation left a concurrently issued token active.');
+
+$target = User::factory()->endUser()->create(['station_id' => $adminStation->id]);
+$target->createToken('existing-session');
+$url = '/api/users/'.$target->id;
+race('Password reset versus authorized Station transfer', 'users', $target->id, [
+    job($admin, $url, $employeeData($target, 'Password reset') + ['password' => 'probe-new-password', 'password_confirmation' => 'probe-new-password'], 'PUT'),
+    job($admin, $url, array_replace($employeeData($target, 'Station transfer'), ['station_id' => $otherStation->id]), 'PUT'),
+], [[200, 200]], queueInOrder: true);
+$events = AuditLog::where('entity_id', $target->id)->where('module', AuditModule::UserManagement)->orderBy('id')->get();
+verify($events[0]->action === AuditAction::PasswordReset && $events[0]->metadata['sessions_revoked'] === 1
+    && $events[1]->action === AuditAction::StationChanged && Hash::check('probe-new-password', $target->fresh()->password)
+    && $target->fresh()->station_id === $otherStation->id && $target->tokens()->count() === 0,
+    'The competing Station transfer lost a password reset or left a session active.');
+
+echo 'Financial, Production and administrative concurrency checks passed.'.PHP_EOL;

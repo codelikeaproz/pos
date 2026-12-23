@@ -1,3 +1,9 @@
+## Phase 10.29O.7D — Administrative and Authentication Audit Logging
+
+[[phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT|Phase 10.29O.7D]] records the administrative and authentication integrations, the approved O.7E design and the BIR-alignment evidence. O.7A through O.7D are accepted. O.7E is next and adds read authorization, the Audit Logs page, filters, details and Excel export.
+
+SQLite passed 347 tests. Isolated MySQL 8.0.46 passed 346 tests with one SQLite-only skip. Seven new administrative contention scenarios passed, and the Refund integrity audit found zero anomalies.
+
 ## Station icon, Refund pagination, and report printing
 
 Accounting can open Reading under Reports and print the assigned Station's figures. The Station selector remains Admin-only. Credit Monitoring, Daily Reading, and Cashier Report use matching 7.5 pt Courier New for the generated timestamp and page numbering. See [[references/accounting|Accounting]] and [[references/printing|Printing]].
@@ -14,11 +20,11 @@ The sidebar lab uses a copy of the existing fixture database and a separate Elec
 
 ## Phase 10.29O.7C.1 — Concurrent Duplicate Item Code Error Handling
 
-The Product create endpoint returns the existing Item Code validation response when the database rejects a concurrent duplicate. See [[phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT|Phase 10.29O.7C.1]]. O.7C remains pending developer acceptance.
+The Product create endpoint returns the existing Item Code validation response when the database rejects a concurrent duplicate. See [[phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT|Phase 10.29O.7C.1]]. O.7C and O.7C.1 were accepted in the O.7D authorization.
 
 ## Phase 10.29O.7C — Operations Audit Logging
 
-Product, Price, Production, authorized stock adjustments and Spoilage record audit events. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]] for coverage and verification. SQLite passed 336 tests. MySQL passed 335 tests with one expected SQLite-only skip. The developer authorized O.7C after O.7B. O.7D requires separate authorization.
+Product, Price, Production, authorized stock adjustments and Spoilage record audit events. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]] for coverage and verification. SQLite passed 336 tests. MySQL passed 335 tests with one expected SQLite-only skip. The developer authorized O.7C after O.7B. O.7D was authorized and is recorded above.
 
 ## Phase 10.29O.7B — Financial Transaction Audit Logging
 

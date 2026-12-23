@@ -30,12 +30,33 @@ The foundation allowlist accepts `selling_price`, `amount`, and `quantity` as bo
 
 Record successful mutations inside the caller's active transaction on the default application connection. A failed required audit insert must abort that transaction. The insert uses a savepoint. On duplicate keys the service reads the committed event, returning it only if the normalized fields and captured snapshots match. Conflicting reuse throws. Give Refund recording and cash handover distinct keys. Leave the existing business idempotency checks in place. For transactional contention that aborts the caller's transaction, retry the whole atomic business operation under its existing retry policy.
 
-Login, failed login, logout, print request, and export generation have their own lifecycle semantics. A failed login is anonymous and distinct from success. A print request only records dispatch intent. O.7B adds financial recording for checkout, Credit payments, ordinary Voids, Refunds, cash handover and remittance. See [[../phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|O.7B coverage and payloads]]. O.7C records Product, Price, Production, independent adjustment, and Spoilage mutations. Approved Production and Spoilage arrays store at most 100 typed lines per snapshot. Administrative integrations remain scheduled for O.7D.
+Login, failed login, logout, print request, and export generation have their own lifecycle semantics. A failed login is anonymous and distinct from success. A print request only records dispatch intent. O.7B adds financial recording for checkout, Credit payments, ordinary Voids, Refunds, cash handover and remittance. See [[../phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|O.7B coverage and payloads]]. O.7C records Product, Price, Production, independent adjustment, and Spoilage mutations. Approved Production and Spoilage arrays store at most 100 typed lines per snapshot. O.7D integrates User, Customer and Station Management, profile and password updates, authentication and material report extraction. See [[../phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT|O.7D event coverage and evidence]].
 
 ## Integrity, access and governance
 
 Model instances reject normal updates, increments and deletes, including quiet operations. This is application-level protection. Bulk query-builder writes, raw SQL and privileged database users can bypass it.
 
-O.7E will implement Admin global visibility and Manager visibility by authorized **resource** Station. Global shared records need an explicit policy before they are visible to Managers. Accounting, Cashier, Production, and Costing have no dedicated Audit Logs page. Authorized actions can generate audit events regardless of read access.
+## Categories and approved O.7E design
 
-Retention duration, database privilege hardening, and treatment of global events remain governance decisions. No clear-log action, automatic deletion, read API or UI is part of the foundation.
+The University Homestay POS uses one centralized Audit Log foundation with four employee-facing categories: Transactions, Operations, Administration, and Authentication.
+
+| Category | Modules |
+| --- | --- |
+| Transactions | POS, MISC_ORDERS, CREDIT_MONITORING, OR_TRANSACTIONS, REFUND, SALE_REMITTANCE |
+| Operations | PRODUCT_MANAGEMENT, PRICE, STATION_INVENTORY, PRODUCTION, SPOILAGE |
+| Administration | USER_MANAGEMENT, CUSTOMER_MANAGEMENT, STATION_MANAGEMENT, PROFILE, REPORTS |
+| Authentication | AUTHENTICATION |
+
+The main Audit Logs interface contains six columns: Date & Time, Employee, Station, Activity, Details, and Action. Complete Audit Log information remains available through authorized detailed views and exports. Backend audit recording remains comprehensive and BIR-aligned while the employee-facing presentation remains simple.
+
+Show actual Manila date and time with a year, historical employee name, affected Station or explicit Global scope, a readable activity label, and a concise value or change. When a historical value is unavailable, indicate it without inventing a label, identity or scope. Show money in Philippine peso and quantities with their recorded units. Action uses the existing accessible Lucide eye to open a read-only Activity Details dialog. The dialog shows relevant historical role and Station, target, references, original cashier and processor when applicable, monetary or quantity details, old/new values and resulting status. Only authorized related records may be opened. Exclude internal event keys, request bodies, raw JSON, technical diagnostics, and routine navigation. Use existing typography, colors, and table controls. Add no KPI cards, charts, severity indicators, or category pages.
+
+Use Date Range, Employee, Category, Activity and Search filters, plus a Station filter for Admin. Use Manila calendar days and the existing reporting default where applicable. Apply identical filters and authorization to the server-paginated table and complete filtered Excel export. Export columns are Date & Time, Employee, Role, Station, Category, Activity, Reference and Details, with readable old/new values where applicable. Use the green Export Excel action and existing spreadsheet icon, explicit string cells for untrusted text, correct Unicode and exact monetary values. Exclude credentials and unnecessary metadata.
+
+## O.7E read authorization
+
+Admin can list, view and export all authorized audit rows. Managers can list, view and export rows only for their assigned affected Station. Deny missing assignments using the existing Station access policy. Use stored resource scope on every endpoint, including detail IDs. Actor Station alone never grants access. Global Customer/Product records, anonymous failures, multi-Station exports and privileged Station configuration remain Admin-only under the approved boundary. Keep employee-transfer activity involving multiple Stations Admin-only when a Manager would otherwise see foreign-Station details. Apply the same rule to any linked resource or export row. Accounting, Cashier, Production and Costing have no audit read access. Their authorized actions still generate events.
+
+Add System → Audit Logs only when O.7E implements the authorized page. Add System Error Logs only when its approved implementation is available. Preserve sidebar order and existing accessibility behavior. Technical incidents and the future BIR Electronic Journal remain separate.
+
+Retention duration and production privilege hardening remain governance decisions. The application has no clear-log action, automatic deletion policy or audit read endpoint in O.7D.

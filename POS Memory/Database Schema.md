@@ -1,5 +1,7 @@
 # Database Schema — legacy field notes
 
+O.7D reuses the existing audit table, indexes, and foreign keys. Station configuration activity carries Station entity ID and historical name without an additional deletion-restricting resource foreign key. See [[phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT|Phase 10.29O.7D]].
+
 O.7A adds the standalone `audit_logs` table. See [[references/audit-logs|Audit Logs]] for column definitions, foreign keys, indexes and timestamp handling.
 
 O.6G.5 adds no migrations. Expiry is signed in the preview token. Historical Refund rows, payout states and identities retain their schema. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].

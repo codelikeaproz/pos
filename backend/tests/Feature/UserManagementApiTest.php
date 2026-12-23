@@ -362,45 +362,45 @@ class UserManagementApiTest extends TestCase
         $this->assertDatabaseHas('orders', ['cashier_id' => $cashier->id]);
     }
 
-    public function test_last_active_admin_cannot_be_deactivated(): void
+    public function test_stale_admin_cannot_deactivate_or_demote_the_remaining_admin(): void
     {
-        $currentAdmin = User::factory()->admin()->create();
-        $lastOtherAdmin = User::factory()->admin()->create();
-        Sanctum::actingAs($currentAdmin);
+        $formerAdmin = User::factory()->admin()->create();
+        $remainingAdmin = User::factory()->admin()->create();
+        $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
+        Sanctum::actingAs($formerAdmin);
 
-        DB::table('users')->where('id', $currentAdmin->id)->update([
+        DB::table('users')->where('id', $formerAdmin->id)->update(['role' => UserRole::EndUser->value]);
+
+        $this->patchJson("/api/users/{$remainingAdmin->id}/status", ['is_active' => false])->assertForbidden();
+        $this->putJson("/api/users/{$remainingAdmin->id}", [
+            'name' => $remainingAdmin->name,
+            'email' => $remainingAdmin->email,
             'role' => UserRole::EndUser->value,
-        ]);
+            'sex' => $remainingAdmin->sex,
+            'station_id' => $station->id,
+        ])->assertForbidden();
 
-        $this->patchJson("/api/users/{$lastOtherAdmin->id}/status", ['is_active' => false])
-            ->assertConflict()
-            ->assertJsonPath('message', 'The system must have at least one administrator.');
-
-        $this->assertDatabaseHas('users', ['id' => $lastOtherAdmin->id, 'is_active' => true]);
+        $this->assertDatabaseHas('users', ['id' => $remainingAdmin->id, 'is_active' => true, 'role' => 'admin']);
+        $this->assertDatabaseCount('audit_logs', 0);
     }
 
     public function test_last_admin_cannot_be_demoted(): void
     {
-        $currentAdmin = User::factory()->admin()->create();
-        $lastOtherAdmin = User::factory()->admin()->create();
-        Sanctum::actingAs($currentAdmin);
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
         $station = Station::query()->create(['name' => 'Main', 'location' => 'Main']);
 
-        DB::table('users')->where('id', $currentAdmin->id)->update([
+        $this->putJson("/api/users/{$admin->id}", [
+            'name' => $admin->name,
+            'email' => $admin->email,
             'role' => UserRole::EndUser->value,
-        ]);
-
-        $this->putJson("/api/users/{$lastOtherAdmin->id}", [
-            'name' => $lastOtherAdmin->name,
-            'email' => $lastOtherAdmin->email,
-            'role' => UserRole::EndUser->value,
-            'sex' => $lastOtherAdmin->sex,
+            'sex' => $admin->sex,
             'station_id' => $station->id,
         ])
             ->assertConflict()
             ->assertJsonPath('message', 'The system must have at least one administrator.');
 
-        $this->assertSame(UserRole::Admin, $lastOtherAdmin->fresh()->role);
+        $this->assertSame(UserRole::Admin, $admin->fresh()->role);
     }
 
     public function test_user_list_identifies_the_only_active_admin_for_role_locking(): void

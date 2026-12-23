@@ -21,4 +21,17 @@ enum AuditModule: string
     case SaleRemittance = 'SALE_REMITTANCE';
     case Reports = 'REPORTS';
     case Profile = 'PROFILE';
+
+    public function category(): string
+    {
+        return match ($this) {
+            self::Pos, self::MiscOrders, self::CreditMonitoring, self::OrTransactions,
+            self::Refund, self::SaleRemittance => 'Transactions',
+            self::ProductManagement, self::Price, self::StationInventory, self::Production,
+            self::Spoilage => 'Operations',
+            self::UserManagement, self::CustomerManagement, self::StationManagement,
+            self::Profile, self::Reports => 'Administration',
+            self::Authentication => 'Authentication',
+        };
+    }
 }

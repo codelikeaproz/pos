@@ -1,5 +1,7 @@
 # Phase 10.29O.7C.1 — Concurrent Duplicate Item Code Error Handling
 
+Accepted by the developer in the Phase O.7D authorization.
+
 O.7C reproduced two authorized requests for the same normalized Item Code. Both passed request validation before either insert committed. MySQL's unique index admitted one Product and one creation audit event. The losing insert raised duplicate-key error 1062 for the Item Code index and returned HTTP 500.
 
 The Product creation endpoint now translates only the Item Code unique violation raised by the Product insert. MySQL must identify the actual items_item_code_unique key. SQLite must identify items.item_code as the unique constraint target. The unchanged unique index remains the final guard. The transaction still rolls back the insert and any associated writes when necessary. Unrelated constraints and errors follow normal exception handling.

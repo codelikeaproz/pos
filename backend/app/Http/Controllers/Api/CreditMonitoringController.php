@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditModule;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CreditMonitoringResource;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Station;
+use App\Services\AuditLogService;
 use App\Services\RefundReportingService;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
@@ -16,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 
 class CreditMonitoringController extends Controller
 {
-    public function __construct(private StationAccessService $stationAccess) {}
+    public function __construct(private StationAccessService $stationAccess, private AuditLogService $audit) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -32,8 +35,10 @@ class CreditMonitoringController extends Controller
             'customer_sort' => ['nullable', 'in:asc,desc'],
             'status' => ['nullable', 'in:unpaid,partially_paid,paid,refunded'],
         ]);
+        $print = $request->routeIs('credit-monitoring.print');
+        $actor = $print ? $this->stationAccess->recheckActor($request->user()) : $request->user();
         $search = trim($validated['search'] ?? '');
-        $stationId = $this->stationAccess->stationId($request->user());
+        $stationId = $this->stationAccess->stationId($actor);
         $effective = Order::creditChargeSql();
         $adjustment = Order::receivableAdjustmentSql();
         $orders = Order::query()->where('payment_method', 'credit')
@@ -84,7 +89,7 @@ class CreditMonitoringController extends Controller
             ))
             ->orderByDesc('ordered_at')->orderByDesc('id');
 
-        if ($request->routeIs('credit-monitoring.print')) {
+        if ($print) {
             $rows = $orders->get()->map(function (Order $order) use ($request): array {
                 $data = (new CreditMonitoringResource($order))->resolve($request);
 
@@ -102,11 +107,19 @@ class CreditMonitoringController extends Controller
                 ];
             });
 
+            $station = $stationId === null ? null : Station::query()->findOrFail($stationId);
+            $this->audit->record(AuditModule::Reports, AuditAction::ReportGenerated, $station, metadata: [
+                'report' => 'CREDIT_MONITORING',
+                'search_applied' => $search !== '',
+                'status_filter_applied' => isset($validated['status']),
+                ...array_filter(['from' => $validated['from_date'] ?? null, 'to' => $validated['to_date'] ?? null]),
+            ], actorSnapshot: $actor);
+
             return response()->json([
                 'rows' => $rows,
                 'totalOutstanding' => $totalAmount,
                 'reconciliation' => $reconciliation,
-                'stationName' => $stationId === null ? 'All Stations' : Station::query()->findOrFail($stationId)->name,
+                'stationName' => $station?->name ?? 'All Stations',
                 'fromDate' => $validated['from_date'] ?? null,
                 'toDate' => $validated['to_date'] ?? null,
             ]);

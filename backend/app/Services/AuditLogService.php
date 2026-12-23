@@ -5,16 +5,21 @@ namespace App\Services;
 use App\Enums\AuditAction;
 use App\Enums\AuditEntity;
 use App\Enums\AuditModule;
+use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\Item;
 use App\Models\Price;
 use App\Models\Station;
 use App\Models\User;
+use Closure;
 use DomainException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use LogicException;
+use Throwable;
 
 class AuditLogService
 {
@@ -52,6 +57,19 @@ class AuditLogService
         'PRODUCTION:TAKEN_OVER' => ['recorder_id' => 'id', 'submitter_id' => 'id'],
         'STATION_INVENTORY:UPDATED' => ['item_id' => 'id', 'item_code' => 'text', 'unit' => 'text', 'movement_id' => 'id'],
         'SPOILAGE:CREATED' => ['reason_recorded' => 'boolean'],
+    ];
+
+    private const ACCOUNT_FIELDS = [
+        'name' => 'safe_text', 'role' => 'role', 'station_id' => 'nullable_id', 'station_name' => 'nullable_text', 'sex' => 'sex',
+    ];
+
+    private const CUSTOMER_FIELDS = ['credit_limit' => 'decimal'];
+
+    private const STATION_FIELDS = ['name' => 'safe_text', 'location' => 'safe_text'];
+
+    private const REPORT_FIELDS = [
+        'report' => 'report', 'from' => 'date', 'to' => 'date', 'payment_method' => 'financial',
+        'search_applied' => 'boolean', 'status_filter_applied' => 'boolean',
     ];
 
     private const VALUE_FIELDS = [
@@ -105,6 +123,7 @@ class AuditLogService
         array $newValues = [],
         array $metadata = [],
         ?string $eventKey = null,
+        ?User $actorSnapshot = null,
     ): AuditLog {
         $log = new AuditLog;
         $connection = $log->getConnection();
@@ -113,12 +132,17 @@ class AuditLogService
             throw new LogicException('Record the audit event inside the business transaction.');
         }
 
-        $actor = Auth::user();
-        $anonymous = $action === AuditAction::LoginFailed && $module === AuditModule::Authentication;
+        $event = $module->value.':'.$action->value;
+        $signedIn = $event === 'AUTHENTICATION:LOGGED_IN' && $actorSnapshot !== null;
+        $anonymous = $event === 'AUTHENTICATION:LOGIN_FAILED';
+        $actor = $anonymous ? null : ($signedIn ? $actorSnapshot : Auth::user());
+        if ($actorSnapshot !== null && (! ($actor instanceof User) || ! $actor->is($actorSnapshot))) {
+            throw new LogicException('The audit actor does not match the authenticated account.');
+        }
         if ($action === AuditAction::LoginFailed && ! $anonymous) {
             throw new InvalidArgumentException('A failed login is an authentication event.');
         }
-        if (($anonymous && $actor !== null) || (! $anonymous && ! ($actor instanceof User))) {
+        if (! $anonymous && ! ($actor instanceof User)) {
             throw new LogicException('Invalid authenticated actor for the audit event.');
         }
         if (($entityType === null) !== ($entityId === null) || ($entityId !== null && $entityId < 1)) {
@@ -131,17 +155,32 @@ class AuditLogService
             throw new InvalidArgumentException('Invalid audit event key.');
         }
 
-        $user = $actor === null ? null : User::on($connection->getName())->findOrFail($actor->getAuthIdentifier());
+        $user = $actorSnapshot ?? ($actor === null ? null : User::on($connection->getName())->findOrFail($actor->getAuthIdentifier()));
         $stations = Station::on($connection->getName());
-        $actorStation = $user?->station_id === null ? null : (clone $stations)->findOrFail($user->station_id);
+        $actorStation = $user?->station_id === null ? null : ($user->relationLoaded('station') && $actorSnapshot !== null
+            ? $user->station : (clone $stations)->findOrFail($user->station_id));
         if ($resourceStation !== null && (! $resourceStation->exists || $resourceStation->getConnection()->getName() !== $connection->getName())) {
             throw new InvalidArgumentException('Audit resource Station must be persisted on this connection.');
         }
         $station = $resourceStation === null ? null : $stations->findOrFail($resourceStation->getKey());
 
-        $event = $module->value.':'.$action->value;
         $valueFields = isset(self::FINANCIAL_FIELDS[$event]) ? array_fill_keys(explode(' ', self::FINANCIAL_FIELDS[$event]), 'financial') : [];
         $metadataFields = array_fill_keys(self::FINANCIAL_METADATA[$event] ?? [], 'financial');
+        $administrativeFields = match ($module) {
+            AuditModule::UserManagement, AuditModule::Profile => self::ACCOUNT_FIELDS,
+            AuditModule::CustomerManagement => self::CUSTOMER_FIELDS,
+            AuditModule::StationManagement => self::STATION_FIELDS,
+            default => [],
+        };
+        $administrativeMetadata = match ($module) {
+            AuditModule::UserManagement, AuditModule::Profile => [
+                'password_changed' => 'boolean', 'email_changed' => 'boolean', 'sessions_revoked' => 'id',
+            ],
+            AuditModule::CustomerManagement => ['profile_changed' => 'boolean'],
+            AuditModule::StationManagement => ['description_changed' => 'boolean'],
+            AuditModule::Reports => in_array($action, [AuditAction::ExportGenerated, AuditAction::ReportGenerated], true) ? self::REPORT_FIELDS : [],
+            default => [],
+        };
         $attributes = [
             'user_id' => $user?->id,
             'user_name' => $user?->name,
@@ -149,15 +188,16 @@ class AuditLogService
             'actor_station_id' => $actorStation?->id,
             'actor_station_name' => $actorStation?->name,
             'station_id' => $station?->id,
-            'station_name' => $station?->name,
+            'station_name' => $station?->name ?? ($module === AuditModule::StationManagement && $entityType === AuditEntity::Station
+                ? $this->safeText($newValues['name'] ?? $oldValues['name'] ?? '') : null),
             'module' => $module,
             'action' => $action,
             'entity_type' => $entityType,
             'entity_id' => $entityId,
             'reference_number' => $referenceNumber,
-            'old_values' => $this->approvedFields($oldValues, self::VALUE_FIELDS + $valueFields + (self::OPERATIONS_FIELDS[$event] ?? [])),
-            'new_values' => $this->approvedFields($newValues, self::VALUE_FIELDS + $valueFields + (self::OPERATIONS_FIELDS[$event] ?? [])),
-            'metadata' => $this->approvedFields($metadata, self::METADATA_FIELDS + $metadataFields + (self::OPERATIONS_METADATA[$event] ?? [])),
+            'old_values' => $this->approvedFields($oldValues, self::VALUE_FIELDS + $valueFields + (self::OPERATIONS_FIELDS[$event] ?? []) + $administrativeFields),
+            'new_values' => $this->approvedFields($newValues, self::VALUE_FIELDS + $valueFields + (self::OPERATIONS_FIELDS[$event] ?? []) + $administrativeFields),
+            'metadata' => $this->approvedFields($metadata, self::METADATA_FIELDS + $metadataFields + (self::OPERATIONS_METADATA[$event] ?? []) + $administrativeMetadata),
             'event_key' => $eventKey,
         ];
 
@@ -199,13 +239,69 @@ class AuditLogService
             eventKey: $action === AuditAction::Created ? 'price:'.$price->id.':created' : null);
     }
 
+    public function accountValues(User $user): array
+    {
+        return [
+            'name' => $user->name,
+            'role' => $user->role->value,
+            'station_id' => $user->station_id,
+            'station_name' => $user->station?->name,
+            'sex' => $user->sex,
+            'is_active' => $user->is_active,
+        ];
+    }
+
+    /**
+     * The caller holds the target account lock in an outer transaction. Roll back
+     * a rejected business change while committing its required token deletion.
+     */
+    public function accountMutation(User $target, bool $revoke, Closure $save, Closure $audit): ?Throwable
+    {
+        $revoked = $revoke ? $target->tokens()->delete() : 0;
+        $auditFailure = null;
+        try {
+            DB::transaction(function () use ($save, $audit, $revoked, &$auditFailure) {
+                $save();
+                try {
+                    $audit($revoked);
+                } catch (Throwable $error) {
+                    $auditFailure = $error;
+
+                    throw $error;
+                }
+            });
+        } catch (Throwable $error) {
+            if ($error !== $auditFailure) {
+                throw $error;
+            }
+
+            return $error;
+        }
+
+        return null;
+    }
+
+    public function recordAuthenticationTermination(AuditAction $action, User $actor): void
+    {
+        try {
+            $this->record(AuditModule::Authentication, $action, $actor->station, AuditEntity::User, $actor->id, actorSnapshot: $actor);
+        } catch (Throwable) {
+            Log::warning('A confirmed session termination could not be audited.');
+        }
+    }
+
     private function approvedFields(array $values, array $allowed): ?array
     {
         foreach ($values as $key => $value) {
             $valid = match ($allowed[$key] ?? null) {
                 'decimal' => is_string($value) && preg_match('/\A-?[0-9]{1,12}\.[0-9]{2}\z/D', $value),
                 'id' => is_int($value) && $value >= 0,
-                'text' => is_string($value) && mb_strlen($value) <= 255,
+                'text', 'safe_text', 'nullable_text' => ($allowed[$key] === 'nullable_text' && $value === null)
+                    || (is_string($value) && mb_strlen($value) <= 255),
+                'nullable_id' => $value === null || (is_int($value) && $value > 0),
+                'role' => is_string($value) && UserRole::tryFrom($value) !== null,
+                'sex' => in_array($value, [null, 'male', 'female'], true),
+                'report' => in_array($value, ['SALES', 'CREDIT_MONITORING'], true),
                 'date' => is_string($value) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $value),
                 'timestamp' => is_string($value) && preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z/D', $value),
                 'approval' => in_array($value, ['PENDING', 'APPROVED'], true),
@@ -220,6 +316,9 @@ class AuditLogService
                 'financial' => $this->isFinancialField($key, $value),
                 default => false,
             };
+            if (isset($allowed[$key]) && in_array($allowed[$key], ['safe_text', 'nullable_text'], true) && is_string($value)) {
+                $values[$key] = $this->safeText($value);
+            }
             if (! $valid) {
                 throw new InvalidArgumentException('Audit payload contains an unsupported field or value.');
             }
@@ -228,6 +327,11 @@ class AuditLogService
         ksort($values);
 
         return $values === [] ? null : $values;
+    }
+
+    private function safeText(string $value): string
+    {
+        return trim(preg_replace('/[\p{Cc}\p{Cf}]+/u', ' ', $value) ?? '');
     }
 
     private function validOperationalLines(mixed $lines, bool $production): bool

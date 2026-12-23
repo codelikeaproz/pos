@@ -23,6 +23,11 @@ enum AuditAction: string
     case LoggedIn = 'LOGGED_IN';
     case LoginFailed = 'LOGIN_FAILED';
     case LoggedOut = 'LOGGED_OUT';
+    case RoleChanged = 'ROLE_CHANGED';
+    case StationChanged = 'STATION_CHANGED';
+    case CreditLimitUpdated = 'CREDIT_LIMIT_UPDATED';
+    case Deleted = 'DELETED';
+    case ReportGenerated = 'REPORT_GENERATED';
     case PasswordChanged = 'PASSWORD_CHANGED';
     case PasswordReset = 'PASSWORD_RESET';
     case PrintRequested = 'PRINT_REQUESTED';

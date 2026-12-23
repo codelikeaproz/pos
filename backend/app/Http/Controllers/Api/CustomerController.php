@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
-    public function __construct(private StationAccessService $stationAccess) {}
+    public function __construct(private StationAccessService $stationAccess, private AuditLogService $audit) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -41,9 +45,14 @@ class CustomerController extends Controller
     {
         $this->balanceStation($request);
         $customer = DB::transaction(function () use ($request) {
-            $this->stationAccess->recheckManager($request->user());
+            $actor = $this->stationAccess->recheckActor($request->user());
+            $customer = Customer::query()->create($request->validated() + ['credit_limit' => '500.00'])->refresh();
+            $this->audit->record(AuditModule::CustomerManagement, AuditAction::Created,
+                entityType: AuditEntity::Customer, entityId: $customer->id,
+                newValues: ['credit_limit' => $customer->credit_limit, 'is_active' => $customer->is_active],
+                eventKey: 'customer:'.$customer->id.':created', actorSnapshot: $actor);
 
-            return Customer::query()->create($request->validated() + ['credit_limit' => '500.00']);
+            return $customer;
         });
 
         return response()->json(['message' => 'Customer added successfully.', 'customer' => (new CustomerResource($customer))->resolve($request)], 201);
@@ -53,8 +62,26 @@ class CustomerController extends Controller
     {
         $stationId = $this->balanceStation($request);
         DB::transaction(function () use ($request, $customer) {
-            $this->stationAccess->recheckManager($request->user());
-            Customer::query()->lockForUpdate()->findOrFail($customer->id)->update($request->validated());
+            $actor = $this->stationAccess->recheckActor($request->user());
+            $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
+            $before = $customer->only(['credit_limit', 'is_active']);
+            $customer->fill($request->validated());
+            if (! $customer->isDirty()) {
+                return;
+            }
+
+            $profileChanged = array_diff(array_keys($customer->getDirty()), ['credit_limit', 'is_active']) !== [];
+            $customer->save();
+            $customer->refresh();
+            $action = match (true) {
+                $before['credit_limit'] !== $customer->credit_limit => AuditAction::CreditLimitUpdated,
+                $before['is_active'] !== $customer->is_active => $customer->is_active ? AuditAction::Activated : AuditAction::Deactivated,
+                default => AuditAction::Updated,
+            };
+            $this->audit->record(AuditModule::CustomerManagement, $action,
+                entityType: AuditEntity::Customer, entityId: $customer->id,
+                oldValues: $before, newValues: $customer->only(['credit_limit', 'is_active']),
+                metadata: ['profile_changed' => $profileChanged], actorSnapshot: $actor);
         });
 
         return response()->json(['message' => 'Customer updated successfully.', 'customer' => (new CustomerResource($this->withBalances($stationId)->findOrFail($customer->id)))->resolve($request)]);
@@ -64,9 +91,19 @@ class CustomerController extends Controller
     {
         $stationId = $this->balanceStation($request);
         $status = $request->validate(['is_active' => ['required', 'boolean']]);
-        DB::transaction(function () use ($request, $customer, $status) {
-            $this->stationAccess->recheckManager($request->user());
+        $customer = DB::transaction(function () use ($request, $customer, $status) {
+            $actor = $this->stationAccess->recheckActor($request->user());
+            $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
+            $previous = $customer->is_active;
             $customer->update($status);
+            if ($previous !== $customer->is_active) {
+                $this->audit->record(AuditModule::CustomerManagement,
+                    $customer->is_active ? AuditAction::Activated : AuditAction::Deactivated,
+                    entityType: AuditEntity::Customer, entityId: $customer->id,
+                    oldValues: ['is_active' => $previous], newValues: ['is_active' => $customer->is_active], actorSnapshot: $actor);
+            }
+
+            return $customer;
         });
 
         return response()->json(['message' => $customer->is_active ? 'Customer reactivated successfully.' : 'Customer deactivated successfully.', 'customer' => (new CustomerResource($this->withBalances($stationId)->findOrFail($customer->id)))->resolve($request)]);

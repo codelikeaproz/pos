@@ -1,5 +1,7 @@
 # Role workspaces
 
+The future System sidebar group opens Audit Logs after O.7E adds its role-authorized page. Preserve the existing collapsible sidebar, keyboard behavior, active-route expansion and reduced-motion support. See [[audit-logs|Audit Logs]] for the approved page and dialog design.
+
 On Windows, the Electron title bar puts File, Edit, View, and Window beside the app icon, which shows “POS System” on hover. The menus use Electron's native menu roles and the title bar retains the native window controls.
 
 “University Point of Sale System” is the display name on Login, the welcome slideshow, Cashier Home, the green workspace header, and the Electron window title. The Windows title bar icon shows the shorter “POS System” tooltip.

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreUserRequest;
@@ -9,6 +12,7 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +21,7 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    public function __construct(private StationAccessService $stationAccess) {}
+    public function __construct(private StationAccessService $stationAccess, private AuditLogService $audit) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -78,9 +82,13 @@ class UserController extends Controller
             $data['station_id'] = $managerStationId;
         }
         $user = DB::transaction(function () use ($request, $data) {
-            $this->stationAccess->recheckManager($request->user());
+            $actor = $this->stationAccess->recheckActor($request->user());
+            $user = User::query()->create($data)->refresh();
+            $this->audit->record(AuditModule::UserManagement, AuditAction::Created, $user->station,
+                AuditEntity::User, $user->id, newValues: $this->audit->accountValues($user),
+                eventKey: 'user:'.$user->id.':created', actorSnapshot: $actor);
 
-            return User::query()->create($data);
+            return $user;
         });
 
         return response()->json([
@@ -109,24 +117,44 @@ class UserController extends Controller
             unset($validatedData['password']);
         }
 
-        $user = DB::transaction(function () use ($request, $user, $validatedData) {
+        [$user, $auditFailure] = DB::transaction(function () use ($request, $user, $validatedData) {
             $admins = User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->orderBy('id')->lockForUpdate()->get(['id']);
-            $this->stationAccess->recheckManager($request->user());
+            $actor = $this->stationAccess->recheckActor($request->user())->load('station');
             $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $this->stationAccess->authorizeManagedUser($request->user(), $locked);
             if ($locked->is_active && $locked->role === UserRole::Admin && $validatedData['role'] !== UserRole::Admin->value && $admins->count() === 1) {
                 abort(409, 'The system must have at least one administrator.');
             }
 
+            $before = $this->audit->accountValues($locked);
             $locked->fill($validatedData);
-            $revokeTokens = $locked->isDirty(['role', 'station_id']) || filled($validatedData['password'] ?? null);
-            $locked->save();
-            if ($revokeTokens) {
-                $locked->tokens()->delete();
+            if (! $locked->isDirty()) {
+                return [$locked, null];
             }
 
-            return $locked;
+            $passwordChanged = $locked->isDirty('password');
+            $emailChanged = $locked->isDirty('email');
+            $action = match (true) {
+                $locked->isDirty('role') => AuditAction::RoleChanged,
+                $locked->isDirty('station_id') => AuditAction::StationChanged,
+                $passwordChanged => $actor->is($locked) ? AuditAction::PasswordChanged : AuditAction::PasswordReset,
+                default => AuditAction::Updated,
+            };
+            $revoke = $locked->isDirty(['role', 'station_id', 'password']);
+            $failure = $this->audit->accountMutation($locked, $revoke, fn () => $locked->save(),
+                function (int $revoked) use ($actor, $locked, $action, $before, $passwordChanged, $emailChanged) {
+                    $locked->refresh()->load('station');
+                    $this->audit->record(AuditModule::UserManagement, $action, $locked->station, AuditEntity::User, $locked->id,
+                        oldValues: $before, newValues: $this->audit->accountValues($locked),
+                        metadata: ['password_changed' => $passwordChanged, 'email_changed' => $emailChanged, 'sessions_revoked' => $revoked],
+                        actorSnapshot: $actor);
+                });
+
+            return [$locked, $failure];
         });
+        if ($auditFailure !== null) {
+            throw $auditFailure;
+        }
 
         return response()->json([
             'message' => 'Employee updated successfully.',
@@ -145,22 +173,33 @@ class UserController extends Controller
             ], 409);
         }
 
-        $user = DB::transaction(function () use ($request, $user, $isActive) {
+        [$user, $auditFailure] = DB::transaction(function () use ($request, $user, $isActive) {
             $activeAdmins = User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->orderBy('id')->lockForUpdate()->get(['id']);
-            $this->stationAccess->recheckManager($request->user());
+            $actor = $this->stationAccess->recheckActor($request->user())->load('station');
             $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $this->stationAccess->authorizeManagedUser($request->user(), $locked);
             if (! $isActive && $locked->is_active && $locked->role === UserRole::Admin && $activeAdmins->count() === 1) {
                 abort(409, 'The system must have at least one administrator.');
             }
 
-            $locked->update(['is_active' => $isActive]);
-            if (! $isActive) {
-                $locked->tokens()->delete();
-            }
+            $before = $this->audit->accountValues($locked);
+            $changed = $locked->is_active !== (bool) $isActive;
+            $failure = $this->audit->accountMutation($locked, ! $isActive, fn () => $locked->update(['is_active' => $isActive]),
+                function (int $revoked) use ($actor, $locked, $changed, $before, $isActive) {
+                    if (! $changed && $revoked === 0) {
+                        return;
+                    }
+                    $this->audit->record(AuditModule::UserManagement, $isActive ? AuditAction::Activated : AuditAction::Deactivated,
+                        $locked->station, AuditEntity::User, $locked->id, oldValues: $before,
+                        newValues: $this->audit->accountValues($locked->refresh()), metadata: ['sessions_revoked' => $revoked],
+                        actorSnapshot: $actor);
+                });
 
-            return $locked;
+            return [$locked, $failure];
         });
+        if ($auditFailure !== null) {
+            throw $auditFailure;
+        }
 
         return response()->json([
             'message' => $isActive ? 'Employee reactivated successfully.' : 'Employee deactivated successfully.',

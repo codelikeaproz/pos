@@ -1,5 +1,7 @@
 # University HomeStay POS
 
+One audit service records four employee-facing categories. O.7D adds administrative and authentication producers, plus material server-generated report data, through the existing Audit Log foundation. See [[phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT|Phase 10.29O.7D]].
+
 Operational audit recording uses the same transaction as Product, Price, Production, adjustment and Spoilage writes. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]].
 
 Financial writers use the O.7A audit service inside the existing checkout, Credit payment, Void, Refund, handover and remittance transactions. Reports continue to read the business records. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]].

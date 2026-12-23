@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditModule;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderDetailResource;
 use App\Http\Resources\OrderHistoryResource;
 use App\Http\Resources\RefundResource;
 use App\Models\Order;
 use App\Models\Station;
+use App\Services\AuditLogService;
 use App\Services\RefundReportingService;
 use App\Services\ReportExportService;
 use App\Services\StationAccessService;
@@ -20,7 +23,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SalesReportController extends Controller
 {
-    public function __construct(private StationAccessService $stationAccess) {}
+    public function __construct(private StationAccessService $stationAccess, private AuditLogService $audit) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -64,6 +67,7 @@ class SalesReportController extends Controller
 
     private function workbook(Request $request, ReportExportService $exporter): BinaryFileResponse
     {
+        $actor = $this->stationAccess->recheckActor($request->user());
         $generatedAt = CarbonImmutable::now('Asia/Manila');
         $filters = $this->filters($request);
         $period = $filters['period'] ?? 'this_month';
@@ -76,15 +80,29 @@ class SalesReportController extends Controller
             ->orderByDesc('ordered_at')->orderByDesc('id')->lazy(500);
         $fromDate = $from->setTimezone('Asia/Manila')->toDateString();
         $toDate = $to->subSecond()->setTimezone('Asia/Manila')->toDateString();
+        $station = isset($filters['station_id']) ? Station::query()->findOrFail($filters['station_id']) : null;
         $path = $exporter->sales($orders, $summary, [
             'from' => CarbonImmutable::parse($fromDate)->format('F j, Y'),
             'to' => CarbonImmutable::parse($toDate)->format('F j, Y'),
-            'station' => isset($filters['station_id']) ? Station::query()->findOrFail($filters['station_id'])->name : 'All Stations',
+            'station' => $station?->name ?? 'All Stations',
             'payment' => ($filters['payment_method'] ?? null) === 'cash' ? 'Cash' : (($filters['payment_method'] ?? null) === 'credit' ? 'Credit / Utang' : 'All'),
             'search' => trim($filters['search'] ?? ''),
             'generatedAt' => $generatedAt->format('F j, Y g:i A'),
             'asOf' => $to,
         ], $refunds->with('order.station:id,name')->lazy(500));
+
+        try {
+            $metadata = ['report' => 'SALES', 'from' => $fromDate, 'to' => $toDate,
+                'search_applied' => filled($filters['search'] ?? null)];
+            if (isset($filters['payment_method'])) {
+                $metadata['payment_method'] = $filters['payment_method'];
+            }
+            $this->audit->record(AuditModule::Reports, AuditAction::ExportGenerated, $station, metadata: $metadata, actorSnapshot: $actor);
+        } catch (\Throwable $error) {
+            unlink($path);
+
+            throw $error;
+        }
 
         return response()->download($path, "sales-report-{$fromDate}-to-{$toDate}.xlsx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }

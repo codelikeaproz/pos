@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditModule;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSaleRemittanceRequest;
 use App\Http\Resources\SaleRemittanceResource;
 use App\Models\Order;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -77,6 +80,17 @@ class SaleRemittanceController extends Controller
                 'The remittance amount changed. Review the current total before confirming. Nothing was remitted.');
             $remittedAt = now();
             Order::query()->whereIn('id', $ids)->update(['remitted_at' => $remittedAt, 'remitted_by_id' => $request->user()->id]);
+            $stations = $orders->pluck('station_id')->unique()->sort()->values();
+            $deductions = $cashState->reduce(fn (string $amount, Order $order) => bcadd($amount, (string) $order->confirmed_cash_payout, 2), '0.00');
+            app(AuditLogService::class)->record(
+                AuditModule::SaleRemittance, AuditAction::Remitted,
+                $stations->count() === 1 ? $orders->first()->station : null,
+                oldValues: ['status' => 'NOT_REMITTED'],
+                newValues: ['status' => 'REMITTED', 'cash_amount' => $total, 'confirmed_refund_amount' => $deductions,
+                    'order_count' => $orders->count()],
+                metadata: ['order_ids' => $orders->modelKeys(), 'station_ids' => $stations->all()],
+                eventKey: 'remittance:first-order:'.$orders->first()->id,
+            );
 
             return [$orders->count(), $total, $remittedAt];
         });

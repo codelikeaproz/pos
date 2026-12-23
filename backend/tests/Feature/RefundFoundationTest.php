@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AuditAction;
+use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\InventoryMovement;
 use App\Models\Item;
@@ -23,6 +25,7 @@ use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
@@ -514,6 +517,66 @@ class RefundFoundationTest extends TestCase
         $this->assertSame('500.00', $order->fresh()->total_amount);
         $this->assertDatabaseEmpty('inventory_movements');
         $this->assertDatabaseEmpty('credit_payments');
+    }
+
+    public function test_refund_and_handover_audit_failures_roll_back_and_replays_preserve_one_event_each(): void
+    {
+        config(['refunds.cash_before_remittance_testing' => true, 'refunds.complete_eligibility_testing' => true]);
+        [$order, $line, $manager] = $this->sale();
+        Sanctum::actingAs($manager);
+        $path = "/api/orders/{$order->id}/refunds";
+        $payload = $this->refundRequest($line, '2.00');
+        $payload['items'][0]['restock_quantity'] = '1.00';
+        $failedAction = AuditAction::RefundRecorded;
+        Event::listen('eloquent.creating: '.AuditLog::class, function (AuditLog $event) use (&$failedAction): void {
+            if ($event->action === $failedAction) {
+                throw new \RuntimeException('Forced audit failure');
+            }
+        });
+
+        $this->submitRefund($path, $payload)->assertServerError();
+        foreach (['refunds', 'refund_items', 'refund_payouts', 'refund_sequences', 'inventory_movements', 'station_items', 'audit_logs'] as $table) {
+            $this->assertDatabaseEmpty($table);
+        }
+
+        $failedAction = null;
+        $id = $this->submitRefund($path, $payload)->assertCreated()->json('data.id');
+        $this->submitRefund($path, $payload)->assertOk()->assertJsonPath('data.id', $id);
+        $recorded = AuditLog::query()->where('event_key', "refund:$id:recorded")->sole();
+        $this->assertSame('500.00', $recorded->old_values['remaining_amount']);
+        $this->assertSame('400.00', $recorded->new_values['remaining_amount']);
+        $this->assertSame('100.00', $recorded->new_values['cash_amount']);
+        $this->assertSame('1.00', $recorded->new_values['restored_quantity']);
+        $this->assertSame($order->or_number, $recorded->metadata['original_or']);
+
+        $confirmer = User::factory()->manager()->create(['station_id' => $order->station_id]);
+        Sanctum::actingAs($confirmer);
+        $confirmation = ['idempotency_key' => Str::uuid()->toString(), 'handover_reference' => 'Private Handover'];
+        $confirm = "/api/refunds/{$id}/confirm-payout";
+        $failedAction = AuditAction::RefundHandoverConfirmed;
+        $this->postJson($confirm, $confirmation)->assertServerError();
+        $payout = Refund::findOrFail($id)->payout()->sole();
+        $this->assertNull($payout->paid_at);
+        $this->assertDatabaseCount('audit_logs', 1);
+        $failedAction = null;
+        $this->postJson($confirm, $confirmation)->assertOk();
+        $this->postJson($confirm, $confirmation)->assertOk();
+        $confirmed = AuditLog::query()->where('event_key', "refund:$id:handover")->sole();
+        $this->assertSame($confirmer->id, $confirmed->user_id);
+        $this->assertSame($manager->id, $confirmed->metadata['processor_id']);
+        $this->assertSame($payout->id, $confirmed->metadata['payout_id']);
+        $this->assertSame($payout->fresh()->paid_at->utc()->format('Y-m-d\TH:i:s\Z'), $confirmed->metadata['confirmed_at']);
+        $this->assertSame($order->station_id, $confirmed->station_id);
+        $this->assertSame('100.00', $confirmed->new_values['cash_amount']);
+        $this->assertStringNotContainsString($confirmation['handover_reference'], $confirmed->toJson());
+        $this->assertDatabaseCount('audit_logs', 2);
+
+        $this->postJson('/api/sale-remittances', ['order_ids' => [$order->id], 'expected_total' => '400.00'])->assertOk();
+        $remitted = AuditLog::query()->where('event_key', 'remittance:first-order:'.$order->id)->sole();
+        $this->assertSame('400.00', $remitted->new_values['cash_amount']);
+        $this->assertSame('100.00', $remitted->new_values['confirmed_refund_amount']);
+        $this->assertSame('500.00', $order->fresh()->total_amount);
+        $this->assertDatabaseCount('inventory_movements', 1);
     }
 
     public function test_repeated_cash_refunds_and_full_payout_leave_no_cash_to_remit(): void

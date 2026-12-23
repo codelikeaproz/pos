@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmProductionRequest;
@@ -15,6 +18,7 @@ use App\Models\Production;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -120,6 +124,8 @@ class ProductionController extends Controller
                 $production->items()->create(['item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup, 'quantity_sent' => $line['quantity']]);
             }
 
+            $this->auditProduction($production, AuditAction::Created, [], $this->draftState($production), 'created');
+
             return $production;
         });
 
@@ -148,6 +154,7 @@ class ProductionController extends Controller
             }
             $items = Item::query()->whereIn('id', $lines->pluck('item_id'))->orderBy('id')->lockForUpdate()->get();
             $this->validateProducts($items, $lines->count(), $request->user(), $station->id);
+            $previousOwner = $locked->taken_over_by_id ?? $locked->delivered_by_id;
             $this->recordDraftTakeover($locked, $request->user());
             $locked->submitted_by_id = $request->user()->id;
             $locked->update(['status' => Production::STATUS_PENDING_CONFIRMATION, 'submitted_at' => now()]);
@@ -159,6 +166,10 @@ class ProductionController extends Controller
                     'message' => "{$request->user()->name} submitted {$locked->delivery_number} for confirmation at {$station->name} for {$productionDate} (".$lines->count().' product lines).', 'related_entity_type' => 'production', 'related_entity_id' => $locked->id,
                 ]);
             }
+
+            $this->auditTakeover($locked, $previousOwner, 'submit');
+            $this->auditProduction($locked, AuditAction::Submitted, ['status' => Production::STATUS_DRAFT],
+                $this->draftState($locked), 'submitted');
 
             return [$locked, $costingUsers->count()];
         });
@@ -191,13 +202,22 @@ class ProductionController extends Controller
             $items = Item::query()->whereIn('id', $requested->pluck('itemId'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $this->validateProducts($items, $requested->count(), $request->user(), $station->id);
             $this->checkDraftRevision($request, $locked);
+            $before = $this->draftState($locked);
+            $previousOwner = $before['owner_id'];
             $this->recordDraftTakeover($locked, $request->user());
+            $previousNote = $locked->sender_note;
             $locked->draft_revision++;
             $locked->update(['station_id' => $station->id, 'sender_note' => $data['productionNote'] ?? null, 'production_date' => $data['productionDate'] ?? $locked->production_date]);
             $locked->items()->delete();
             foreach ($requested as $line) {
                 $item = $items->get($line['itemId']);
                 $locked->items()->create(['item_id' => $item->id, 'item_code' => $item->item_code, 'item_name' => $item->name, 'unit' => $item->units_backup, 'quantity_sent' => $line['quantity']]);
+            }
+
+            $this->auditTakeover($locked, $previousOwner, 'revision:'.$locked->draft_revision);
+            $after = $this->draftState($locked);
+            if ($this->draftContent($before) !== $this->draftContent($after) || $previousNote !== $locked->sender_note) {
+                $this->auditProduction($locked, AuditAction::Updated, $before, $after, 'revision:'.$locked->draft_revision);
             }
 
             return $locked;
@@ -260,6 +280,7 @@ class ProductionController extends Controller
                 }
             }
             $hasVariance = false;
+            $movementIds = [];
             foreach ($lines as $line) {
                 $input = $submitted->get($line->id);
                 $confirmed = self::toCents((string) $input['quantityConfirmed']);
@@ -282,7 +303,8 @@ class ProductionController extends Controller
                 } else {
                     $balance = StationItem::query()->create(['station_id' => $locked->station_id, 'item_id' => $line->item_id, 'quantity' => self::fromCents($confirmed)]);
                 }
-                InventoryMovement::query()->create(['station_item_id' => $balance->id, 'item_id' => $line->item_id, 'quantity_change' => self::fromCents($confirmed), 'type' => 'PRODUCTION', 'reference_type' => 'production_item', 'reference_id' => $line->id, 'actor_id' => $request->user()->id]);
+                $movement = InventoryMovement::query()->create(['station_item_id' => $balance->id, 'item_id' => $line->item_id, 'quantity_change' => self::fromCents($confirmed), 'type' => 'PRODUCTION', 'reference_type' => 'production_item', 'reference_id' => $line->id, 'actor_id' => $request->user()->id]);
+                $movementIds[$line->id] = $movement->id;
             }
             $locked->update(['status' => $hasVariance ? Production::STATUS_CONFIRMED_WITH_VARIANCE : Production::STATUS_CONFIRMED, 'received_by_id' => $request->user()->id, 'receiver_note' => $data['confirmationNote'] ?? null, 'received_at' => now()]);
             $recipients = User::query()->where('station_id', $locked->station_id)->where('role', UserRole::Manager->value)
@@ -299,10 +321,72 @@ class ProductionController extends Controller
                 ]);
             }
 
+            $this->auditProduction($locked, $hasVariance ? AuditAction::ConfirmedWithVariance : AuditAction::Confirmed,
+                ['status' => Production::STATUS_PENDING_CONFIRMATION], $this->draftState($locked, $movementIds), 'confirmed');
+
             return $locked;
         });
 
         return response()->json(['message' => 'Production confirmed and inventory posted.', 'production' => $this->resource($request, $production)]);
+    }
+
+    private function draftState(Production $production, array $movementIds = []): array
+    {
+        return [
+            'status' => $production->status,
+            'station_id' => $production->station_id,
+            'revision' => $production->draft_revision ?? 0,
+            'owner_id' => $production->taken_over_by_id ?? $production->delivered_by_id,
+            'production_date' => $production->production_date ?? $production->delivered_at->copy()->setTimezone('Asia/Manila')->toDateString(),
+            'lines' => $production->items()->orderBy('item_id')->get()->map(function ($line) use ($movementIds) {
+                $confirmed = $line->quantity_received;
+                $reported = $line->quantity_sent;
+                $result = $confirmed === null ? null : match (bccomp($confirmed, $reported, 2)) {
+                    -1 => 'SHORT',
+                    0 => 'MATCH',
+                    1 => 'OVER',
+                };
+
+                return [
+                    'item_id' => $line->item_id, 'line_id' => $line->id,
+                    'unit' => $line->unit, 'item_code' => $line->item_code,
+                    'reported' => $reported, 'confirmed' => $confirmed,
+                    'variance' => $confirmed === null ? null : bcsub($confirmed, $reported, 2),
+                    'result' => $result, 'note_recorded' => filled($line->receiver_note),
+                    'movement_id' => $movementIds[$line->id] ?? null,
+                ];
+            })->all(),
+        ];
+    }
+
+    private function draftContent(array $state): array
+    {
+        unset($state['revision'], $state['owner_id']);
+        foreach ($state['lines'] as &$line) {
+            unset($line['line_id']);
+        }
+
+        return $state;
+    }
+
+    private function auditTakeover(Production $production, int $previousOwner, string $operation): void
+    {
+        if ($production->taken_over_by_id !== null && $previousOwner !== $production->taken_over_by_id) {
+            $this->auditProduction($production, AuditAction::TakenOver, ['owner_id' => $previousOwner],
+                ['owner_id' => $production->taken_over_by_id], 'takeover:'.$operation);
+        }
+    }
+
+    private function auditProduction(Production $production, AuditAction $action, array $before, array $after, string $operation): void
+    {
+        app(AuditLogService::class)->record(AuditModule::Production, $action, $production->station,
+            AuditEntity::Production, $production->id, app(AuditLogService::class)->historicalReference($production->delivery_number),
+            oldValues: $before, newValues: $after, metadata: array_filter([
+                'recorder_id' => $production->delivered_by_id,
+                'submitter_id' => $production->submitted_by_id,
+                'confirmed_at' => $production->received_at?->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
+            ], fn ($value) => $value !== null),
+            eventKey: 'production:'.$production->id.':'.$operation);
     }
 
     private function authorizeProduction(Request $request, Production $production, bool $editing = false): void

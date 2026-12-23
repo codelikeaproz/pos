@@ -1,5 +1,11 @@
 # University HomeStay POS Context Router
 
+For concurrent duplicate Item Code validation, see "POS Memory/phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT.md".
+
+For operational audit coverage and verification, see "POS Memory/phases/10.29O.7C-operations-audit-logging/CONTEXT.md".
+
+For the financial audit coverage matrix and verification, see `POS Memory/phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT.md`. See `POS Memory/references/audit-logs.md` for shared Audit Log rules.
+
 For approved error classifications, recovery rules, and O.7G–O.7K assignments, see `POS Memory/references/application-errors.md`.
 
 For the application error fallback, notification response handling, and role-aware sidebar groups, start with `POS Memory/phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT.md`.

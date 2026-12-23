@@ -1,5 +1,9 @@
 
 
+Record authorized operational mutations atomically with bounded Product and quantity snapshots. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]].
+
+Audit successful checkout, Credit payment, Void, Refund, cash handover and Sale Remittance operations atomically. Use one entry per committed operation and preserve authorized replay. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]].
+
 The employee Accounting Dashboard uses six standard KPIs and shows pending Refunds contextually. Sales Adjustments shows three indicators and a compact Total Net Sales reconciliation. See [[phases/10.29O.6G.4.1-financial-ui-simplification-lab-reset/CONTEXT|Phase 10.29O.6G.4.1]].
 
 The developer accepted the O.6G.3 Cash Refund workflow after manual testing. [[phases/10.29O.6G.4-cash-only-refund-reporting-reconciliation/CONTEXT|Phase 10.29O.6G.4]] preserves that workflow and simplifies Credit, remittance, and Cash Refund reporting.

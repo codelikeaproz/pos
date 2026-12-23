@@ -1,5 +1,9 @@
 # University HomeStay POS
 
+Operational audit recording uses the same transaction as Product, Price, Production, adjustment and Spoilage writes. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]].
+
+Financial writers use the O.7A audit service inside the existing checkout, Credit payment, Void, Refund, handover and remittance transactions. Reports continue to read the business records. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]].
+
 The Electron renderer has a standalone React Router application fallback for login and workspace routes. Sidebar presentation filters the existing route metadata and lives within the session-keyed workspace. Notification API responses are validated before rendering. See [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]].
 
 The Refund write boundary verifies a ten-minute signed preview inside the locked transaction. Current authorization applies before committed-request recovery, independently of preview lifetime. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].

@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\AuditAction;
+use App\Enums\AuditModule;
+use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\InventoryMovement;
 use App\Models\Item;
@@ -33,13 +36,14 @@ if (DB::connection()->getDriverName() !== 'mysql'
 }
 
 if (($argv[1] ?? null) === 'worker') {
-    [$url, $token, $body] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
-    $request = Request::create($url, 'POST', server: [
+    [$url, $token, $body, $method] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+    $request = Request::create($url, $method, server: [
         'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer '.$token,
     ], content: json_encode($body, JSON_THROW_ON_ERROR));
     $kernel = $app->make(Kernel::class);
     $response = $kernel->handle($request);
-    echo json_encode([$response->getStatusCode(), json_decode($response->getContent(), true)], JSON_THROW_ON_ERROR);
+    $remittanceIds = $url === '/api/sale-remittances' ? ($body['order_ids'] ?? []) : [];
+    echo json_encode([$response->getStatusCode(), json_decode($response->getContent(), true), $url, $remittanceIds], JSON_THROW_ON_ERROR);
     $kernel->terminate($request, $response);
     exit;
 }
@@ -60,7 +64,7 @@ function fixture(string $name, Item $item, string $quantity): array
     return [$station, $stock, User::factory()->endUser()->create(['station_id' => $station->id])];
 }
 
-function job(User $user, string $url, array $body): Process
+function job(User $user, string $url, array $body, string $method = 'POST'): Process
 {
     if (preg_match('~^/api/orders/(\d+)/refunds$~D', $url, $matches) && ! isset($body['preview_token'])) {
         try {
@@ -74,7 +78,7 @@ function job(User $user, string $url, array $body): Process
         }
     }
     $process = new Process([PHP_BINARY, __FILE__, 'worker']);
-    $process->setInput(json_encode([$url, $user->createToken('finance-probe')->plainTextToken, $body], JSON_THROW_ON_ERROR));
+    $process->setInput(json_encode([$url, $user->createToken('finance-probe')->plainTextToken, $body, $method], JSON_THROW_ON_ERROR));
     $process->setTimeout(20);
 
     return $process;
@@ -99,6 +103,9 @@ function waitForWorkers(int $expected): int
 
 function race(string $label, string $table, int|string|array $key, array $workers, array $expected, string $column = 'id', ?Closure $beforeRelease = null, ?Closure $additionalLock = null, bool $queueInOrder = false): array
 {
+    $lastAuditId = AuditLog::query()->max('id') ?? 0;
+    $lastPaymentId = DB::table('credit_payments')->max('id') ?? 0;
+    $confirmedBefore = DB::table('refund_payouts')->whereNotNull('paid_at')->pluck('refund_id')->all();
     DB::beginTransaction();
     try {
         DB::table($table)->whereIn($column, (array) $key)->orderBy($column)->lockForUpdate()->get();
@@ -130,7 +137,61 @@ function race(string $label, string $table, int|string|array $key, array $worker
     $errors = array_filter(array_map(fn ($result) => $result[1]['message'] ?? null, $results));
     verify($waiting === count($workers) && in_array($statuses, $expected, true),
         "$label: waiters=$waiting, HTTP ".implode('/', $statuses).' '.implode(' | ', $errors));
-    echo "$label: $waiting InnoDB waiters, HTTP ".implode('/', $statuses).PHP_EOL;
+    $events = AuditLog::query()->where('id', '>', $lastAuditId)->get();
+    $expectedKeys = DB::table('credit_payments')->where('id', '>', $lastPaymentId)->pluck('id')
+        ->map(fn ($id) => 'payment:'.$id)->all();
+    $voidOrders = [];
+    foreach ($results as [$status, $payload, $url, $remittanceIds]) {
+        if ($status === 201 && $url === '/api/items') {
+            $expectedKeys[] = 'product:'.$payload['item']['id'].':created';
+        }
+        if ($status === 200 && preg_match('~^/api/items/(\d+)/approve$~D', $url, $matches)) {
+            $expectedKeys[] = 'product:'.$matches[1].':approved';
+        }
+        if ($status === 200 && preg_match('~^/api/productions/(\d+)/submit$~D', $url, $matches)) {
+            $expectedKeys[] = 'production:'.$matches[1].':submitted';
+        }
+        if ($status === 200 && preg_match('~^/api/prices/\d+/activate$~D', $url)) {
+            $expectedKeys[] = null;
+        }
+        if ($status === 200 && preg_match('~^/api/productions/(\d+)$~D', $url, $matches)) {
+            $expectedKeys[] = 'production:'.$matches[1].':revision:'.$payload['production']['draftRevision'];
+        }
+        if ($status === 201 && $url === '/api/prices') {
+            $expectedKeys[] = 'price:'.$payload['price']['id'].':created';
+        }
+        if ($status === 200 && preg_match('~^/api/productions/\d+/confirm$~D', $url)) {
+            $expectedKeys[] = 'production:'.$payload['production']['id'].':confirmed';
+        }
+        if ($status === 201 && $url === '/api/spoilages') {
+            $expectedKeys[] = 'spoilage:'.$payload['spoilage']['id'];
+        }
+        if ($status === 201 && $url === '/api/pos/checkout') {
+            $expectedKeys[] = 'sale:'.$payload['order']['id'];
+        }
+        if ($status === 201 && str_ends_with($url, '/refunds')) {
+            $expectedKeys[] = 'refund:'.$payload['data']['id'].':recorded';
+        }
+        if ($status === 200 && str_ends_with($url, '/confirm-payout') && ! in_array($payload['data']['id'], $confirmedBefore)) {
+            $expectedKeys[] = 'refund:'.$payload['data']['id'].':handover';
+        }
+        if ($status === 200 && $url === '/api/sale-remittances') {
+            $expectedKeys[] = 'remittance:first-order:'.min($remittanceIds);
+        }
+        if ($status === 200 && str_ends_with($url, '/void')) {
+            $voidOrders[] = $payload['order']['id'];
+        }
+    }
+    $expectedKeys = array_values(array_unique($expectedKeys));
+    $recordedKeys = $events->where('module', '!==', AuditModule::OrTransactions)->where('action', '!==', AuditAction::TakenOver)->pluck('event_key')->all();
+    $recordedVoids = $events->where('module', AuditModule::OrTransactions)->pluck('entity_id')->all();
+    sort($expectedKeys);
+    sort($recordedKeys);
+    sort($voidOrders);
+    sort($recordedVoids);
+    verify($expectedKeys === $recordedKeys && $voidOrders === $recordedVoids,
+        "$label: audit events did not match the committed operations.");
+    echo "$label: $waiting InnoDB waiters, HTTP ".implode('/', $statuses).', audit events '.$events->count().PHP_EOL;
 
     return $results;
 }
@@ -209,6 +270,16 @@ $remittance->refresh();
 $wasVoided = $remittance->status === 'VOIDED';
 verify($wasVoided === ($remittance->remitted_at === null)
     && (float) $receiptBalance->fresh()->quantity === $before + ($wasVoided ? 1.0 : 0.0), 'Void and remittance both took effect.');
+
+$competing = Order::query()->create([
+    'order_number' => 'PROBE-REMIT-COMPETING', 'ordered_at' => now(), 'station_id' => $stationA->id,
+    'cashier_id' => $a->id, 'payment_method' => 'cash', 'total_amount' => '20.00',
+]);
+$batch = ['order_ids' => [$competing->id]];
+race('Duplicate Sale Remittance', 'orders', $competing->id, [
+    job($admin, '/api/sale-remittances', $batch), job($admin, '/api/sale-remittances', $batch),
+], [[200, 409]]);
+verify($competing->fresh()->remitted_by_id === $admin->id, 'The winning remittance was not recorded.');
 
 $productionStation = Station::query()->create(['name' => 'Production Probe', 'location' => 'Probe']);
 $recorder = User::factory()->production()->create(['station_id' => $productionStation->id]);
@@ -649,5 +720,94 @@ if (RefundPostingService::completeEligibilityTestingEnabled()) {
     ], [[200, 200]]);
     verify($outcomes[0][1]['data']['payout'] === $outcomes[1][1]['data']['payout'], 'Discounted payout was confirmed twice.');
 }
+
+$recorder = User::factory()->production()->create(['station_id' => $productionStation->id]);
+$costing = User::factory()->costing()->create(['station_id' => $productionStation->id]);
+$product = Item::query()->create([
+    'item_code' => 'PROBE-PENDING-OPS', 'name' => 'Pending operations', 'units_backup' => 'pc', 'unit' => 'pc',
+    'approval_status' => Item::APPROVAL_PENDING, 'requested_by_station_id' => $stationA->id,
+]);
+$approve = "/api/items/{$product->id}/approve";
+race('Duplicate product approval', 'items', $product->id, [job($admin, $approve, []), job($admin, $approve, [])], [[200, 409]]);
+verify($product->fresh()->approval_status === Item::APPROVAL_APPROVED, 'Product approval did not persist.');
+$duplicateProduct = ['item_code' => 'PROBE-RACE-PRODUCT', 'name' => 'Competing Product', 'units_backup' => 'pc',
+    'unit' => 'pc', 'shortcut_station_id' => $stationA->id];
+$productResults = race('Competing Product with the same Item Code', 'stations', $stationA->id, [
+    job($admin, '/api/items', $duplicateProduct),
+    job($admin, '/api/items', array_replace($duplicateProduct, ['item_code' => 'probe-race-product'])),
+], [[201, 422]]);
+$loser = collect($productResults)->first(fn ($result) => $result[0] === 422);
+verify($loser[1] === [
+    'message' => 'The item code has already been taken.',
+    'errors' => ['item_code' => ['The item code has already been taken.']],
+], 'Concurrent duplicate did not return the field validation response.');
+verify(Item::query()->where('item_code', 'PROBE-RACE-PRODUCT')->count() === 1, 'Duplicate Product committed.');
+
+$newPrice = ['station_id' => $stationA->id, 'item_id' => $item->id, 'amount' => '28.00'];
+race('Duplicate price creation', 'stations', $stationA->id, [job($admin, '/api/prices', $newPrice), job($admin, '/api/prices', $newPrice)], [[201, 422]]);
+$historical = $item->prices()->where('station_id', $stationA->id)->where('is_active', false)->firstOrFail();
+$activation = "/api/prices/{$historical->id}/activate";
+race('Duplicate historical price activation', 'stations', $stationA->id, [job($admin, $activation, []), job($admin, $activation, [])], [[200, 409]]);
+verify($item->prices()->where('station_id', $stationA->id)->where('is_active', true)->sole()->id === $historical->id, 'Station Price activation was not exclusive.');
+
+$draft = Production::query()->create([
+    'delivery_number' => 'PROBE-OPS-SUBMIT', 'status' => Production::STATUS_DRAFT, 'station_id' => $productionStation->id,
+    'delivered_by_id' => $recorder->id, 'delivered_at' => now(),
+]);
+$draft->items()->create(['item_id' => $producedItem->id, 'item_code' => $producedItem->item_code, 'item_name' => $producedItem->name,
+    'unit' => $producedItem->units_backup, 'quantity_sent' => '2.00']);
+$submit = "/api/productions/{$draft->id}/submit";
+race('Duplicate Production submission', 'item_deliveries', $draft->id, [job($recorder, $submit, []), job($recorder, $submit, [])], [[200, 409]]);
+
+[$spoilStation, $spoilStock, $spoilCashier] = fixture('Operations Spoilage race', $item, '5.00');
+$spoil = ['stationId' => $spoilStation->id, 'items' => [['itemId' => $item->id, 'quantity' => '4.00']]];
+race('Competing Spoilage deductions', 'station_items', $spoilStock->id, [job($admin, '/api/spoilages', $spoil), job($admin, '/api/spoilages', $spoil)], [[201, 409]]);
+verify($spoilStock->fresh()->quantity === '1.00', 'Competing Spoilage deducted stock twice.');
+[$spoilStation, $spoilStock, $spoilCashier] = fixture('Operations Spoilage checkout race', $item, '5.00');
+$spoil['stationId'] = $spoilStation->id;
+race('Spoilage versus checkout', 'station_items', $spoilStock->id, [job($admin, '/api/spoilages', $spoil), job($spoilCashier, $checkout, $cash('4.00'))], [[201, 409], [201, 422]]);
+verify($spoilStock->fresh()->quantity === '1.00', 'Checkout and Spoilage overspent stock.');
+
+$managerForDraft = User::factory()->manager()->create(['station_id' => $productionStation->id]);
+$draft = pendingProduction($productionStation, $recorder, $producedItem, 'PRD-PROBE-DRAFT-EDIT', '2.00');
+$draft->update(['status' => Production::STATUS_DRAFT]);
+$draftPath = "/api/productions/{$draft->id}";
+$edit = ['draftRevision' => $draft->fresh()->draft_revision, 'items' => [['itemId' => $producedItem->id, 'quantity' => '3.00']]];
+$beforeTakeovers = AuditLog::query()->where('action', 'TAKEN_OVER')->count();
+race('Manager takeover versus Production recorder edit', 'item_deliveries', $draft->id, [
+    job($managerForDraft, $draftPath, $edit, 'PUT'), job($recorder, $draftPath, $edit, 'PUT'),
+], [[200, 409]]);
+$managerOwns = $draft->fresh()->taken_over_by_id === $managerForDraft->id;
+verify(AuditLog::query()->where('action', 'TAKEN_OVER')->count() === $beforeTakeovers + (int) $managerOwns
+    && $draft->items()->sole()->quantity_sent === '3.00', 'Concurrent edit or takeover was recorded incorrectly.');
+
+$draft = pendingProduction($productionStation, $recorder, $producedItem, 'PRD-PROBE-DRAFT-SUBMIT', '2.00');
+$draft->update(['status' => Production::STATUS_DRAFT]);
+$draftPath = "/api/productions/{$draft->id}";
+$edit['draftRevision'] = $draft->fresh()->draft_revision;
+$beforeTakeovers = AuditLog::query()->where('action', 'TAKEN_OVER')->count();
+race('Manager takeover edit versus Production submission', 'item_deliveries', $draft->id, [
+    job($managerForDraft, $draftPath, $edit, 'PUT'), job($recorder, "$draftPath/submit", ['draftRevision' => $draft->fresh()->draft_revision]),
+], [[200, 409]]);
+$managerOwns = $draft->fresh()->taken_over_by_id === $managerForDraft->id;
+verify(AuditLog::query()->where('action', 'TAKEN_OVER')->count() === $beforeTakeovers + (int) $managerOwns
+    && ($draft->fresh()->status === Production::STATUS_DRAFT) === $managerOwns, 'Submission did not respect the winning draft revision.');
+
+$procashier = User::factory()->endUser()->create(['station_id' => $productionStation->id]);
+$batch = pendingProduction($productionStation, $recorder, $producedItem, 'PRD-PROBE-SALE-CONTENTION', '3.00');
+$cart = $cash('4.00');
+$cart['items'][0]['itemId'] = $producedItem->id;
+race('Production confirmation versus checkout', 'stations', $productionStation->id, [
+    $confirm($batch, '3.00'), job($procashier, $checkout, $cart),
+], [[200, 201]]);
+verify($producedBalance->fresh()->quantity === '4.00', 'Production and checkout did not reconcile to 4.00.');
+
+[$priceRaceStation, $priceRaceStock, $priceRaceCashier] = fixture('Historical Price checkout race', $item, '5.00');
+$activationPrice = Price::query()->create(['station_id' => $priceRaceStation->id, 'item_id' => $item->id, 'amount' => '21.00', 'is_active' => false]);
+race('Historical Price activation versus checkout', 'stations', $priceRaceStation->id, [
+    job($admin, "/api/prices/{$activationPrice->id}/activate", []), job($priceRaceCashier, $checkout, $cash('1.00')),
+], [[200, 201], [200, 409]]);
+verify($activationPrice->fresh()->is_active && $item->prices()->where('station_id', $priceRaceStation->id)->where('is_active', true)->count() === 1,
+    'Checkout contention caused conflicting active Prices.');
 
 echo 'Financial and Production concurrency checks passed.'.PHP_EOL;

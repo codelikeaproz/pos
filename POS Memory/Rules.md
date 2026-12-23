@@ -1,5 +1,11 @@
 # University HomeStay POS
 
+Preserve the database Item Code unique constraint. A duplicate detected at Product insertion uses the same field validation as a sequential duplicate. See [[phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT|Phase 10.29O.7C.1]].
+
+Preserve global Product scope separately from actor and origin Stations. Record automated inventory effects on their originating operations. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]].
+
+Audit rows capture the authenticated actor and authorized resource Station separately. Preserve their recorded snapshots. Financial replay and rejected operations do not create success entries. Use the originating business records for private references and report calculations. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]].
+
 Sidebar groups use independent disclosure buttons, current-page links, visible focus, inert collapsed children, and reduced-motion support. The Application Error screen offers a manual reload. Verify transaction history before retrying an operation whose outcome is uncertain. See [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]].
 
 A new Refund requires a current signed preview for the operator, role, Station and server-calculated decision. It expires after ten minutes. Authorized exact recovery of a committed operation remains available after expiry. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].

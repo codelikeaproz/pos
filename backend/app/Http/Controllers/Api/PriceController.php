@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePriceRequest;
@@ -9,6 +10,7 @@ use App\Http\Resources\PriceResource;
 use App\Models\Item;
 use App\Models\Price;
 use App\Models\Station;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,8 +91,11 @@ class PriceController extends Controller
             }
             (clone $prices)->where('is_active', true)->update(['is_active' => false]);
 
-            return $item->prices()->create(['station_id' => $stationId, 'amount' => $amount, 'is_active' => true])
+            $price = $item->prices()->create(['station_id' => $stationId, 'amount' => $amount, 'is_active' => true])
                 ->load(['item', 'station']);
+            app(AuditLogService::class)->recordPrice($price, $item, $active->first(), AuditAction::Created);
+
+            return $price;
         });
 
         return response()->json(['message' => 'Price added and activated.', 'price' => (new PriceResource($price))->resolve()], 201);
@@ -118,6 +123,8 @@ class PriceController extends Controller
             }
             (clone $prices)->where('is_active', true)->update(['is_active' => false]);
             $target->update(['is_active' => true]);
+
+            app(AuditLogService::class)->recordPrice($target, $item, $active->first(), AuditAction::Activated);
 
             return $target->load(['item', 'station']);
         });

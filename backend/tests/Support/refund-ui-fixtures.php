@@ -8,6 +8,7 @@ use App\Models\StationItem;
 use App\Models\User;
 use App\Services\RefundPostingService;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -105,6 +106,7 @@ $manager = $fixtures['manager'];
 $order = Order::query()->findOrFail($pending['order']);
 $service = app(RefundPostingService::class);
 $preview = $service->preview($manager, $order, $selection);
+Auth::setUser($manager);
 $service->post($manager, $order, $selection + [
     'reason' => 'Pending handover fixture',
     'idempotency_key' => (string) Str::uuid(),

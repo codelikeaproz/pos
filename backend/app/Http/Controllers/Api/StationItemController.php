@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreStationItemRequest;
@@ -11,6 +14,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Station;
 use App\Models\StationItem;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -98,15 +102,22 @@ class StationItemController extends Controller
             if ($old === $new) {
                 return;
             }
+            $before = $locked->quantity;
             $locked->update(['quantity' => $request->validated('quantity')]);
             $difference = $new - $old;
-            InventoryMovement::query()->create([
+            $movement = InventoryMovement::query()->create([
                 'station_item_id' => $locked->id,
                 'item_id' => $locked->item_id,
                 'quantity_change' => ($difference < 0 ? '-' : '').sprintf('%d.%02d', intdiv(abs($difference), 100), abs($difference) % 100),
                 'type' => 'ADJUSTMENT',
                 'actor_id' => $request->user()->id,
             ]);
+            app(AuditLogService::class)->record(AuditModule::StationInventory, AuditAction::Updated, $locked->station,
+                AuditEntity::StationItem, $locked->id,
+                oldValues: ['quantity' => $before], newValues: ['quantity' => $locked->quantity, 'adjustment' => $movement->quantity_change],
+                metadata: ['item_id' => $locked->item_id, 'item_code' => $locked->item->item_code,
+                    'unit' => $locked->item->units_backup, 'movement_id' => $movement->id],
+                eventKey: 'inventory:movement:'.$movement->id);
         });
 
         return response()->json(['message' => 'Station inventory updated successfully.', 'station_item' => (new StationItemResource($stationItem->fresh()->load(['station', 'item'])))->resolve()]);

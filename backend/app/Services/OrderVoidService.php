@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -19,14 +22,17 @@ class OrderVoidService
     {
         return DB::transaction(function () use ($order, $actor, $reason) {
             $locked = $this->eligibleOrder($order, $actor);
+            $before = $this->auditState($locked);
+            $reversals = [];
             $items = OrderItem::query()->where('order_id', $locked->id)->orderBy('id')->lockForUpdate()->get();
             foreach ($items as $item) {
                 $remaining = $this->remainingQuantityCents($item);
                 if ($remaining > 0) {
-                    $this->reverseItem($locked, $item, $remaining, $actor, $reason);
+                    $reversals[] = $this->reverseItem($locked, $item, $remaining, $actor, $reason);
                 }
             }
             $locked->update(['status' => 'VOIDED', 'voided_by_id' => $actor->id, 'voided_at' => now(), 'void_reason' => $reason]);
+            $this->auditVoid($locked, $before, $reversals, $reason);
 
             return $this->load($locked);
         });
@@ -36,16 +42,18 @@ class OrderVoidService
     {
         return DB::transaction(function () use ($order, $orderItem, $actor, $quantity, $reason) {
             $locked = $this->eligibleOrder($order, $actor);
+            $before = $this->auditState($locked);
             abort_if((float) $locked->discount_amount > 0, 409, 'Partially voiding a Senior-discounted Order is not supported. Void the full transaction instead.');
             $item = OrderItem::query()->whereKey($orderItem->id)->where('order_id', $locked->id)->lockForUpdate()->firstOrFail();
             $requested = $this->cents($quantity);
             abort_if($requested > $this->remainingQuantityCents($item), 409, 'Void quantity exceeds the remaining sold quantity.');
-            $this->reverseItem($locked, $item, $requested, $actor, $reason);
+            $reversal = $this->reverseItem($locked, $item, $requested, $actor, $reason);
 
             $allVoided = OrderItem::query()->where('order_id', $locked->id)->get()->every(fn (OrderItem $line) => $this->remainingQuantityCents($line) === 0);
             $locked->update($allVoided
                 ? ['status' => 'VOIDED', 'voided_by_id' => $actor->id, 'voided_at' => now(), 'void_reason' => $reason]
                 : ['status' => 'PARTIALLY_VOIDED']);
+            $this->auditVoid($locked, $before, [$reversal], $reason);
 
             return $this->load($locked);
         });
@@ -56,6 +64,7 @@ class OrderVoidService
     {
         return DB::transaction(function () use ($order, $actor, $items, $reason) {
             $locked = $this->eligibleOrder($order, $actor);
+            $before = $this->auditState($locked);
             abort_if((float) $locked->discount_amount > 0, 409, 'Partially voiding a Senior-discounted Order is not supported. Void the full transaction instead.');
             $requested = collect($items)->keyBy('orderItemId');
             $lockedItems = OrderItem::query()->where('order_id', $locked->id)->whereIn('id', $requested->keys())->orderBy('id')->lockForUpdate()->get();
@@ -65,14 +74,15 @@ class OrderVoidService
                 $quantity = $this->cents($requested->get($item->id)['quantity']);
                 abort_if($quantity > $this->remainingQuantityCents($item), 409, "Void quantity for {$item->item_name} exceeds the remaining sold quantity.");
             }
-            foreach ($lockedItems as $item) {
-                $this->reverseItem($locked, $item, $this->cents($requested->get($item->id)['quantity']), $actor, $reason);
-            }
+            $reversals = $lockedItems->map(fn (OrderItem $item) => $this->reverseItem(
+                $locked, $item, $this->cents($requested->get($item->id)['quantity']), $actor, $reason,
+            ))->all();
 
             $allVoided = OrderItem::query()->where('order_id', $locked->id)->get()->every(fn (OrderItem $line) => $this->remainingQuantityCents($line) === 0);
             $locked->update($allVoided
                 ? ['status' => 'VOIDED', 'voided_by_id' => $actor->id, 'voided_at' => now(), 'void_reason' => $reason]
                 : ['status' => 'PARTIALLY_VOIDED']);
+            $this->auditVoid($locked, $before, $reversals, $reason);
 
             return $this->load($locked);
         });
@@ -94,7 +104,7 @@ class OrderVoidService
         return $locked;
     }
 
-    private function reverseItem(Order $order, OrderItem $item, int $quantityCents, User $actor, string $reason): void
+    private function reverseItem(Order $order, OrderItem $item, int $quantityCents, User $actor, string $reason): OrderItemVoid
     {
         $stationItem = StationItem::query()->where('station_id', $order->station_id)->where('item_id', $item->item_id)->lockForUpdate()->firstOrFail();
         $priceCents = $this->cents($item->unit_price);
@@ -120,6 +130,36 @@ class OrderVoidService
             'actor_id' => $actor->id,
             'notes' => $reason,
         ]);
+
+        return $void;
+    }
+
+    private function auditState(Order $order): array
+    {
+        $remaining = $order->status === 'VOIDED' ? '0.00' : $order->itemVoids()
+            ->pluck('amount')->reduce(fn (string $net, $amount) => bcsub($net, (string) $amount, 2), $order->total_amount);
+
+        return ['status' => $order->status, 'total_amount' => bccomp($remaining, '0.00', 2) < 0 ? '0.00' : $remaining];
+    }
+
+    /** @param list<OrderItemVoid> $reversals */
+    private function auditVoid(Order $order, array $before, array $reversals, string $reason): void
+    {
+        $after = $this->auditState($order);
+        $after['amount'] = bcsub($before['total_amount'], $after['total_amount'], 2);
+        $after['restored_quantity'] = array_reduce($reversals,
+            fn (string $quantity, OrderItemVoid $void) => bcadd($quantity, $void->quantity, 2), '0.00');
+        $first = $reversals[0] ?? null;
+        $metadata = ['cashier_id' => $order->cashier_id, 'reason_recorded' => filled($reason)];
+        if ($first) {
+            $metadata['first_void_id'] = $first->id;
+        }
+        app(AuditLogService::class)->record(
+            AuditModule::OrTransactions, $order->status === 'VOIDED' ? AuditAction::Voided : AuditAction::PartiallyVoided,
+            $order->station, AuditEntity::Order, $order->id, app(AuditLogService::class)->historicalReference($order->or_number),
+            oldValues: $before, newValues: $after, metadata: $metadata,
+            eventKey: $first ? 'void:item:'.$first->id : 'void:order:'.$order->id,
+        );
     }
 
     private function remainingQuantityCents(OrderItem $item): int

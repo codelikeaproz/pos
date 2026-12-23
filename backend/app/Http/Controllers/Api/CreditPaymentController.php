@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCreditPaymentRequest;
 use App\Http\Resources\CreditMonitoringResource;
 use App\Models\CreditPayment;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -34,7 +38,8 @@ class CreditPaymentController extends Controller
             abort_unless($locked->payment_method === 'credit', 404);
             abort_if($locked->status === 'VOIDED', 409, 'A voided Credit Order has no collectible balance.');
             $locked->loadSum('itemVoids', 'amount');
-            $outstanding = $this->cents($locked->creditCharge()) - $this->cents((string) $locked->creditPayments()->sum('amount'));
+            $paid = $this->cents((string) $locked->creditPayments()->sum('amount'));
+            $outstanding = $this->cents($locked->creditCharge()) - $paid;
             $amount = $this->cents($request->validated('amount'));
             if ($amount > $outstanding) {
                 abort(409, 'Payment exceeds the outstanding balance of ₱'.number_format($outstanding / 100, 2).'.');
@@ -49,6 +54,15 @@ class CreditPaymentController extends Controller
                 'recorded_by_id' => $request->user()->id,
             ]);
             $payment->update(['payment_number' => 'PAY'.$payment->paid_at->setTimezone('Asia/Manila')->format('Ymd').str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT)]);
+            app(AuditLogService::class)->record(
+                AuditModule::CreditMonitoring, AuditAction::PaymentRecorded, $locked->station,
+                AuditEntity::CreditPayment, $payment->id, $payment->payment_number,
+                oldValues: $this->auditBalance($paid, $outstanding),
+                newValues: $this->auditBalance($paid + $amount, $outstanding - $amount) + ['amount' => $payment->amount],
+                metadata: array_filter(['order_id' => $locked->id, 'original_or' => app(AuditLogService::class)->historicalReference($locked->or_number),
+                    'cashier_id' => $locked->cashier_id, 'customer_id' => $locked->customer_id], fn ($value) => $value !== null),
+                eventKey: 'payment:'.$payment->id,
+            );
 
             return $locked;
         });
@@ -57,6 +71,15 @@ class CreditPaymentController extends Controller
             ->loadSum('refunds as receivable_adjustment', 'receivable_adjustment_amount');
 
         return response()->json(['message' => 'Credit payment recorded successfully.', 'order' => (new CreditMonitoringResource($order))->resolve($request)], 201);
+    }
+
+    private function auditBalance(int $paid, int $outstanding): array
+    {
+        return [
+            'total_paid' => bcdiv((string) $paid, '100', 2),
+            'outstanding_amount' => bcdiv((string) $outstanding, '100', 2),
+            'status' => $paid === 0 ? 'UNPAID' : ($outstanding === 0 ? 'PAID' : 'PARTIALLY_PAID'),
+        ];
     }
 
     private function cents(string $amount): int

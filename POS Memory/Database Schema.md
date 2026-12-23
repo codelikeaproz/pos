@@ -1,5 +1,7 @@
 # Database Schema — legacy field notes
 
+O.7A adds the standalone `audit_logs` table. See [[references/audit-logs|Audit Logs]] for column definitions, foreign keys, indexes and timestamp handling.
+
 O.6G.5 adds no migrations. Expiry is signed in the preview token. Historical Refund rows, payout states and identities retain their schema. See [[phases/10.29O.6G.5-cash-refund-final-acceptance/CONTEXT|Phase 10.29O.6G.5]].
 
 [[phases/10.29O.6G.3-simplified-cash-refund-ui-receipt/CONTEXT|Phase 10.29O.6G.3]] adds no schema or data changes. The signed preview exposes the authoritative remaining economic amount for review.

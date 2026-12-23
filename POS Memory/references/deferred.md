@@ -1,5 +1,7 @@
 # Deferred Work Register
 
+O.7A and O.7B provide the [[audit-logs|Audit Logs]] foundation and financial integrations. O.7C covers operational mutations. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]]. Administrative integrations, read authorization, UI, retention decisions, and technical logging remain later work. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]].
+
 The eight approved custom error classifications and financial recovery requirements are scheduled across O.7G–O.7K. See [[references/application-errors|Application errors and recovery]].
 
 The developer accepted [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]]. O.7A Audit Log Foundation is next when explicitly requested. Operational Refund activation, System Error Logs, the remaining HTTP error pages, release deployment, and BIR Phase 10.30 remain deferred.

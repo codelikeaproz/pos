@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AuditAction;
+use App\Models\AuditLog;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\OperationalNotification;
@@ -148,6 +150,10 @@ class ProductionApiTest extends TestCase
         ]]])->assertOk()
             ->assertJsonPath('production.items.0.result', 'SHORT')
             ->assertJsonPath('production.items.0.variance', '-10.00');
+        $event = AuditLog::query()->where('event_key', "production:{$production->id}:confirmed")->sole();
+        $this->assertSame('SHORT', $event->new_values['lines'][0]['result']);
+        $this->assertSame('0.00', $event->new_values['lines'][0]['confirmed']);
+        $this->assertNull($event->new_values['lines'][0]['movement_id']);
         $this->assertDatabaseCount('inventory_movements', 0);
 
         foreach ([['10.00', 'MATCH', null], ['10.01', 'OVER', 'One over']] as [$confirmed, $result, $note]) {
@@ -158,7 +164,39 @@ class ProductionApiTest extends TestCase
                 'quantityConfirmed' => $confirmed,
                 'confirmationNote' => $note,
             ]]])->assertOk()->assertJsonPath('production.items.0.result', $result);
+            $event = AuditLog::query()->where('event_key', "production:{$next->id}:confirmed")->sole();
+            $this->assertSame($result, $event->new_values['lines'][0]['result']);
+            $this->assertSame($confirmed, $event->new_values['lines'][0]['confirmed']);
+            $this->assertSame($result === 'MATCH' ? AuditAction::Confirmed : AuditAction::ConfirmedWithVariance, $event->action);
         }
+    }
+
+    public function test_multi_line_confirmation_keeps_independent_units_and_one_audit_event(): void
+    {
+        [$station, $item, $recorder] = $this->context();
+        $other = Item::query()->create(['item_code' => 'CUP-AUDIT', 'name' => 'Rice', 'units_backup' => 'CUP', 'unit' => '1']);
+        Price::query()->create(['station_id' => $station->id, 'item_id' => $other->id, 'amount' => '20.00', 'is_active' => true]);
+        $production = $this->submitted($station, $item, $recorder, '2.00');
+        $first = $production->items()->sole();
+        $second = $production->items()->create(['item_id' => $other->id, 'item_code' => $other->item_code,
+            'item_name' => $other->name, 'unit' => $other->units_backup, 'quantity_sent' => '1.00']);
+        Sanctum::actingAs(User::factory()->costing()->create(['station_id' => $station->id]));
+        $this->postJson("/api/productions/{$production->id}/confirm", ['items' => [
+            ['id' => $first->id, 'quantityConfirmed' => '2.00'],
+            ['id' => $second->id, 'quantityConfirmed' => '1.25', 'confirmationNote' => 'Extra output'],
+        ]])->assertOk();
+
+        $event = AuditLog::query()->where('event_key', "production:{$production->id}:confirmed")->sole();
+        $lines = collect($event->new_values['lines'])->keyBy('line_id');
+        $this->assertCount(2, $lines);
+        $this->assertSame($first->unit, $lines[$first->id]['unit']);
+        $this->assertSame('CUP', $lines[$second->id]['unit']);
+        $this->assertSame('0.25', $lines[$second->id]['variance']);
+        $this->assertSame('OVER', $lines[$second->id]['result']);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('audit_logs', 3);
+        $this->assertSame([AuditAction::Created, AuditAction::Submitted, AuditAction::ConfirmedWithVariance],
+            AuditLog::query()->orderBy('id')->get()->pluck('action')->all());
     }
 
     public function test_variance_requires_a_meaningful_item_note_and_rolls_back(): void

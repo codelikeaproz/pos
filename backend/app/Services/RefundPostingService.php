@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Enums\UserRole;
 use App\Models\InventoryMovement;
 use App\Models\Item;
@@ -243,6 +246,17 @@ class RefundPostingService
                     'paid_by_id' => $current->id, 'paid_at' => now()->utc(),
                     'confirmation_key' => $key, 'handover_reference' => $reference,
                 ])->save();
+                app(AuditLogService::class)->record(
+                    AuditModule::Refund, AuditAction::RefundHandoverConfirmed, $order->station,
+                    AuditEntity::Refund, $refund->id, $refund->refund_number,
+                    oldValues: ['status' => 'PENDING_PAYOUT'],
+                    newValues: ['status' => 'PAID_OUT', 'cash_amount' => $refund->cash_refund_amount],
+                    metadata: $this->auditOrder($order) + ['processor_id' => $refund->processed_by_id,
+                        'payout_id' => $payout->id, 'funding_source' => $payout->funding_source,
+                        'confirmed_at' => $payout->paid_at->utc()->format('Y-m-d\TH:i:s\Z'),
+                        'has_handover_reference' => filled($payout->handover_reference)],
+                    eventKey: 'refund:'.$refund->id.':handover',
+                );
 
                 return $refund;
             }, 3);
@@ -347,6 +361,8 @@ class RefundPostingService
     {
         $time = now();
         $amount = $this->money($draft['refund_cents']);
+        $previous = $order->refunds()->pluck('refund_amount')
+            ->reduce(fn (string $total, $value) => bcadd($total, (string) $value, 2), '0.00');
         $refund = new Refund;
         $refund->forceFill([
             'order_id' => $order->id, 'station_id' => $order->station_id, 'processed_by_id' => $actor->id,
@@ -384,8 +400,27 @@ class RefundPostingService
         }
 
         $refund->payout()->save((new RefundPayout)->forceFill(['funding_source' => RefundPayout::UNREMITTED_CASH]));
+        $remaining = $this->money($draft['remaining_economic_cents']);
+        $restored = array_reduce($draft['lines'],
+            fn (string $total, array $line) => bcadd($total, $line['restock_quantity'], 2), '0.00');
+        app(AuditLogService::class)->record(
+            AuditModule::Refund, AuditAction::RefundRecorded, $order->station,
+            AuditEntity::Refund, $refund->id, $refund->refund_number,
+            oldValues: ['cumulative_refund' => $previous, 'remaining_amount' => bcadd($remaining, $amount, 2)],
+            newValues: ['cumulative_refund' => bcadd($previous, $amount, 2), 'remaining_amount' => $remaining,
+                'amount' => $amount, 'cash_amount' => $refund->cash_refund_amount, 'restored_quantity' => $restored,
+                'status' => 'PENDING_PAYOUT', 'refund_scope' => $scope, 'line_count' => count($draft['lines'])],
+            metadata: $this->auditOrder($order) + ['reason_recorded' => filled($reason)],
+            eventKey: 'refund:'.$refund->id.':recorded',
+        );
 
         return $refund;
+    }
+
+    private function auditOrder(Order $order): array
+    {
+        return array_filter(['order_id' => $order->id, 'original_or' => app(AuditLogService::class)->historicalReference($order->or_number),
+            'cashier_id' => $order->cashier_id], fn ($value) => $value !== null);
     }
 
     private function money(int $cents): string

@@ -1,3 +1,19 @@
+## Phase 10.29O.7C.1 — Concurrent Duplicate Item Code Error Handling
+
+The Product create endpoint returns the existing Item Code validation response when the database rejects a concurrent duplicate. See [[phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT|Phase 10.29O.7C.1]]. O.7C remains pending developer acceptance.
+
+## Phase 10.29O.7C — Operations Audit Logging
+
+Product, Price, Production, authorized stock adjustments and Spoilage record audit events. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]] for coverage and verification. SQLite passed 336 tests. MySQL passed 335 tests with one expected SQLite-only skip. The developer authorized O.7C after O.7B. O.7D requires separate authorization.
+
+## Phase 10.29O.7B — Financial Transaction Audit Logging
+
+Checkout, Credit payments, ordinary Voids, Refund recording, cash handover and remittance use the same transaction for the business writes and audit entry. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]] for payloads and coverage. SQLite passed 333 tests. MySQL passed 332 tests with one expected skip, 44 concurrency scenarios and a Refund integrity check. The developer subsequently authorized O.7C.
+
+## Phase 10.29O.7A — Audit Log Foundation
+
+The foundation and its verification are recorded in [[phases/10.29O.7A-audit-log-foundation/CONTEXT|Phase 10.29O.7A]]. The developer accepted O.7A and authorized O.7B.
+
 ## Phase 10.29O.6H — Application stability and sidebar navigation
 
 The developer accepted [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] and reported no regressions. Phase 10.29O.7A — Audit Log Foundation is next. The [[references/deferred|Deferred Work Register]] records the remaining release gates.

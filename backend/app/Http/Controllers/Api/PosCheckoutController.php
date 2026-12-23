@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CheckoutOrderRequest;
 use App\Http\Resources\OrderResource;
@@ -13,6 +16,7 @@ use App\Models\Price;
 use App\Models\Station;
 use App\Models\StationItem;
 use App\Models\User;
+use App\Services\AuditLogService;
 use App\Services\OfficialReceiptNumberService;
 use App\Services\StationAccessService;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -199,7 +203,30 @@ class PosCheckoutController extends Controller
                 ]);
             }
 
-            return $order->load(['station', 'cashier', 'customer', 'orderItems']);
+            $order->load(['station', 'cashier', 'customer', 'orderItems']);
+            $values = [
+                'status' => $order->status, 'payment_method' => $paymentMethod, 'transaction_type' => $transactionType,
+                'subtotal_amount' => $order->subtotal_amount, 'discount_amount' => $order->discount_amount,
+                'total_amount' => $order->total_amount, 'senior_count' => $seniorCount ?? 0, 'customer_count' => $customerCount ?? 0,
+                'line_count' => count($lines),
+            ];
+            if ($paymentMethod === 'credit') {
+                $values['outstanding_amount'] = $order->total_amount;
+            } else {
+                $values['cash_received'] = $order->cash_received;
+                $values['change_amount'] = $order->change_amount;
+            }
+            $metadata = $customer ? ['customer_id' => $customer->id] : [];
+            if ($transactionType === 'MISC') {
+                $metadata['has_business_reference'] = filled($order->misc_reference_number);
+            }
+            app(AuditLogService::class)->record(
+                $transactionType === 'MISC' ? AuditModule::MiscOrders : AuditModule::Pos, AuditAction::Completed,
+                $order->station, AuditEntity::Order, $order->id, $order->or_number,
+                newValues: $values, metadata: $metadata, eventKey: 'sale:'.$order->id,
+            );
+
+            return $order;
         });
     }
 

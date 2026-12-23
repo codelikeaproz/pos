@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
+use App\Enums\AuditEntity;
+use App\Enums\AuditModule;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSpoilageRequest;
@@ -11,6 +14,7 @@ use App\Models\Item;
 use App\Models\Spoilage;
 use App\Models\Station;
 use App\Models\StationItem;
+use App\Services\AuditLogService;
 use App\Services\StationAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -136,6 +140,7 @@ class SpoilageController extends Controller
                 'spoiled_at' => DB::raw('spoiled_at'),
             ]);
 
+            $auditLines = [];
             foreach ($requested as $line) {
                 $item = $items->get($line['itemId']);
                 $balance = $stock->get($line['itemId']);
@@ -147,8 +152,9 @@ class SpoilageController extends Controller
                     'item_name' => $item->name,
                     'unit' => $item->units_backup,
                 ]);
+                $before = $balance->quantity;
                 $balance->update(['quantity' => self::fromCents(self::toCents($balance->quantity) - $quantity)]);
-                InventoryMovement::query()->create([
+                $movement = InventoryMovement::query()->create([
                     'station_item_id' => $balance->id,
                     'item_id' => $item->id,
                     'quantity_change' => '-'.self::fromCents($quantity),
@@ -157,7 +163,17 @@ class SpoilageController extends Controller
                     'reference_id' => $detail->id,
                     'actor_id' => $request->user()->id,
                 ]);
+                $auditLines[] = [
+                    'item_id' => $item->id, 'line_id' => $detail->id, 'movement_id' => $movement->id,
+                    'unit' => $detail->unit, 'item_code' => $detail->item_code,
+                    'spoiled' => $detail->quantity, 'before' => $before, 'after' => $balance->quantity,
+                ];
             }
+
+            app(AuditLogService::class)->record(AuditModule::Spoilage, AuditAction::Created, $spoilage->station,
+                AuditEntity::Spoilage, $spoilage->id, $spoilage->spoilage_number,
+                newValues: ['line_count' => $requested->count(), 'incident_date' => $incidentDate, 'lines' => $auditLines], metadata: ['reason_recorded' => filled($spoilage->reason)],
+                eventKey: 'spoilage:'.$spoilage->id);
 
             return $spoilage->load(['station', 'recordedBy', 'items'])->loadCount('items');
         });

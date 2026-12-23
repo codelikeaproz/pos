@@ -1,5 +1,11 @@
 # POS Memory Context Router
 
+Use [[phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT|Phase 10.29O.7C.1]] for concurrent duplicate Item Code validation.
+
+Use [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]] for operational audit scope and evidence.
+
+Use [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]] for financial audit coverage and [[references/audit-logs|Audit Logs]] for the O.7A schema and recording contract.
+
 Use [[references/application-errors|Application errors and recovery]] for the approved custom error scope, current implementation and future phase assignments.
 
 Use [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] for the application fallback, notification checks, sidebar hierarchy, and Electron acceptance evidence.

@@ -12,12 +12,12 @@ Expanded groups show a single vertical line beside indented links. Every visible
 
 `frontend/src/lib/sidebarIcons.ts` maps sidebar navigation to animated Jiggicons. `frontend/src/lib/uiIcons.ts` exports shared Lucide icons for actions and other interface controls, including controls rendered with shadcn components.
 
-Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Food Off for Spoilage, and Building Shop for Station Management. Local previews use Settings for Management, Money Bag for Sales, Document Arrow Swap for Transactions, Cash Register for Cashier, Payment (plain card) for Credit Monitoring, Building Bank for Sale Remittance, and Box Multiple Search for Station Inventory. A grouped bar chart represents Reports, a cash box represents MISC Orders, and contact and team icons represent Customer and User Management. Public and production builds use distinct animated free Jiggicons, including a briefcase for Operations, a key for Management, and Saved for MISC Orders. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
+Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Food Off for Spoilage, and Online Store for Station Management. Local previews use Settings for Management, Money Bag for Sales, Document Arrow Swap for Transactions, Cash Register for Cashier, Payment (plain card) for Credit Monitoring, Building Bank for Sale Remittance, and Box Multiple Search for Station Inventory. A grouped bar chart represents Reports, a cash box represents MISC Orders, and contact and team icons represent Customer and User Management. Public and production builds use distinct animated free Jiggicons, including a briefcase for Operations, a key for Management, and Saved for MISC Orders. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
 
 From `frontend/`, a licensed developer can restore the outline icons for the local preview:
 
 ```powershell
-npx jiggicons add dashboard toolbox data-bar-grouped settings shield-checkmark box box-multiple-search food-add food-off book-contacts people-team building-shop money-bag tag-money document-arrow-swap payment cash-box building-bank cash-register --dir src/components/jiggicons/local --variants outline
+npx jiggicons add dashboard toolbox data-bar-grouped settings shield-checkmark box box-multiple-search food-add food-off book-contacts people-team online-store money-bag tag-money document-arrow-swap payment cash-box building-bank cash-register --dir src/components/jiggicons/local --variants outline
 ```
 
 ## Current Manager policy
@@ -62,7 +62,7 @@ API paths below are relative to `/api`. “A” is Admin, “M” Manager, “C�
 | Sale Remittance `/sale-remittance` | `/sale-remittances` A, AC, M | Review and remit eligible Cash Orders within scope | A, AC, M |
 | Sales Report `/sales-report` | `/reports/sales`, detail and Excel export A, AC, M | Read historical results and export within role scope. The UI shows Export Excel for A, AC and M | A, AC, M |
 | Cashier Report `/cashier-report` | `/reports/cashiers` A, AC, M, CO, C | Read-only item-based regular and MISC sales; Admin selects Station; CO has cashier filter; F11 hides report print for C | A, AC, M, CO; C via F11 |
-| Daily Reading `/daily-reading` | `/daily-reading` A, CO, M. Station options stay A only. | Read and print one Station and Manila reporting period. CO and M have a fixed Station. | A, CO, M |
+| Daily Reading `/daily-reading` | `/daily-reading` A, AC, CO, M. Station options stay A only. | Read and print one Station and Manila reporting period. AC, CO and M use their assigned Station. | A, AC, CO, M |
 | Stations `/stations` | `/stations` A | Global Station administration under existing CRUD rules | A |
 | Users `/employees` | `/users`, `/employee-options`, `/users/{user}/status` A, M | A global staff administration; M manages Cashier, Accounting, Production, and Costing at the assigned Station | User Management for A and M |
 | Profile and logout | `/current-user`, `/logout` all authenticated roles | Own profile/password and session | Account menu; Cashier Home/POS use established flow |

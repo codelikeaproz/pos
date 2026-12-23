@@ -10,7 +10,7 @@ Sale Remittance lists the confirmed payout for the original Order in the Refund 
 
 ## Current Station authority
 
-- Accounting may use its Station's Accounting Dashboard financial metrics, Credit Monitoring and payments, O.R Transactions, MISC Orders, Sales Report and Excel export, Cashier Report, and Sale Remittance. Admin retains global authority. Manager uses shared Credit Monitoring and may record eligible repayments at the assigned Station. The Accounting Dashboard remains available to Accounting and Admin.
+- Accounting may use its Station's Accounting Dashboard financial metrics, Credit Monitoring and payments, O.R Transactions, MISC Orders, Sales Report and Excel export, Cashier Report, Daily Reading, and Sale Remittance. Reading can be opened and printed for the assigned Station. Admin retains global authority. Manager uses shared Credit Monitoring and may record eligible repayments at the assigned Station. The Accounting Dashboard remains available to Accounting and Admin.
 - Effective Station comes from the authenticated account. Client filters cannot expand it. Missing Station fails closed with 409. Direct foreign IDs and mixed foreign remittance selections are denied.
 - Orders retain their original Station when a cashier transfers. Payment and remittance history inherit the recorded Order Station. Credit payments lock the Customer before the Order to serialize credit capacity with checkout. The Manager’s role, active status and assignment are rechecked under a shared User lock.
 - Remittance validates every selected Order under lock. Fully voided Orders are excluded from the list and rejected in a submitted batch. Partial voids reduce the eligible remittance amount. A rejected batch writes no remittance metadata.

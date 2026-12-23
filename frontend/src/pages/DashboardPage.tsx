@@ -33,6 +33,7 @@ export function DashboardPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
   const [refundPage, setRefundPage] = useState(1)
+  const [refundPageSize, setRefundPageSize] = useState<AdminPageSize>(10)
   const [data, setData] = useState<DashboardData | null>(null)
   const [stations, setStations] = useState<DashboardData['stations']>([])
   const [salesLoading, setSalesLoading] = useState(true)
@@ -53,7 +54,7 @@ export function DashboardPage() {
     setSalesLoading(true)
     setError(null)
 
-    void loadDashboard({ stationId, search, paymentMethod, page, perPage: pageSize, refundPage }, controller.signal)
+    void loadDashboard({ stationId, search, paymentMethod, page, perPage: pageSize, refundPage, refundPerPage: refundPageSize }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) { setStations(result.stations); setData(result) }
       })
@@ -62,7 +63,7 @@ export function DashboardPage() {
         if (!controller.signal.aborted) setSalesLoading(false)
       })
     return () => controller.abort()
-  }, [stationId, search, paymentMethod, page, pageSize, refundPage])
+  }, [stationId, search, paymentMethod, page, pageSize, refundPage, refundPageSize])
 
   useEffect(() => () => detailAbort.current?.abort(), [])
 
@@ -166,7 +167,7 @@ export function DashboardPage() {
           </div>
         </div>
         <Table columns={salesRefundColumns} rows={data.refunds.data} rowKey={(row) => String(row.id)} emptyMessage="No Refunds were posted today." />
-        <Pagination currentPage={data.refunds.meta.current_page} lastPage={data.refunds.meta.last_page} label="Today's Refunds" onPageChange={setRefundPage} />
+        <Pagination currentPage={data.refunds.meta.current_page} lastPage={data.refunds.meta.last_page} label="Today's Refunds" onPageChange={setRefundPage} pageSize={refundPageSize} onPageSizeChange={(size) => { setRefundPageSize(size); setRefundPage(1) }} />
       </section> : null}
 
       <Modal open={detail !== null || detailLoading} title="Order Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>

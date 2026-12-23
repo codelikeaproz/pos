@@ -1,3 +1,11 @@
+## Station icon, Refund pagination, and report printing
+
+Accounting can open Reading under Reports and print the assigned Station's figures. The Station selector remains Admin-only. Credit Monitoring, Daily Reading, and Cashier Report use matching 7.5 pt Courier New for the generated timestamp and page numbering. See [[references/accounting|Accounting]] and [[references/printing|Printing]].
+
+Station Management uses the licensed Online Store icon in the local preview and a free Home icon in production. Refund Transactions and Today’s Refunds have independent page and row-size controls. Totals still use the full applicable filter or Manila day. See [[references/role-workspaces|Role workspaces]] and [[references/reporting|Reporting]].
+
+The developer reviewed the restarted isolated Electron lab and approved these refinements. The full SQLite suite passed 339 tests and 4,408 assertions. All 48 frontend tests, TypeScript checks, and the Electron build passed. The lab confirmed Accounting Reading access for the assigned Station.
+
 ## Sidebar and Sale Remittance refinements
 
 The sidebar uses the selected Jiggicons for local development, with free animated fallbacks for production. See [[references/role-workspaces|Role workspaces]] for the mapping and licensed preview setup. The red Remit action spans the selected-Order summary below its totals. See [[references/accounting|Accounting]] for the existing remittance rules.

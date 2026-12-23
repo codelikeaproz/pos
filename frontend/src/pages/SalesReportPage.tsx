@@ -35,6 +35,7 @@ export function SalesReportPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [refundPage, setRefundPage] = useState(1)
+  const [refundPageSize, setRefundPageSize] = useState<AdminPageSize>(10)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<AdminPageSize>(10)
   const [response, setResponse] = useState<{ key: string; data: SalesReportData } | null>(null)
@@ -45,7 +46,7 @@ export function SalesReportPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const detailAbort = useRef<AbortController | null>(null)
-  const requestKey = JSON.stringify([period, from, to, stationId, paymentMethod, search, page, refundPage, pageSize])
+  const requestKey = JSON.stringify([period, from, to, stationId, paymentMethod, search, page, refundPage, pageSize, refundPageSize])
   const data = response?.key === requestKey ? response.data : null
   const needsDates = period === 'custom' && (!from || !to)
   const selectedRange = resolveDatePeriod({ period, from, to })
@@ -54,7 +55,7 @@ export function SalesReportPage() {
   useEffect(() => {
     if (needsDates) { setLoading(false); setError(null); return }
     const controller = new AbortController(); setLoading(true); setError(null)
-    void loadSalesReport({ period, from, to, stationId, paymentMethod, search, page, refundPage, perPage: pageSize }, controller.signal)
+    void loadSalesReport({ period, from, to, stationId, paymentMethod, search, page, refundPage, perPage: pageSize, refundPerPage: refundPageSize }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setResponse({ key: requestKey, data: result })
@@ -64,7 +65,7 @@ export function SalesReportPage() {
       .catch((failure) => { if (!controller.signal.aborted) { setResponse(null); setError(getUserFacingApiMessage(failure)) } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [from, needsDates, page, pageSize, paymentMethod, period, refundPage, requestKey, search, stationId, to])
+  }, [from, needsDates, page, pageSize, paymentMethod, period, refundPage, refundPageSize, requestKey, search, stationId, to])
 
   useEffect(() => () => detailAbort.current?.abort(), [])
 
@@ -119,7 +120,7 @@ export function SalesReportPage() {
       {needsDates ? <p>Select From and To dates to run the report.</p> : loading || (!data && !error) ? <LoadingState label="Loading sales report..." /> : null}
       {data ? <>
         <Table columns={columns} rows={data.orders.data} rowKey={(row) => String(row.id)} emptyMessage="No sales transactions found for the selected filters." />
-        <Pagination currentPage={data.orders.meta.current_page} lastPage={data.orders.meta.last_page} label="Sales Report" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(size) => { setPageSize(size); setPage(1); setRefundPage(1) }} />
+        <Pagination currentPage={data.orders.meta.current_page} lastPage={data.orders.meta.last_page} label="Sales Report" onPageChange={setPage} pageSize={pageSize} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />
       </> : null}
     </section>
     {data ? <section className="sales-report__transactions sales-report__refunds">
@@ -128,10 +129,10 @@ export function SalesReportPage() {
         <p>Refunds recorded within the selected date range. Status is shown as of the end of that period.</p>
       </div>
       <Table columns={salesRefundColumns} rows={data.refunds.data} rowKey={(row) => String(row.id)} emptyMessage="No Refunds posted for the selected filters." />
+      <Pagination currentPage={data.refunds.meta.current_page} lastPage={data.refunds.meta.last_page} label="Refund Transactions" onPageChange={setRefundPage} pageSize={refundPageSize} onPageSizeChange={(size) => { setRefundPageSize(size); setRefundPage(1) }} />
       {data.summary.refundCount > 0 ? <dl className="sales-report__refund-total">
         <dt>Total Refunds</dt><dd>{formatPrice(data.summary.economicRefunds)}</dd>
       </dl> : null}
-      <Pagination currentPage={data.refunds.meta.current_page} lastPage={data.refunds.meta.last_page} label="Refund Transactions" onPageChange={setRefundPage} />
     </section> : null}
     <Modal open={detail !== null || detailLoading} title="Order Details" size="large" onClose={() => { detailAbort.current?.abort(); setDetailLoading(false); setDetail(null) }}>{detailLoading ? <LoadingState label="Loading order..." /> : detail ? <OrderDetailView order={detail} showOrNumber /> : null}</Modal>
   </section>

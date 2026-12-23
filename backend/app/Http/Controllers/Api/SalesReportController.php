@@ -51,7 +51,7 @@ class SalesReportController extends Controller
                 : Station::query()->orderBy('name')->get(['id', 'name']),
             'summary' => $summary,
             'orders' => OrderHistoryResource::collection($orders)->response()->getData(true),
-            'refunds' => RefundResource::collection($refunds->paginate((int) ($filters['per_page'] ?? 10), ['*'], 'refund_page')->withQueryString()
+            'refunds' => RefundResource::collection($refunds->paginate((int) ($filters['refund_per_page'] ?? $filters['per_page'] ?? 10), ['*'], 'refund_page')->withQueryString()
                 ->through(fn ($refund) => $refund->setAttribute('report_as_of', $to)))
                 ->response()->getData(true),
         ]);
@@ -152,6 +152,8 @@ class SalesReportController extends Controller
             'payment_method' => ['nullable', 'in:cash,credit'],
             'search' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
+            'refund_page' => ['nullable', 'integer', 'min:1'],
+            'refund_per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
         ]);
         $stationId = $this->stationAccess->stationId($request->user(), $filters['station_id'] ?? null);
         if ($stationId !== null) {

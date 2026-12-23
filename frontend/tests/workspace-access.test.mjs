@@ -39,7 +39,7 @@ const access = {
   admin: ['/dashboard', '/orders', '/items', '/station-inventory', '/prices', '/productions', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/daily-reading', '/cashier-report', '/stations', '/customer-management', '/employees', '/accounting-dashboard', '/transactions'],
   manager: ['/dashboard', '/orders', '/items', '/prices', '/productions', '/daily-reading', '/notifications', '/station-inventory', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/cashier-report', '/customer-management', '/employees'],
   cashier: ['/cashier-home', '/orders', '/transactions'],
-  accounting: ['/accounting-dashboard', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/cashier-report', '/customer-management'],
+  accounting: ['/accounting-dashboard', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/daily-reading', '/cashier-report', '/customer-management'],
   production: ['/productions', '/items', '/notifications'],
   costing: ['/items', '/prices', '/productions', '/daily-reading', '/cashier-report', '/notifications']
 }

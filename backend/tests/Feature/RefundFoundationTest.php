@@ -976,6 +976,18 @@ class RefundFoundationTest extends TestCase
             ->assertJsonPath('refunds.meta.current_page', 2)->assertJsonCount(1, 'refunds.data')
             ->assertJsonPath('refunds.data.0.id', $first->id);
         $this->getJson('/api/dashboard?refund_page=0')->assertUnprocessable();
+        $this->getJson('/api/dashboard?per_page=10&refund_per_page=20')->assertOk()
+            ->assertJsonPath('orders.meta.per_page', 10)->assertJsonPath('refunds.meta.per_page', 20)
+            ->assertJsonCount(11, 'refunds.data')->assertJsonPath('summary.economicRefunds', '55.00');
+        $this->getJson('/api/dashboard?refund_per_page=7')->assertUnprocessable()->assertJsonValidationErrors('refund_per_page');
+
+        $report = '/api/reports/sales?period=today&per_page=20&refund_per_page=10';
+        $this->getJson($report.'&refund_page=2')->assertOk()
+            ->assertJsonPath('orders.meta.current_page', 1)->assertJsonPath('orders.meta.per_page', 20)
+            ->assertJsonPath('refunds.meta.current_page', 2)->assertJsonPath('refunds.meta.per_page', 10)
+            ->assertJsonPath('refunds.meta.total', 11)->assertJsonCount(1, 'refunds.data')
+            ->assertJsonPath('refunds.data.0.id', $first->id)->assertJsonPath('summary.economicRefunds', '55.00');
+        $this->getJson('/api/reports/sales?refund_per_page=7')->assertUnprocessable()->assertJsonValidationErrors('refund_per_page');
 
         Sanctum::actingAs(User::factory()->admin()->create());
         $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('refunds.meta.total', 12);

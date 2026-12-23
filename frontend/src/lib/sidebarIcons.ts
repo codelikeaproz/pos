@@ -1,7 +1,7 @@
 import { createElement, lazy, Suspense, type ComponentProps, type ComponentType } from 'react'
 import {
   Book, Bookmark, Briefcase, Building, Calculator, Calendar, Cart, Cube, Eye, Folder, Food, Key,
-  Handshake, Headset, Laptop, Lock, Message, Money, Pin, Receipt, Saved, Broom,
+  Handshake, Headset, Home, Laptop, Lock, Message, Money, Receipt, Saved, Broom,
   type JiggiconComponent
 } from 'jiggicons-react'
 import type { AppIcon, AppIconProps } from './uiIcons'
@@ -50,5 +50,5 @@ export const SidebarIcons = {
   cashierReport: sidebarIcon('cash-register', Calculator),
   customerManagement: sidebarIcon('book-contacts', Message),
   employee: sidebarIcon('people-team', Headset),
-  station: sidebarIcon('building-shop', Pin)
+  station: sidebarIcon('online-store', Home)
 } as const satisfies Record<string, AppIcon>

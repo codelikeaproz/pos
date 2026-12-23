@@ -16,8 +16,8 @@ export type DashboardData = {
   refunds: { data: RefundRecord[]; meta: { current_page: number; last_page: number; total: number } }
 }
 
-export function loadDashboard(filters: { stationId: string; search: string; paymentMethod: string; page: number; perPage: number; refundPage: number }, signal?: AbortSignal): Promise<DashboardData> {
-  const params = new URLSearchParams({ page: String(filters.page), per_page: String(filters.perPage), refund_page: String(filters.refundPage) })
+export function loadDashboard(filters: { stationId: string; search: string; paymentMethod: string; page: number; perPage: number; refundPage: number; refundPerPage: number }, signal?: AbortSignal): Promise<DashboardData> {
+  const params = new URLSearchParams({ page: String(filters.page), per_page: String(filters.perPage), refund_page: String(filters.refundPage), refund_per_page: String(filters.refundPerPage) })
   if (filters.search) params.set('search', filters.search)
   if (filters.stationId) params.set('station_id', filters.stationId)
   if (filters.paymentMethod) params.set('payment_method', filters.paymentMethod)

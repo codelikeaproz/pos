@@ -55,7 +55,7 @@ Managers can edit the shared Customer Credit Limit. Customer Management presents
 
 ## Reports and printing
 
-The existing Electron IPC accepts validated report/receipt payloads. UI authority and the Laravel read endpoint are separate from IPC payload validation. POS receipt preview prints for authorized Admin, Manager and Cashier sales. The full Cashier Report shows print for Admin, Accounting, Manager and Costing using their authorized results. F11 print remains hidden for Cashier. Daily Reading data and printing are available to Admin, Manager, and Costing. Manager and Costing use their fixed assigned Station. Categories remain Cash / Product Sale, Customer Receivable, MISC, and Total. The stakeholder fixture is 188 transactions and ₱16,339.00. See [[references/printing]].
+The existing Electron IPC accepts validated report/receipt payloads. UI authority and the Laravel read endpoint are separate from IPC payload validation. POS receipt preview prints for authorized Admin, Manager and Cashier sales. The full Cashier Report shows print for Admin, Accounting, Manager and Costing using their authorized results. F11 print remains hidden for Cashier. Daily Reading data and printing are available to Admin, Accounting, Manager, and Costing. Accounting, Manager, and Costing use their assigned Station. Categories remain Cash / Product Sale, Customer Receivable, MISC, and Total. The stakeholder fixture is 188 transactions and ₱16,339.00. See [[references/printing]].
 
 ## Verification evidence
 

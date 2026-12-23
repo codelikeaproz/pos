@@ -34,6 +34,7 @@ class DashboardController extends Controller
             'payment_method' => ['nullable', 'in:cash,credit'],
             'per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
             'refund_page' => ['nullable', 'integer', 'min:1'],
+            'refund_per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
         ]);
         $stationId = $this->stationAccess->stationId($request->user(), isset($filters['station_id']) ? (int) $filters['station_id'] : null);
         $today = CarbonImmutable::now('Asia/Manila');
@@ -60,7 +61,7 @@ class DashboardController extends Controller
         $refunds = RefundReportingService::summary($todayRefunds);
         $refundPage = $todayRefunds->with(['order.cashier:id,name', 'station:id,name', 'processor:id,name', 'payout.paidBy:id,name'])
             ->orderByDesc('refunds.refunded_at')->orderByDesc('refunds.id')
-            ->paginate(10, ['*'], 'refund_page')->withQueryString();
+            ->paginate((int) ($filters['refund_per_page'] ?? 10), ['*'], 'refund_page')->withQueryString();
         $salesBeforeRefunds = (int) $totals->cash + (int) $totals->credit + (int) $totals->misc;
         $unremittedCash = (clone $stationOrders)->pendingCashRemittance()
             ->selectRaw('COALESCE(SUM(ROUND('.Order::remittableCashSql().' * 100)), 0) AS cents')->value('cents');

@@ -17,6 +17,7 @@ export const printReportEnd = '<div class="report-end"><hr><em>Nothing Follows</
 
 export function printFooter(now: Date, paper: 'report' | 'a4-landscape' | 'receipt' = 'report'): string {
   const receipt = paper === 'receipt'
+  const footerSize = receipt ? '8pt' : '7.5pt'
   const time = manilaTime.format(now)
   const stamp = receipt
     ? `Date and Time Printed:\\A ${manilaDate.format(now)}\\A ${time}`
@@ -25,7 +26,7 @@ export function printFooter(now: Date, paper: 'report' | 'a4-landscape' | 'recei
     : receipt ? 'margin: 0 0 14mm;' : 'margin: 10mm 10mm 14mm;'
   return `@page {
     ${page}
-    @bottom-left { content: "${stamp}"; white-space: pre-wrap; font: italic 400 8pt "Courier New", monospace; color: #000; }
-    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 400 8pt "Courier New", monospace; color: #000; }
+    @bottom-left { content: "${stamp}"; white-space: pre-wrap; font: italic 400 ${footerSize} "Courier New", monospace; color: #000; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 400 ${footerSize} "Courier New", monospace; color: #000; }
   }`
 }

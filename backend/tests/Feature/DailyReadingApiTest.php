@@ -105,10 +105,11 @@ class DailyReadingApiTest extends TestCase
         $this->getJson($this->url().'&station_id='.$second->id)->assertOk()
             ->assertJsonPath('station.id', $first->id)->assertJsonPath('total.amount', '0.30');
         $this->getJson('/api/daily-reading/stations')->assertForbidden();
-        foreach ([UserRole::Costing, UserRole::Manager] as $role) {
+        foreach ([UserRole::Accounting, UserRole::Costing, UserRole::Manager] as $role) {
             Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => $second->id]));
-            $this->getJson($this->url())->assertOk()->assertJsonPath('station.id', $second->id)
+            $this->getJson($this->url().'&station_id='.$first->id)->assertOk()->assertJsonPath('station.id', $second->id)
                 ->assertJsonPath('total.amount', '15.25');
+            $this->getJson('/api/daily-reading/stations')->assertForbidden();
         }
 
         Sanctum::actingAs(User::factory()->admin()->create());
@@ -148,7 +149,7 @@ class DailyReadingApiTest extends TestCase
         $this->getJson('/api/daily-reading?date=2026-10-22&station_id='.$station->id)->assertOk()
             ->assertJsonCount(3, 'categories')->assertJsonPath('total.amount', '0.00')->assertJsonPath('total.transaction_count', 0);
         $report = $this->getJson($url)->assertOk()->assertJsonPath('total.amount', '500.00')->json();
-        foreach ([UserRole::Costing, UserRole::Manager] as $role) {
+        foreach ([UserRole::Accounting, UserRole::Costing, UserRole::Manager] as $role) {
             Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => $station->id]));
             $this->getJson($this->url())->assertOk()->assertExactJson($report);
         }
@@ -174,11 +175,11 @@ class DailyReadingApiTest extends TestCase
     {
         [$station, $cashier] = $this->station('Main');
         $this->getJson($this->url())->assertUnauthorized();
-        foreach ([UserRole::Production, UserRole::EndUser, UserRole::Accounting] as $role) {
+        foreach ([UserRole::Production, UserRole::EndUser] as $role) {
             Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => $station->id]));
             $this->getJson($this->url())->assertForbidden();
         }
-        foreach ([UserRole::Costing, UserRole::Manager] as $role) {
+        foreach ([UserRole::Accounting, UserRole::Costing, UserRole::Manager] as $role) {
             Sanctum::actingAs(User::factory()->create(['role' => $role, 'station_id' => null]));
             $this->getJson($this->url().'&station_id='.$station->id)->assertConflict();
         }

@@ -5,6 +5,7 @@ import {
   type JiggiconComponent
 } from 'jiggicons-react'
 import type { AppIcon, AppIconProps } from './uiIcons'
+import iconNames from './sidebarIconNames.json'
 
 function animatedIcon(Icon: ComponentType<ComponentProps<JiggiconComponent>>): AppIcon {
   return function AnimatedSidebarIcon({ size }: AppIconProps) {
@@ -29,26 +30,26 @@ function sidebarIcon(name: string, freeIcon: JiggiconComponent): AppIcon {
 }
 
 export const SidebarIcons = {
-  dashboard: sidebarIcon('dashboard', Laptop),
+  dashboard: sidebarIcon(iconNames.dashboard, Laptop),
   orders: animatedIcon(Cart),
-  operations: sidebarIcon('toolbox', Briefcase),
-  transactions: sidebarIcon('document-arrow-swap', Handshake),
-  reports: sidebarIcon('data-bar-grouped', Book),
-  management: sidebarIcon('settings', Key),
-  system: sidebarIcon('shield-checkmark', Lock),
-  items: sidebarIcon('box', Cube),
-  stationInventory: sidebarIcon('box-multiple-search', Folder),
-  price: sidebarIcon('tag-money', Bookmark),
-  production: sidebarIcon('food-add', Food),
-  spoilage: sidebarIcon('food-off', Broom),
-  creditMonitoring: sidebarIcon('payment', Eye),
+  operations: sidebarIcon(iconNames.operations, Briefcase),
+  transactions: sidebarIcon(iconNames.transactions, Handshake),
+  reports: sidebarIcon(iconNames.reports, Book),
+  management: sidebarIcon(iconNames.management, Key),
+  system: sidebarIcon(iconNames.system, Lock),
+  items: sidebarIcon(iconNames.items, Cube),
+  stationInventory: sidebarIcon(iconNames.stationInventory, Folder),
+  price: sidebarIcon(iconNames.price, Bookmark),
+  production: sidebarIcon(iconNames.production, Food),
+  spoilage: sidebarIcon(iconNames.spoilage, Broom),
+  creditMonitoring: sidebarIcon(iconNames.creditMonitoring, Eye),
   officialReceipt: animatedIcon(Receipt),
-  miscOrders: sidebarIcon('cash-box', Saved),
-  saleRemittance: sidebarIcon('building-bank', Building),
-  salesReport: sidebarIcon('money-bag', Money),
+  miscOrders: sidebarIcon(iconNames.miscOrders, Saved),
+  saleRemittance: sidebarIcon(iconNames.saleRemittance, Building),
+  salesReport: sidebarIcon(iconNames.salesReport, Money),
   dailyReading: animatedIcon(Calendar),
-  cashierReport: sidebarIcon('cash-register', Calculator),
-  customerManagement: sidebarIcon('book-contacts', Message),
-  employee: sidebarIcon('people-team', Headset),
-  station: sidebarIcon('online-store', Home)
+  cashierReport: sidebarIcon(iconNames.cashierReport, Calculator),
+  customerManagement: sidebarIcon(iconNames.customerManagement, Message),
+  employee: sidebarIcon(iconNames.employee, Headset),
+  station: sidebarIcon(iconNames.station, Home)
 } as const satisfies Record<string, AppIcon>

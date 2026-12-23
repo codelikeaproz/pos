@@ -16,11 +16,18 @@ Expanded groups show a single vertical line beside indented links. Every visible
 
 Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Food Off for Spoilage, and Online Store for Station Management. Local previews use Settings for Management, Money Bag for Sales, Document Arrow Swap for Transactions, Cash Register for Cashier, Payment (plain card) for Credit Monitoring, Building Bank for Sale Remittance, and Box Multiple Search for Station Inventory. A grouped bar chart represents Reports, a cash box represents MISC Orders, and contact and team icons represent Customer and User Management. Public and production builds use distinct animated free Jiggicons, including a briefcase for Operations, a key for Management, and Saved for MISC Orders. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
 
-From `frontend/`, a licensed developer can restore the outline icons for the local preview:
+The renderer and the setup command share `frontend/src/lib/sidebarIconNames.json`, which lists the exact licensed icon IDs. On each licensed development machine, install the frontend dependencies, sign in to Jiggicons locally, sync the sidebar set, then start or restart the development renderer:
 
 ```powershell
-npx jiggicons add dashboard toolbox data-bar-grouped settings shield-checkmark box box-multiple-search food-add food-off book-contacts people-team online-store money-bag tag-money document-arrow-swap payment cash-box building-bank cash-register --dir src/components/jiggicons/local --variants outline
+npm ci
+npx jiggicons login
+npm run icons:sidebar
+npm run dev
 ```
+
+Run these commands from `frontend/`. Sign-in is needed once per machine. Rerun `npm run icons:sidebar` after pulling a changed icon mapping. The command fills in missing local files and keeps existing local icon files. Production builds use the free fallback icons.
+
+If Spoilage shows a broom or Production shows the generic food icon, those are the fallbacks for `food-off` and `food-add`. On a licensed development machine, run `npx jiggicons add food-off food-add --dir src/components/jiggicons/local --variants outline` from `frontend/`, then restart `npm run dev`. This also works in checkouts that predate the sync command.
 
 ## Current Manager policy
 

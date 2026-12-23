@@ -19,6 +19,7 @@
   },
   "include": [
     "src/**/*",
-    "src/**/*.tsx"
+    "src/**/*.tsx",
+    "src/lib/sidebarIconNames.json"
   ]
 }

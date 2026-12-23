@@ -1,0 +1,21 @@
+{
+  "dashboard": "dashboard",
+  "operations": "toolbox",
+  "transactions": "document-arrow-swap",
+  "reports": "data-bar-grouped",
+  "management": "settings",
+  "system": "shield-checkmark",
+  "items": "box",
+  "stationInventory": "box-multiple-search",
+  "price": "tag-money",
+  "production": "food-add",
+  "spoilage": "food-off",
+  "creditMonitoring": "payment",
+  "miscOrders": "cash-box",
+  "saleRemittance": "building-bank",
+  "salesReport": "money-bag",
+  "cashierReport": "cash-register",
+  "customerManagement": "book-contacts",
+  "employee": "people-team",
+  "station": "online-store"
+}

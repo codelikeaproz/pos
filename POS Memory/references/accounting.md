@@ -6,7 +6,7 @@
 
 Accounting Dashboard displays six cards: Outstanding Receivables, Collections Today, Monthly Collections, Cash Ready for Remittance, Customers With Balance, and Cash Refunds This Month. Cash Ready for Remittance includes eligible Cash Product and Cash MISC Orders across all dates at their remaining remittable value. Cash Refunds This Month follows confirmed cash handovers in the Manila month. The conditional pending notice shows the customer obligation and the value excluded from remittance separately. Pending payouts outside current remittance have a separate amount. Sale Remittance displays applicable confirmed Refund deductions for selected eligible Orders.
 
-Sale Remittance lists the confirmed payout for the original Order in the Refund column. The Cash Amount column shows the existing remaining, held, or historical remitted amount. Pending Refund is derived from the existing remittance hold and excludes the Order from individual and Select All selection. The confirmation compares Cash Sales After Voids and confirmed deductions against the authoritative remittable total.
+Sale Remittance lists the confirmed payout for the original Order in the Refund column. The Cash Amount column shows the existing remaining, held, or historical remitted amount. Pending Refund is derived from the existing remittance hold and excludes the Order from individual and Select All selection. The confirmation compares Cash Sales After Voids and confirmed deductions against the authoritative remittable total. The red Remit button sits below the selected-Order totals and spans the width of the summary.
 
 ## Current Station authority
 

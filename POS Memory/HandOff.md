@@ -1,3 +1,9 @@
+## Sidebar and Sale Remittance refinements
+
+The sidebar uses the selected Jiggicons for local development, with free animated fallbacks for production. See [[references/role-workspaces|Role workspaces]] for the mapping and licensed preview setup. The red Remit action spans the selected-Order summary below its totals. See [[references/accounting|Accounting]] for the existing remittance rules.
+
+The sidebar lab uses a copy of the existing fixture database and a separate Electron profile. Set the renderer API base to the lab server origin. The client adds the API path. The lab sign-in check, all 48 frontend tests, and all 339 backend SQLite tests passed. The default backend test command uses the tracked Feature suite.
+
 ## Phase 10.29O.7C.1 — Concurrent Duplicate Item Code Error Handling
 
 The Product create endpoint returns the existing Item Code validation response when the database rejects a concurrent duplicate. See [[phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT|Phase 10.29O.7C.1]]. O.7C remains pending developer acceptance.

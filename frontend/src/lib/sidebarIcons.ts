@@ -1,7 +1,7 @@
 import { createElement, lazy, Suspense, type ComponentProps, type ComponentType } from 'react'
 import {
-  Book, Bookmark, Briefcase, Building, Calculator, Calendar, Cart, Clock, Cube, Folder, Food, Gift,
-  Handshake, Headset, Laptop, Lock, Message, Money, PuzzlePiece, Receipt, Send, Broom,
+  Book, Bookmark, Briefcase, Building, Calculator, Calendar, Cart, Cube, Eye, Folder, Food, Key,
+  Handshake, Headset, Laptop, Lock, Message, Money, Pin, Receipt, Saved, Broom,
   type JiggiconComponent
 } from 'jiggicons-react'
 import type { AppIcon, AppIconProps } from './uiIcons'
@@ -31,24 +31,24 @@ function sidebarIcon(name: string, freeIcon: JiggiconComponent): AppIcon {
 export const SidebarIcons = {
   dashboard: sidebarIcon('dashboard', Laptop),
   orders: animatedIcon(Cart),
-  operations: sidebarIcon('toolbox', PuzzlePiece),
-  transactions: sidebarIcon('wallet-arrow-swap', Handshake),
+  operations: sidebarIcon('toolbox', Briefcase),
+  transactions: sidebarIcon('document-arrow-swap', Handshake),
   reports: sidebarIcon('data-bar-grouped', Book),
-  management: sidebarIcon('settings', Briefcase),
+  management: sidebarIcon('settings', Key),
   system: sidebarIcon('shield-checkmark', Lock),
   items: sidebarIcon('box', Cube),
   stationInventory: sidebarIcon('box-multiple-search', Folder),
   price: sidebarIcon('tag-money', Bookmark),
   production: sidebarIcon('food-add', Food),
   spoilage: sidebarIcon('food-off', Broom),
-  creditMonitoring: sidebarIcon('credit-card-clock', Clock),
+  creditMonitoring: sidebarIcon('payment', Eye),
   officialReceipt: animatedIcon(Receipt),
-  miscOrders: sidebarIcon('cash-box', Gift),
-  saleRemittance: sidebarIcon('building-bank', Send),
+  miscOrders: sidebarIcon('cash-box', Saved),
+  saleRemittance: sidebarIcon('building-bank', Building),
   salesReport: sidebarIcon('money-bag', Money),
   dailyReading: animatedIcon(Calendar),
   cashierReport: sidebarIcon('cash-register', Calculator),
   customerManagement: sidebarIcon('book-contacts', Message),
   employee: sidebarIcon('people-team', Headset),
-  station: sidebarIcon('building-shop', Building)
+  station: sidebarIcon('building-shop', Pin)
 } as const satisfies Record<string, AppIcon>

@@ -8,16 +8,16 @@ The login welcome heading scales to fit one line in the slideshow caption. The E
 
 [[phases/10.29O.6H-application-stability-sidebar-refinement/CONTEXT|Phase 10.29O.6H]] defines the sidebar hierarchy. Dashboard and POS remain standalone. Operations, Transactions, Reports, and Management show only the children already authorized by the route metadata. Authorized direct routes and header notification access are preserved.
 
-Expanded groups show a single vertical line beside indented links. Every sidebar module and group uses a distinct Jiggicon within the authorized workspace. Jiggicons animate on pointer hover and keyboard focus, respect reduced motion, and have sound disabled. Each link is announced by its label. Group chevrons indicate open or closed state.
+Expanded groups show a single vertical line beside indented links. Every visible sidebar module and group uses a distinct Jiggicon within the authorized workspace. Jiggicons animate on pointer hover and keyboard focus, respect reduced motion, and have sound disabled. Each link is announced by its label. Group chevrons indicate open or closed state.
 
 `frontend/src/lib/sidebarIcons.ts` maps sidebar navigation to animated Jiggicons. `frontend/src/lib/uiIcons.ts` exports shared Lucide icons for actions and other interface controls, including controls rendered with shadcn components.
 
-Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Food Off for Spoilage, and Building Shop for Station Management. Public and production builds use distinct animated free Jiggicons. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
+Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Food Off for Spoilage, and Building Shop for Station Management. Local previews use Settings for Management, Money Bag for Sales, Document Arrow Swap for Transactions, Cash Register for Cashier, Payment (plain card) for Credit Monitoring, Building Bank for Sale Remittance, and Box Multiple Search for Station Inventory. A grouped bar chart represents Reports, a cash box represents MISC Orders, and contact and team icons represent Customer and User Management. Public and production builds use distinct animated free Jiggicons, including a briefcase for Operations, a key for Management, and Saved for MISC Orders. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
 
 From `frontend/`, a licensed developer can restore the outline icons for the local preview:
 
 ```powershell
-npx jiggicons add dashboard toolbox data-bar-grouped settings shield-checkmark box box-multiple-search food-add food-off book-contacts people-team building-shop money-bag tag-money wallet-arrow-swap credit-card-clock cash-box building-bank cash-register --dir src/components/jiggicons/local --variants outline
+npx jiggicons add dashboard toolbox data-bar-grouped settings shield-checkmark box box-multiple-search food-add food-off book-contacts people-team building-shop money-bag tag-money document-arrow-swap payment cash-box building-bank cash-register --dir src/components/jiggicons/local --variants outline
 ```
 
 ## Current Manager policy

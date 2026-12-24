@@ -44,7 +44,8 @@ export const navItems: NavItem[] = [
   { path: '/cashier-report', label: 'Cashier', icon: SidebarIcons.cashierReport, title: 'Cashier Report', description: 'Review Product item totals by cashier and Station.', allowedRoles: ['admin', 'accounting', 'manager', 'costing'], group: 'reports' },
   { path: '/customer-management', label: 'Customer Management', icon: SidebarIcons.customerManagement, title: 'Customer Management', description: 'Manage Customers and credit limits.', allowedRoles: ['admin', 'accounting', 'manager'], group: 'management' },
   { path: '/employees', label: 'User Management', icon: SidebarIcons.employee, title: 'User Management', description: 'Manage users and their access roles.', allowedRoles: ['admin', 'manager'], group: 'management' },
-  { path: '/stations', label: 'Station Management', icon: SidebarIcons.station, title: 'Stations', description: 'Manage POS locations and Stations.', allowedRoles: ['admin'], group: 'management' }
+  { path: '/stations', label: 'Station Management', icon: SidebarIcons.station, title: 'Stations', description: 'Manage POS locations and Stations.', allowedRoles: ['admin'], group: 'management' },
+  { path: '/audit-logs', label: 'Logs', icon: SidebarIcons.auditLogs, title: 'Logs', description: 'Review recorded system activity.', allowedRoles: ['admin', 'manager'], group: 'system' }
 ]
 
 // Existing pages stay routable without adding entries to the confirmed sidebar.

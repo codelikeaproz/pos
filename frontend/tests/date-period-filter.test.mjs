@@ -13,7 +13,7 @@ const { text } = buildSync({
       "import { ListPeriodSummary } from './src/components/ui/ListPeriodSummary'",
       'export { resolveDatePeriod }',
       "export { formatManilaDateRange } from './src/lib/dateTime'",
-      'export const render = (value) => renderToStaticMarkup(<DatePeriodFilter id="history-period" value={value} onChange={() => {}} />)',
+      'export const render = (value, allowedPeriods) => renderToStaticMarkup(<DatePeriodFilter id="history-period" value={value} allowedPeriods={allowedPeriods} onChange={() => {}} />)',
       'export const renderSummary = (props) => renderToStaticMarkup(<ListPeriodSummary label="transaction" from="" to="" {...props} />)'
     ].join('\n'),
     loader: 'tsx',
@@ -57,6 +57,15 @@ test('All Dates ignores saved custom bounds and only Custom renders the date inp
 })
 
 
+test('Audit Logs can show only its four period presets using the shared control', () => {
+  const allowedPeriods = ['today', 'this_week', 'this_month', 'custom']
+  const value = { period: 'today', from: '', to: '' }
+  const today = render(value, allowedPeriods)
+  assert.deepEqual(Array.from(today.matchAll(/<option value="([^"]+)"/g), (match) => match[1]), allowedPeriods)
+  assert.doesNotMatch(today, /type="date"/)
+  assert.equal((render({ ...value, period: 'custom' }, allowedPeriods).match(/type="date"/g) ?? []).length, 2)
+})
+
 test('O.R. date summaries show the selected range and handle single-day and open ranges', () => {
   assert.equal(formatManilaDateRange('2026-12-01', '2026-12-08'), 'DEC 1, 2026 to DEC 8, 2026')
   assert.equal(formatManilaDateRange('2026-12-08', '2026-12-08'), 'DEC 8, 2026')
@@ -72,4 +81,10 @@ test('list summaries show the full matching range or the selected filter bounds'
   assert.match(renderSummary({ total: 0, from: '2026-12-09', to: '2026-12-10' }), /0 transactions.*DEC 9, 2026 to DEC 10, 2026/)
   assert.match(renderSummary({ from: '2026-12-01', to: '2026-12-08' }), /DEC 1, 2026 to DEC 8, 2026/)
   assert.doesNotMatch(renderSummary({ matchingRange }), /DEC 1, 2026/)
+})
+
+test('Audit Logs summaries show the record count and selected Manila dates in title case', () => {
+  const summary = (total, from, to) => renderSummary({ label: 'record', total, from, to, uppercase: false })
+  assert.match(summary(1, '2026-12-24', '2026-12-24'), /1 record<.*Dec 24, 2026</)
+  assert.match(summary(2, '2026-12-01', '2026-12-24'), /2 records<.*Dec 1, 2026 to Dec 24, 2026</)
 })

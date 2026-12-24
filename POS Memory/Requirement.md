@@ -581,3 +581,9 @@ A feature is considered complete when:
 - Support partial Credit payments, read-only payment history, derived balances/status, and concurrent overpayment protection.
 - Enforce Customer available credit during atomic Credit checkout.
 - Generate and display a separate automatic O.R Number on previews, physical receipts, transaction history, and Credit Monitoring.
+
+## Audit Logs workspace
+
+- Provide Admin global and Manager assigned-Station access to read-only audit lists, details, filter options, and Excel. Enforce the boundary on the server for every endpoint.
+- Use Manila date ranges, stable server pagination, historical actor and Station snapshots, and a workbook with the complete authorized filtered records and their relevant recorded values.
+- Record successful Audit Logs Excel generation as an audit event. Preserve audit immutability and restrict responses to approved historical fields.

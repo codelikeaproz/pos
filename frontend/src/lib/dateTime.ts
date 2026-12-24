@@ -29,8 +29,11 @@ export function formatManilaDate(value: string | Date): string {
   return manilaDate.format(typeof value === 'string' ? new Date(value) : value)
 }
 
-export function formatManilaDateRange(from: string, to: string): string {
-  const formatDay = (day: string) => formatManilaDate(day + 'T00:00:00+08:00').toUpperCase()
+export function formatManilaDateRange(from: string, to: string, uppercase = true): string {
+  const formatDay = (day: string) => {
+    const label = formatManilaDate(day + 'T00:00:00+08:00')
+    return uppercase ? label.toUpperCase() : label
+  }
   if (from && to) return from === to ? formatDay(from) : formatDay(from) + ' to ' + formatDay(to)
   if (from) return 'From ' + formatDay(from)
   if (to) return 'Through ' + formatDay(to)

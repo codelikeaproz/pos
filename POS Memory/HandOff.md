@@ -1,6 +1,10 @@
 ## Phase 10.29O.7D — Administrative and Authentication Audit Logging
 
-[[phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT|Phase 10.29O.7D]] records the administrative and authentication integrations, the approved O.7E design and the BIR-alignment evidence. O.7A through O.7D are accepted. O.7E is next and adds read authorization, the Audit Logs page, filters, details and Excel export.
+O.7A through O.7D are accepted. [[phases/10.29O.7E-audit-logs-ui-read-export/CONTEXT|Phase 10.29O.7E]] implements the Audit Logs workspace, authorized reads and Excel export. Use its isolated acceptance lab for developer review. O.7F remains the next Audit Logs phase pending that review. BIR Phase 10.30 remains on hold.
+
+The Audit Logs toolbar now matches Sales Report. Use Search, Period and Admin Station, with custom dates shown on demand and Export Excel in the header. The detail dialog follows O.R. Transaction Details, and Employee cells show the name alone.
+
+Open **System → Logs**. The sidebar and page heading use Logs. Licensed local previews use Shield Checkmark for System, Document Log for Logs, and Broom Sparkle for Spoilage. Their fallbacks are Lucide Shield Check, Lucide Clipboard List, and the free Jiggicons Broom, respectively.
 
 SQLite passed 347 tests. Isolated MySQL 8.0.46 passed 346 tests with one SQLite-only skip. Seven new administrative contention scenarios passed, and the Refund integrity audit found zero anomalies.
 

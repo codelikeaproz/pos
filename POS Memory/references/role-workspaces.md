@@ -1,6 +1,6 @@
 # Role workspaces
 
-The future System sidebar group opens Audit Logs after O.7E adds its role-authorized page. Preserve the existing collapsible sidebar, keyboard behavior, active-route expansion and reduced-motion support. See [[audit-logs|Audit Logs]] for the approved page and dialog design.
+System → Logs opens the role-authorized Audit Logs page. Preserve the existing collapsible sidebar, keyboard behavior, active-route expansion and reduced-motion support. See [[audit-logs|Audit Logs]] for the page and dialog design.
 
 On Windows, the Electron title bar puts File, Edit, View, and Window beside the app icon, which shows “POS System” on hover. The menus use Electron's native menu roles and the title bar retains the native window controls.
 
@@ -14,7 +14,9 @@ Expanded groups show a single vertical line beside indented links. Every visible
 
 `frontend/src/lib/sidebarIcons.ts` maps sidebar navigation to animated Jiggicons. `frontend/src/lib/uiIcons.ts` exports shared Lucide icons for actions and other interface controls, including controls rendered with shadcn components.
 
-Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Food Off for Spoilage, and Online Store for Station Management. Local previews use Settings for Management, Money Bag for Sales, Document Arrow Swap for Transactions, Cash Register for Cashier, Payment (plain card) for Credit Monitoring, Building Bank for Sale Remittance, and Box Multiple Search for Station Inventory. A grouped bar chart represents Reports, a cash box represents MISC Orders, and contact and team icons represent Customer and User Management. Public and production builds use distinct animated free Jiggicons, including a briefcase for Operations, a key for Management, and Saved for MISC Orders. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
+System uses the local licensed `shield-checkmark` Jiggicon, and Logs uses `document-log`. Both animate on hover with sound disabled. Production builds and development checkouts without the local licensed files use Lucide ShieldCheck and ClipboardList, respectively.
+
+Local development can use licensed designs such as Money Bag for Sales, Tag Money for Price, Broom Sparkle for Spoilage, and Online Store for Station Management. Local previews use Settings for Management, Money Bag for Sales, Document Arrow Swap for Transactions, Cash Register for Cashier, Payment (plain card) for Credit Monitoring, Building Bank for Sale Remittance, and Box Multiple Search for Station Inventory. A grouped bar chart represents Reports, a cash box represents MISC Orders, and contact and team icons represent Customer and User Management. Public and production builds use distinct animated free Jiggicons, including a briefcase for Operations, a key for Management, and Saved for MISC Orders. Licensed source belongs only in the ignored `frontend/src/components/jiggicons/local/` folder.
 
 The renderer and the setup command share `frontend/src/lib/sidebarIconNames.json`, which lists the exact licensed icon IDs. On each licensed development machine, install the frontend dependencies, sign in to Jiggicons locally, sync the sidebar set, then start or restart the development renderer:
 
@@ -27,7 +29,7 @@ npm run dev
 
 Run these commands from `frontend/`. Sign-in is needed once per machine. Rerun `npm run icons:sidebar` after pulling a changed icon mapping. The command fills in missing local files and keeps existing local icon files. Production builds use the free fallback icons.
 
-If Spoilage shows a broom or Production shows the generic food icon, those are the fallbacks for `food-off` and `food-add`. On a licensed development machine, run `npx jiggicons add food-off food-add --dir src/components/jiggicons/local --variants outline` from `frontend/`, then restart `npm run dev`. This also works in checkouts that predate the sync command.
+If Spoilage shows a plain broom or Production shows the generic food icon, those are the fallbacks for `broom-sparkle` and `food-add`. On a licensed development machine, run `npx jiggicons add broom-sparkle food-add --dir src/components/jiggicons/local --variants outline` from `frontend/`, then restart `npm run dev`.
 
 ## Current Manager policy
 

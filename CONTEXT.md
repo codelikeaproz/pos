@@ -1,6 +1,6 @@
 # University HomeStay POS Context Router
 
-For administrative and authentication audit events, BIR alignment, and O.7E requirements, start with `POS Memory/phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT.md` and `POS Memory/references/audit-logs.md`.
+For Audit Logs read scope, the System workspace, filters, detail, Excel, and the acceptance lab, start with `POS Memory/phases/10.29O.7E-audit-logs-ui-read-export/CONTEXT.md` and `POS Memory/references/audit-logs.md`. Use the O.7D context for administrative and authentication audit writers and the BIR alignment background.
 
 For concurrent duplicate Item Code validation, see "POS Memory/phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT.md".
 

@@ -1,0 +1,15 @@
+.audit-logs > .ui-table-wrap { overflow-x: auto; }
+.audit-logs > .ui-table-wrap table { min-width: 41rem; }
+.audit-logs > .ui-table-wrap :is(th, td):first-child { white-space: nowrap; }
+.audit-logs .ui-table td { overflow-wrap: anywhere; }
+
+.audit-logs__detail {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.audit-logs__detail-section h3 {
+  margin: 0 0 var(--space-3);
+  color: var(--color-brand-green);
+  font-size: var(--font-size-section);
+}

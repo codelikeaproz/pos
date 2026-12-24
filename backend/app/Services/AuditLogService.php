@@ -70,6 +70,8 @@ class AuditLogService
     private const REPORT_FIELDS = [
         'report' => 'report', 'from' => 'date', 'to' => 'date', 'payment_method' => 'financial',
         'search_applied' => 'boolean', 'status_filter_applied' => 'boolean',
+        'record_count' => 'id', 'employee_filter_applied' => 'boolean', 'scope' => 'audit_scope',
+        'category_filter' => 'audit_category', 'activity_filter' => 'audit_activity',
     ];
 
     private const VALUE_FIELDS = [
@@ -301,7 +303,11 @@ class AuditLogService
                 'nullable_id' => $value === null || (is_int($value) && $value > 0),
                 'role' => is_string($value) && UserRole::tryFrom($value) !== null,
                 'sex' => in_array($value, [null, 'male', 'female'], true),
-                'report' => in_array($value, ['SALES', 'CREDIT_MONITORING'], true),
+                'report' => in_array($value, ['SALES', 'CREDIT_MONITORING', 'AUDIT_LOGS'], true),
+                'audit_scope' => in_array($value, ['GLOBAL', 'STATION'], true),
+                'audit_category' => in_array($value, AuditLogPresentation::CATEGORIES, true),
+                'audit_activity' => is_string($value) && strlen($value) <= 90
+                    && preg_match('/\A[A-Z_]+:[A-Z_]+(?::(?:CASH|CREDIT|AUDIT_LOGS|OTHER))?\z/D', $value),
                 'date' => is_string($value) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $value),
                 'timestamp' => is_string($value) && preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z/D', $value),
                 'approval' => in_array($value, ['PENDING', 'APPROVED'], true),

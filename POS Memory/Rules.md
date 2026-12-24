@@ -2,6 +2,8 @@
 
 Audited administrative changes use persisted values and commit with their required events. Session revocation takes priority over a failed audit insert. Actor and affected Station remain separate. See [[phases/10.29O.7D-administrative-authentication-audit-logging/CONTEXT|Phase 10.29O.7D]].
 
+Admin and assigned-Station Managers can read Audit Logs through System. Apply the same historical resource scope to lists, filter options, details and Excel. Use the six-column table with one accessible View Details action, shared filters and no summary cards. See [[references/audit-logs|Audit Logs]] for exclusions and recorded values.
+
 Preserve the database Item Code unique constraint. A duplicate detected at Product insertion uses the same field validation as a sequential duplicate. See [[phases/10.29O.7C.1-concurrent-item-code-error-handling/CONTEXT|Phase 10.29O.7C.1]].
 
 Preserve global Product scope separately from actor and origin Stations. Record automated inventory effects on their originating operations. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]].

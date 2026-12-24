@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccountingDashboardController;
+use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CashierReportController;
 use App\Http\Controllers\Api\CreditMonitoringController;
@@ -45,6 +46,11 @@ Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:login');
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware('role:admin,manager')->group(function () {
+        Route::get('/audit-logs', [AuditLogController::class, 'index']);
+        Route::get('/audit-logs/export', [AuditLogController::class, 'export']);
+        Route::get('/audit-logs/{auditLog}', [AuditLogController::class, 'show'])->whereNumber('auditLog');
+    });
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/current-user', [AuthController::class, 'currentUser']);
     Route::patch('/current-user', [AuthController::class, 'updateProfile']);

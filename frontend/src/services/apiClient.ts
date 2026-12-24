@@ -261,12 +261,12 @@ export async function apiRequest<T>(
   }
 }
 
-export async function downloadApiFile(path: string): Promise<void> {
-  const headers: Record<string, string> = { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+export async function downloadApiFile(path: string, signal?: AbortSignal): Promise<void> {
+  const headers: Record<string, string> = { Accept: 'application/json, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
   const token = getAuthToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  const response = await fetch(`${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`, { headers })
-  if (getAuthToken() !== token) return
+  const response = await fetch(`${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`, { headers, signal })
+  if (signal?.aborted || getAuthToken() !== token) return
   if (!response.ok) {
     let data: unknown = null
     try { data = await response.json() } catch { /* Laravel may return an empty error body. */ }
@@ -279,7 +279,7 @@ export async function downloadApiFile(path: string): Promise<void> {
   const disposition = response.headers.get('content-disposition') ?? ''
   const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? 'report.xlsx'
   const blob = await response.blob()
-  if (getAuthToken() !== token) return
+  if (signal?.aborted || getAuthToken() !== token) return
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

@@ -8,12 +8,13 @@ type Props = {
   from: string
   to: string
   matchingRange?: MatchingDateRange
+  uppercase?: boolean
 }
 
-export function ListPeriodSummary({ total, label, from, to, matchingRange }: Props) {
+export function ListPeriodSummary({ total, label, from, to, matchingRange, uppercase }: Props) {
   const period = !from && !to && total !== undefined && matchingRange?.from && matchingRange.to
-    ? formatManilaDateRange(matchingRange.from, matchingRange.to) + ' · All Dates'
-    : formatManilaDateRange(from, to)
+    ? formatManilaDateRange(matchingRange.from, matchingRange.to, uppercase) + ' · All Dates'
+    : formatManilaDateRange(from, to, uppercase)
 
   return <div className="list-period-summary">
     {total !== undefined && label ? <span>{total} {label}{total === 1 ? '' : 's'}</span> : null}

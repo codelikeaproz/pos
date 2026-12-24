@@ -10,6 +10,7 @@ import { CustomerManagementPage } from '../pages/CustomerManagementPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { DailyReadingPage } from '../pages/DailyReadingPage'
 import { AccountingDashboardPage } from '../pages/AccountingDashboardPage'
+import { AuditLogsPage } from '../pages/AuditLogsPage'
 import { CashierHomePage } from '../pages/CashierHomePage'
 import { CashierReportPage } from '../pages/CashierReportPage'
 import { EmployeesPage } from '../pages/EmployeesPage'
@@ -42,6 +43,7 @@ const workspacePages = {
   'customer-management': <CustomerManagementPage />,
   'items': <ItemsPage />,
   'accounting-dashboard': <AccountingDashboardPage />,
+  'audit-logs': <AuditLogsPage />,
   'cashier-report': <CashierReportPage />,
   'productions': <ProductionsPage />,
   'notifications': <NotificationsPage />,

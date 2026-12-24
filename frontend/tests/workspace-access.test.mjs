@@ -14,6 +14,8 @@ const source = buildSync({
       "export { loadNotifications, markNotificationRead } from './services/notificationService'",
       "export { renderToStaticMarkup } from 'react-dom/server'",
       "export { apiRequest, downloadApiFile } from './services/apiClient'",
+      "export { loadAuditLogs, exportAuditLogs } from './services/auditLogService'",
+      "export { AuditLogDetailsDialog } from './features/auditLogs/AuditLogDetailsDialog'",
       "export { fetchCurrentUser, logout } from './services/authService'",
       "export { SidebarProfileMenu } from './components/layout/SidebarProfileMenu'",
       "export { createElement } from 'react'"
@@ -36,8 +38,8 @@ function workspace(globals = {}) {
 }
 
 const access = {
-  admin: ['/dashboard', '/orders', '/items', '/station-inventory', '/prices', '/productions', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/daily-reading', '/cashier-report', '/stations', '/customer-management', '/employees', '/accounting-dashboard', '/transactions'],
-  manager: ['/dashboard', '/orders', '/items', '/prices', '/productions', '/daily-reading', '/notifications', '/station-inventory', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/cashier-report', '/customer-management', '/employees'],
+  admin: ['/dashboard', '/orders', '/items', '/station-inventory', '/prices', '/productions', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/daily-reading', '/cashier-report', '/stations', '/customer-management', '/employees', '/accounting-dashboard', '/transactions', '/audit-logs'],
+  manager: ['/dashboard', '/orders', '/items', '/prices', '/productions', '/daily-reading', '/notifications', '/station-inventory', '/spoilages', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/cashier-report', '/customer-management', '/employees', '/audit-logs'],
   cashier: ['/cashier-home', '/orders', '/transactions'],
   accounting: ['/accounting-dashboard', '/credit-monitoring', '/or-transactions', '/misc-collections', '/sale-remittance', '/sales-report', '/daily-reading', '/cashier-report', '/customer-management'],
   production: ['/productions', '/items', '/notifications'],
@@ -61,13 +63,14 @@ test('all six role landings, direct routes, and sidebar destinations follow the 
     const expectedSidebar = role === 'cashier' ? ['/orders'] : allowed.filter((path) => !hidden.includes(path))
     const { standalone, groups } = getSidebarNavigation(role)
     assert.ok(standalone.every(({ path }) => ['/dashboard', '/accounting-dashboard', '/orders'].includes(path)))
-    assert.ok(groups.every(({ key }) => key !== 'system'))
+    assert.equal(groups.some(({ key }) => key === 'system'), ['admin', 'manager'].includes(role))
     if (role === 'manager') {
       assert.deepEqual(Array.from(groups, (group) => [group.label, Array.from(group.items, (item) => item.label)]), [
         ['Operations', ['Product Management', 'Station Inventory', 'Price', 'Production', 'Spoilage']],
         ['Transactions', ['Credit Monitoring', 'O.R. Transactions', 'MISC Orders', 'Sale Remittance']],
         ['Reports', ['Sales', 'Reading', 'Cashier']],
-        ['Management', ['Customer Management', 'User Management']]
+        ['Management', ['Customer Management', 'User Management']],
+        ['System', ['Logs']]
       ])
     }
     assert.ok(groups.every((group) => group.items.length > 0))
@@ -92,14 +95,20 @@ test('login and workspace routes share a branded fallback independent of the aut
   }
 })
 
-test('every visible sidebar module and group uses a distinct decorative Jiggicon in the public build', () => {
+test('sidebar preserves distinct animated icons and the Lucide fallbacks for System and Logs', () => {
   const { getSidebarNavigation, createElement, renderToStaticMarkup } = workspace()
   for (const role of Object.keys(access)) {
     const { standalone, groups } = getSidebarNavigation(role)
     const names = new Set()
     for (const { label, icon } of [...standalone, ...groups, ...groups.flatMap(({ items }) => items)]) {
-      const html = renderToStaticMarkup(createElement(icon, { size: 16 }))
+      const html = renderToStaticMarkup(createElement(icon, { size: 16, 'aria-hidden': true }))
       const name = html.match(/data-jiggicon="([^"]+)"/)?.[1]
+      if (label === 'System' || label === 'Logs') {
+        assert.equal(name, undefined)
+        assert.match(html, /aria-hidden="true"/)
+        assert.match(html, label === 'System' ? /lucide-shield-check/ : /lucide-clipboard-list/)
+        continue
+      }
       assert.ok(name, `${role} / ${label} has a Jiggicon`)
       assert.ok(!names.has(name), `${role} / ${label} repeats ${name}`)
       assert.match(html, /aria-hidden="true"/)
@@ -207,6 +216,57 @@ test('late unauthorized API and export replies cannot invalidate a replacement s
   await assert.rejects(currentRead, { status: 401 })
   assert.equal(token, null)
   assert.equal(events.length, 1)
+})
+
+test('Audit Logs list and Excel use identical filters but only the list sends pagination', async () => {
+  const calls = []
+  const { loadAuditLogs, exportAuditLogs } = workspace({
+    window: { setTimeout, clearTimeout, localStorage: { getItem: () => 'audit-session' } },
+    URLSearchParams,
+    AbortController,
+    fetch: async (url, options) => {
+      calls.push([new URL(url), options])
+      return url.includes('/export')
+        ? { ok: false, status: 422, json: async () => ({ errors: { from: ['Narrow the filters.'] } }) }
+        : { ok: true, status: 200, text: async () => '{"data":[]}' }
+    }
+  })
+  const filters = { from: '2026-12-24', to: '2026-12-24', search: 'OR#123', category: 'Transactions',
+    activity: 'POS:COMPLETED:CASH', user_id: '12', station_id: '' }
+  const signal = new AbortController().signal
+  await loadAuditLogs(filters, 2, 20, signal)
+  await assert.rejects(exportAuditLogs(filters, signal), { status: 422, message: 'Narrow the filters.' })
+  const [[list, listOptions], [excel, excelOptions]] = calls
+  assert.equal(list.pathname, '/api/audit-logs')
+  assert.equal(excel.pathname, '/api/audit-logs/export')
+  assert.equal(list.searchParams.get('page'), '2')
+  assert.equal(list.searchParams.get('per_page'), '20')
+  list.searchParams.delete('page')
+  list.searchParams.delete('per_page')
+  assert.equal(list.search, excel.search)
+  assert.equal(excel.searchParams.has('station_id'), false)
+  assert.equal(listOptions.headers.Authorization, 'Bearer audit-session')
+  assert.equal(excelOptions.headers.Authorization, 'Bearer audit-session')
+  assert.equal(excelOptions.signal, signal)
+})
+
+test('Audit Logs detail uses historical Manila time and allowlisted before and after values', () => {
+  const { AuditLogDetailsDialog, createElement, renderToStaticMarkup } = workspace()
+  const record = {
+    id: 1, dateTime: '2026-12-23T16:15:00Z', employee: 'Historical Costing', role: 'Costing',
+    station: 'Historical Station', category: 'Operations', activity: 'Price Updated',
+    reference: 'LAB-RICE', summary: '₱50.00 → ₱60.00', metadata: { password: 'never-render' },
+    fields: [{ label: 'Selling Price', before: '50.00', after: '60.00', money: true }], context: [], items: []
+  }
+  const html = renderToStaticMarkup(createElement(AuditLogDetailsDialog, { open: true, record, onClose: () => {} }))
+  assert.match(html, /role="dialog"/)
+  assert.match(html, /Dec 24, 2026/)
+  assert.match(html, /Previous Value/)
+  assert.match(html, /₱50\.00/)
+  assert.match(html, /₱60\.00/)
+  assert.doesNotMatch(html, /never-render|<dt>(Employee|Category|Activity)<\/dt>|Historical Costing|Price Updated/)
+  assert.match(renderToStaticMarkup(createElement(AuditLogDetailsDialog, { open: true, onClose: () => {} })), /Loading details/)
+  assert.match(renderToStaticMarkup(createElement(AuditLogDetailsDialog, { open: true, error: 'Unable to connect', onClose: () => {} })), /Unable to connect/)
 })
 
 test('sign-out immediately clears the local session and cancels prints while revocation is pending', async () => {

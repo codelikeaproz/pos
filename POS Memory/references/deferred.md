@@ -1,6 +1,6 @@
 # Deferred Work Register
 
-O.7A and O.7B provide the [[audit-logs|Audit Logs]] foundation and financial integrations. O.7C covers operational mutations. See [[phases/10.29O.7C-operations-audit-logging/CONTEXT|Phase 10.29O.7C]]. O.7D adds administrative and authentication producers and authorized Sales export and Credit Monitoring print-data generation. Read authorization, UI and Excel are O.7E. Retention, privileged access controls and integrity verification remain later work. See [[phases/10.29O.7B-financial-transaction-audit-logging/CONTEXT|Phase 10.29O.7B]].
+O.7A and O.7B provide the [[audit-logs|Audit Logs]] foundation and financial integrations. O.7C covers operational mutations. O.7D adds administrative and authentication producers and audited report extraction. O.7E implements authorized audit reads, UI and Excel. Retention, privileged database access controls and integrity verification remain later work. System Error Logs and release testing remain scheduled separately. BIR 10.30 remains on hold.
 
 The eight approved custom error classifications and financial recovery requirements are scheduled across O.7G–O.7K. See [[references/application-errors|Application errors and recovery]].
 

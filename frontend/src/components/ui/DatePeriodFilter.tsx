@@ -39,7 +39,12 @@ export function useDatePeriod(initialPeriod: Period = 'all') {
   return { value, setValue, ...resolveDatePeriod(value) }
 }
 
-export function DatePeriodFilter({ id, value, onChange }: { id: string; value: DatePeriod; onChange: (value: DatePeriod) => void }) {
+export function DatePeriodFilter({ id, value, onChange, allowedPeriods }: {
+  id: string
+  value: DatePeriod
+  onChange: (value: DatePeriod) => void
+  allowedPeriods?: readonly Period[]
+}) {
   const fromId = id + '-from'
   const toId = id + '-to'
 
@@ -47,7 +52,8 @@ export function DatePeriodFilter({ id, value, onChange }: { id: string; value: D
     <div>
       <Label htmlFor={id}>Period</Label>
       <select id={id} className="ui-input" value={value.period} onChange={(event) => onChange({ ...value, period: event.target.value as Period })}>
-        {periods.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        {periods.filter(([key]) => !allowedPeriods || allowedPeriods.includes(key))
+          .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </div>
     {value.period === 'custom' ? <>

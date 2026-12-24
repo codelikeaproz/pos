@@ -77,3 +77,5 @@ The promotion and Station transfer races returned HTTP 200 to Admin and 404 to t
 Changed implementation covers AuditAction, AuditModule, AuditLogService, StationAccessService, and the Auth, User, Customer, Station, Sales Report, and Credit Monitoring controllers. Verification covers AdministrativeAuditTest, UserManagementApiTest and the financial contention harness. POS Memory handoff, context routers, database and architecture notes, Rules, Requirements, navigation, deferred work and Audit Logs references capture the design and limits. Frontend source changes were unnecessary in O.7D.
 
 **Accepted by the developer.** O.7D adds no database migration. O.7E is next.
+
+An existing development database still needs the earlier `2026_12_13_000000_create_audit_logs_table` migration. If sign-in returns HTTP 500 and the Laravel log reports that `audit_logs` is missing, run the pending audit-table migration. Login creates the Sanctum token and records the successful audit event in the same transaction.

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
@@ -13,10 +15,91 @@ use OpenSpout\Writer\XLSX\Options\PageOrientation;
 use OpenSpout\Writer\XLSX\Options\PageSetup;
 use OpenSpout\Writer\XLSX\Options\PaperSize;
 use OpenSpout\Writer\XLSX\Writer;
+use Throwable;
 
 class ReportExportService
 {
     private const MONEY_FORMAT = '"₱"#,##0.00';
+
+    public function auditLogs(iterable $records, int $count, array $context): string
+    {
+        $path = $this->path('audit-logs');
+        $options = new Options;
+        $options->SHOULD_CREATE_NEW_SHEETS_AUTOMATICALLY = false;
+        $writer = new Writer($options);
+        try {
+            $writer->openToFile($path);
+            try {
+                $sheet = $writer->getCurrentSheet()->setName('Audit Logs');
+                $sheet->setColumnWidth(25, 1, 2, 4, 7, 9);
+                $sheet->setColumnWidth(19, 3, 5);
+                $sheet->setColumnWidth(32, 6);
+                $sheet->setColumnWidth(48, 8);
+                $writer->addRow($this->dataRow(['AUDIT LOGS'], [$this->titleStyle()]));
+                foreach ([
+                    ['Period (Manila)', $context['from'].' to '.$context['to']],
+                    ['Station', $context['station']],
+                    ['Generated', $context['generatedAt']],
+                    ['Records', $count],
+                ] as $row) {
+                    $writer->addRow($this->dataRow($row));
+                }
+                $writer->addRow(Row::fromValues(['Date & Time', 'Employee', 'Role', 'Station', 'Category',
+                    'Activity', 'Reference', 'Details', 'Audit Event'], $this->headerStyle()));
+                $sheet->setAutoFilter(new AutoFilter(0, 6, 8, 6 + $count));
+                $date = (new Style)->setFormat('mmm d, yyyy h:mm AM/PM');
+                $wrap = (new Style)->setShouldWrapText();
+                $money = $this->moneyStyle();
+                $changes = $writer->addNewSheetAndMakeItCurrent()->setName('Changes');
+                $changes->setColumnWidth(25, 1, 2, 4, 6, 7, 8);
+                $changes->setColumnWidth(32, 3, 5);
+                $writer->addRow(Row::fromValues(['Date & Time', 'Audit Event', 'Activity', 'Employee',
+                    'Field', 'Previous Value', 'Updated Value', 'Context'], $this->headerStyle()));
+                $changeCount = 0;
+                foreach ($records as $record) {
+                    $event = 'AUD-'.$record['id'];
+                    $timestamp = CarbonImmutable::parse($record['dateTime'])->setTimezone('Asia/Manila');
+                    $writer->setCurrentSheet($sheet);
+                    $writer->addRow($this->dataRow([
+                        $timestamp, $record['employee'], $record['role'], $record['station'], $record['category'],
+                        $record['activity'], $record['reference'], $record['summary'], $event,
+                    ], [0 => $date, 1 => $wrap, 3 => $wrap, 7 => $wrap]));
+                    $writer->setCurrentSheet($changes);
+                    $groups = ['Recorded Values' => $record['fields'], 'Recorded Context' => $record['context']];
+                    foreach ($record['items'] as $index => $item) {
+                        $groups['Item '.($index + 1)] = $item;
+                    }
+                    foreach ($groups as $group => $fields) {
+                        foreach ($fields as $field) {
+                            if ($changeCount >= 1048575) {
+                                throw ValidationException::withMessages(['from' => 'Too many recorded values for one workbook. Narrow the filters and try again.']);
+                            }
+                            $asCell = fn (?string $value) => $field['money'] && $value !== null
+                                ? (strlen(ltrim(str_replace('.', '', $value), '-0')) <= 15 ? (float) $value : '₱'.$value)
+                                : $value;
+                            $writer->addRow($this->dataRow([
+                                $timestamp, $event, $record['activity'], $record['employee'], $field['label'],
+                                $asCell($field['before']), $asCell($field['after']), $group,
+                            ], [0 => $date, 5 => $field['money'] ? $money : $wrap, 6 => $field['money'] ? $money : $wrap]));
+                            $changeCount++;
+                        }
+                    }
+                }
+                $changes->setAutoFilter(new AutoFilter(0, 1, 7, 1 + $changeCount));
+                if ($count === 0) {
+                    $writer->setCurrentSheet($sheet);
+                    $writer->addRow(Row::fromValues(['No Audit Logs match the selected filters.']));
+                }
+            } finally {
+                $writer->close();
+            }
+        } catch (Throwable $failure) {
+            @unlink($path);
+            throw $failure;
+        }
+
+        return $path;
+    }
 
     public function sales(iterable $orders, array $summary, array $context, iterable $refunds = []): string
     {
